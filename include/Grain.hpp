@@ -91,6 +91,7 @@
 #include "grain/Image/ImageIO.hpp"
 
 #include "grain/Signal/Signal.hpp"
+#include "grain/Signal/SignalWindow.hpp"
 #include "grain/Signal/SignalData.hpp"
 #include "grain/Signal/SignalConvolution.hpp"
 #include "grain/Signal/SignalFFT.hpp"

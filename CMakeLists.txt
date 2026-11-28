@@ -300,6 +300,7 @@ target_sources(
 
         src/Signal/SignalData.cpp
         src/Signal/Signal.cpp
+        src/Signal/SignalWindow.cpp
         src/Signal/SignalConvolution.cpp
         src/Signal/SignalFFT.cpp
         src/Signal/AudioFile.cpp
@@ -432,6 +433,7 @@ target_sources(
 
         include/grain/Signal/SignalData.hpp
         include/grain/Signal/Signal.hpp
+        include/grain/Signal/SignalWindow.hpp
         include/grain/Signal/SignalConvolution.hpp
         include/grain/Signal/SignalFFT.hpp
 
