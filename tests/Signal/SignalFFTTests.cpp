@@ -192,4 +192,45 @@ TEST_CASE("SignalFFT preserves output on failure", "[Signal][FFT]")
     REQUIRE(output->spectrum()[0].imag() == Catch::Approx(8.0f));
 }
 
+
+
+TEST_CASE("SignalFFT converts integer sample formats", "[Signal][FFT]")
+{
+    Signal input;
+
+    REQUIRE(input.configure(1, 48000, 4, SignalSampleType::Int16) == SignalData::kErrNone);
+
+    input.writeInt16(0, 0, 1);
+    input.writeInt16(0, 1, 0);
+    input.writeInt16(0, 2, -1);
+    input.writeInt16(0, 3, 0);
+
+    FFTConfiguration configuration;
+    configuration.size = 4;
+
+    std::unique_ptr<Partials> output;
+
+    REQUIRE(
+        SignalFFT::forward(
+            input,
+            0,
+            0,
+            configuration,
+            output
+        ) == Result::Success
+    );
+
+    REQUIRE(output != nullptr);
+
+    const auto spectrum = output->spectrum();
+
+    REQUIRE(spectrum[0].real() == Catch::Approx(0.0f));
+    REQUIRE(spectrum[1].real() == Catch::Approx(2.0f));
+    REQUIRE(spectrum[2].real() == Catch::Approx(0.0f));
+
+    for (const std::complex<float>& bin : spectrum) {
+        REQUIRE(bin.imag() == Catch::Approx(0.0f));
+    }
+}
+
 } // namespace Grain::SignalTests
