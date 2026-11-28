@@ -45,6 +45,7 @@ add_executable(
         DSP/CombFilterTests.cpp
         DSP/FeedforwardCombFilterTests.cpp
         DSP/DelayFilterTests.cpp
+        DSP/MultiTapDelayTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
