@@ -1,10 +1,12 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
 
 #include <grain/Signal/SignalData.hpp>
+#include <grain/Core/Result.hpp>
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace Grain {
 
@@ -297,6 +299,40 @@ public:
         data_.writeDouble(channel, index, value);
     }
 
+
+    //--------------------------------------------------------------------------
+    //  Channel access.
+    //--------------------------------------------------------------------------
+
+    /**
+     * Copies a range of samples from a channel into a contiguous buffer.
+     *
+     * The output buffer determines the number of samples to read.
+     * Sample values are converted to float.
+     *
+     * The output buffer must not overlap the Signal's internal storage.
+     */
+    [[nodiscard]]
+    auto readChannel(
+        int32_t channelIndex,
+        int64_t startSampleIndex,
+        std::span<float> output
+    ) const noexcept -> Result;
+
+    /**
+     * Copies samples from a contiguous buffer into a channel.
+     *
+     * The input buffer determines the number of samples to write.
+     * Values are converted to the Signal's sample format.
+     *
+     * The input buffer must not overlap the Signal's internal storage.
+     */
+    [[nodiscard]]
+    auto writeChannel(
+        int32_t channelIndex,
+        int64_t startSampleIndex,
+        std::span<const float> input
+    ) noexcept -> Result;
 
 private:
     SignalData data_;
