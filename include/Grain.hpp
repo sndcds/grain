@@ -41,6 +41,7 @@
 #include "grain/DSP/ButterworthFilter.hpp"
 #include "grain/DSP/LadderFilter.hpp"
 #include "grain/DSP/AllPassFilter.hpp"
+#include <grain/DSP/BandPassFilter.hpp>
 #include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"
