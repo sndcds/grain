@@ -41,12 +41,13 @@
 #include "grain/DSP/ButterworthFilter.hpp"
 #include "grain/DSP/LadderFilter.hpp"
 #include "grain/DSP/AllPassFilter.hpp"
-#include <grain/DSP/BandPassFilter.hpp>
+#include "grain/DSP/BandPassFilter.hpp"
+#include "grain/DSP/FormantFilter.hpp"
 #include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"
-#include <grain/DSP/Convolution.hpp>
-#include <grain/DSP/ConvolutionStream.hpp>
+#include "grain/DSP/Convolution.hpp"
+#include "grain/DSP/ConvolutionStream.hpp"
 
 #include "grain/Geometry/Arc.hpp"
 #include "grain/Geometry/Circle.hpp"
@@ -76,7 +77,7 @@
 #include "grain/Platform/App.hpp"
 #include "grain/Platform/Window.hpp"
 #include "grain/Platform/Font.hpp"
-#include <grain/Platform/Platform.hpp>
+#include "grain/Platform/Platform.hpp"
 
 #include "grain/Color/Color.hpp"
 #include "grain/Color/ColorLUT.hpp"
