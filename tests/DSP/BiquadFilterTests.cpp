@@ -1,0 +1,164 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <grain/DSP/BiquadFilter.hpp>
+
+#include <array>
+#include <cmath>
+
+namespace Grain::DSPTests {
+
+using Grain::DSP::BiquadFilter;
+using Grain::Result;
+
+TEST_CASE("BiquadFilter configures a low-pass filter", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    REQUIRE(filter.process(1.0f) > 0.0f);
+}
+
+
+TEST_CASE("BiquadFilter low-pass attenuates high frequencies", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 10000.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy < 100.0f);
+}
+
+
+TEST_CASE("BiquadFilter high-pass attenuates low frequencies", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::HighPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 100.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy < 100.0f);
+}
+
+
+TEST_CASE("BiquadFilter notch attenuates its center frequency", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::Notch, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    float inputEnergy = 0.0f;
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 1000.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+
+        inputEnergy += input * input;
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy < inputEnergy * 0.001f);
+}
+
+
+TEST_CASE("BiquadFilter reset clears its internal state", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    for (int i = 0; i < 100; ++i) {
+        static_cast<void>(filter.process(1.0f));
+    }
+
+    filter.reset();
+
+    REQUIRE(filter.process(0.0f) == 0.0f);
+}
+
+
+TEST_CASE("BiquadFilter parameter changes preserve processing state", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    for (int i = 0; i < 10; ++i) {
+        static_cast<void>(filter.process(1.0f));
+    }
+
+    REQUIRE(filter.setFrequency(2000.0f) == Result::Success);
+    REQUIRE(filter.setQ(1.0f) == Result::Success);
+    REQUIRE(filter.setGainDB(3.0f) == Result::Success);
+
+    REQUIRE(std::isfinite(filter.process(0.0f)));
+}
+
+
+TEST_CASE("BiquadFilter rejects invalid configuration", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 0.0f, 1000.0f) ==
+            Result::InvalidArgument);
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 24000.0f) ==
+            Result::InvalidArgument);
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f, 0.0f) ==
+            Result::InvalidArgument);
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f, 1.0f, 61.0f) ==
+            Result::InvalidArgument);
+}
+
+
+TEST_CASE("BiquadFilter rejects invalid parameter changes", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    REQUIRE(filter.setFrequency(0.0f) == Result::InvalidArgument);
+    REQUIRE(filter.setFrequency(24000.0f) == Result::InvalidArgument);
+    REQUIRE(filter.setQ(0.0f) == Result::InvalidArgument);
+    REQUIRE(filter.setGainDB(61.0f) == Result::InvalidArgument);
+}
+
+} // namespace Grain::DSPTests
