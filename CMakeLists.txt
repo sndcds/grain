@@ -265,6 +265,7 @@ target_sources(
         src/DSP/ButterworthFilter.cpp
         src/DSP/LadderFilter.cpp
         src/DSP/AllPassFilter.cpp
+        src/DSP/BandPassFilter.cpp
         src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
@@ -385,6 +386,7 @@ target_sources(
         include/grain/DSP/ButterworthFilter.hpp
         include/grain/DSP/LadderFilter.hpp
         include/grain/DSP/AllPassFilter.hpp
+        include/grain/DSP/BandPassFilter.hpp
         include/grain/DSP/DSPWindow.hpp
         include/grain/DSP/FFT/FFT.hpp
         include/grain/DSP/Partials.hpp
