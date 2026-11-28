@@ -133,8 +133,10 @@ Result DSPWindow::window(
         }
 
         case WindowType::Hanning: {
-            for (j = 0; j < m / 2; j++) {
-                win_coef[j] = 0.5f - 0.5f * std::cos(static_cast<float>(j + 1) * tau / dm);
+            for (j = 0; j < window_size; j++) {
+                win_coef[j] = 0.5f - 0.5f * std::cos(
+                    tau * static_cast<float>(j) / static_cast<float>(window_size - 1)
+                );
             }
             break;
         }
