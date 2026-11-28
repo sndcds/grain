@@ -268,6 +268,7 @@ target_sources(
         src/DSP/BandPassFilter.cpp
         src/DSP/FormantFilter.cpp
         src/DSP/CombFilter.cpp
+        src/DSP/FeedforwardCombFilter.cpp
         src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
@@ -391,6 +392,7 @@ target_sources(
         include/grain/DSP/BandPassFilter.hpp
         include/grain/DSP/FormantFilter.hpp
         include/grain/DSP/CombFilter.hpp
+        include/grain/DSP/FeedforwardCombFilter.hpp
         include/grain/DSP/DSPWindow.hpp
         include/grain/DSP/FFT/FFT.hpp
         include/grain/DSP/Partials.hpp
