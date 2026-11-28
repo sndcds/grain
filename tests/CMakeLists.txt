@@ -37,6 +37,7 @@ add_executable(
         DSP/FilterTests.cpp
         DSP/BiquadFilterTests.cpp
         DSP/FirstOrderFilterTests.cpp
+        DSP/ButterworthFilterTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
