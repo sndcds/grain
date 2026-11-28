@@ -93,6 +93,7 @@
 #include "grain/Signal/Signal.hpp"
 #include "grain/Signal/SignalData.hpp"
 #include "grain/Signal/SignalConvolution.hpp"
+#include "grain/Signal/SignalFFT.hpp"
 #include "grain/Signal/AudioFile.hpp"
 
 #include "grain/Movie/Movie.hpp"

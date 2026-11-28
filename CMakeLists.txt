@@ -300,6 +300,7 @@ target_sources(
         src/Signal/SignalData.cpp
         src/Signal/Signal.cpp
         src/Signal/SignalConvolution.cpp
+        src/Signal/SignalFFT.cpp
         src/Signal/AudioFile.cpp
         src/Signal/FFmpeg/FFmpegReader.cpp
         src/Signal/FFmpeg/FFmpegWriter.cpp
@@ -430,6 +431,7 @@ target_sources(
         include/grain/Signal/SignalData.hpp
         include/grain/Signal/Signal.hpp
         include/grain/Signal/SignalConvolution.hpp
+        include/grain/Signal/SignalFFT.hpp
 
         include/grain/Signal/AudioFile.hpp
         include/grain/Signal/FFmpeg/FFmpegFormat.hpp
