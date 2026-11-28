@@ -213,4 +213,53 @@ TEST_CASE("SignalConvolution preserves output on failure", "[Signal][Convolution
     REQUIRE(output.readFloat(0, 1) == 8.0f);
 }
 
+
+
+TEST_CASE("SignalConvolution converts integer sample formats", "[Signal][Convolution]")
+{
+    Signal input;
+    Signal impulseResponse;
+    Signal output;
+
+    REQUIRE(input.configure(1, 48000, 2, SignalSampleType::Int16) == SignalData::kErrNone);
+    REQUIRE(impulseResponse.configure(1, 48000, 2, SignalSampleType::Int16) == SignalData::kErrNone);
+
+    // Normalized input: {0.5, 0.0}.
+    input.writeInt16(0, 0, 16384);
+    input.writeInt16(0, 1, 0);
+
+    // Normalized impulse response: {0.5, 0.5}.
+    impulseResponse.writeInt16(0, 0, 16384);
+    impulseResponse.writeInt16(0, 1, 16384);
+
+    REQUIRE(
+        SignalConvolution::process(
+            input,
+            0,
+            0,
+            2,
+            impulseResponse,
+            0,
+            0,
+            2,
+            output
+        ) == Result::Success
+    );
+
+    REQUIRE(output.sampleType() == SignalSampleType::Float32);
+    REQUIRE(output.sampleCount() == 3);
+
+    std::array<float, 3> actual{};
+    REQUIRE(output.readChannel(0, 0, actual) == Result::Success);
+
+    const std::array<float, 3> expected = {
+        0.25f, 0.25f, 0.0f
+    };
+
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        REQUIRE(actual[i] == Catch::Approx(expected[i]).margin(1.0e-6f));
+    }
+}
+
+
 } // namespace Grain::SignalTests
