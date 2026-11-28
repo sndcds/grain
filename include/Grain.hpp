@@ -36,6 +36,8 @@
 #include "grain/DSP/ValueLUT.hpp"
 #include "grain/DSP/WeightedSamples.hpp"
 #include "grain/DSP/Filter.hpp"
+#include "grain/DSP/BiquadFilter.hpp"
+#include "grain/DSP/FirstOrderFilter.hpp"
 #include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"

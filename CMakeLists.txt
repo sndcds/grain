@@ -261,6 +261,7 @@ target_sources(
         src/DSP/WeightedSamples.cpp
         src/DSP/Filter.cpp
         src/DSP/BiquadFilter.cpp
+        src/DSP/FirstOrderFilter.cpp
         src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
@@ -376,6 +377,7 @@ target_sources(
         include/grain/DSP/WeightedSamples.hpp
         include/grain/DSP/Filter.hpp
         include/grain/DSP/BiquadFilter.hpp
+        include/grain/DSP/FirstOrderFilter.hpp
         include/grain/DSP/DSPWindow.hpp
         include/grain/DSP/FFT/FFT.hpp
         include/grain/DSP/Partials.hpp

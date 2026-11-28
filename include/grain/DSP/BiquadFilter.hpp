@@ -30,7 +30,7 @@ public:
     ) noexcept -> Result;
 
     using Filter::process;
-    
+
     [[nodiscard]]
     auto process(float input) noexcept -> float override;
 
