@@ -161,4 +161,101 @@ TEST_CASE("BiquadFilter rejects invalid parameter changes", "[DSP][BiquadFilter]
     REQUIRE(filter.setGainDB(61.0f) == Result::InvalidArgument);
 }
 
+
+TEST_CASE("BiquadFilter band-pass passes its center frequency", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(BiquadFilter::Type::BandPass, 48000.0f, 1000.0f) ==
+            Result::Success);
+
+    float inputEnergy = 0.0f;
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 1000.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+
+        inputEnergy += input * input;
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy > inputEnergy * 0.45f);
+}
+
+TEST_CASE("BiquadFilter peak filter applies gain", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::Peak, 48000.0f, 1000.0f, 1.0f, 6.0f
+    ) == Result::Success);
+
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 1000.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy > 30000.0f);
+}
+
+TEST_CASE("BiquadFilter low shelf applies low-frequency gain", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
+    ) == Result::Success);
+
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 100.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy > 30000.0f);
+}
+
+
+TEST_CASE("BiquadFilter high shelf applies high-frequency gain", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::HighShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
+    ) == Result::Success);
+
+    float outputEnergy = 0.0f;
+
+    for (int i = 0; i < 48000; ++i) {
+        const float input = std::sin(
+            2.0f * 3.14159265358979323846f * 10000.0f *
+            static_cast<float>(i) / 48000.0f
+        );
+
+        const float output = filter.process(input);
+        outputEnergy += output * output;
+    }
+
+    REQUIRE(outputEnergy > 30000.0f);
+}
+
+
 } // namespace Grain::DSPTests
