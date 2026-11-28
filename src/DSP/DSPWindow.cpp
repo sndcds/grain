@@ -62,7 +62,7 @@ Result DSPWindow::window(
     constexpr float tau = pi * 2.0f;
 
     if (window_type < WindowType::First ||
-        window_type > WindowType::Last ||
+        window_type >= WindowType::Last ||
         window_size < 2) {
         return Result::InvalidArgument;
     }
