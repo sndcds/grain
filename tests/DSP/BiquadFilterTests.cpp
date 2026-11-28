@@ -305,4 +305,97 @@ TEST_CASE("BiquadFilter preserves its configuration after failed reconfiguration
     }
 }
 
+
+TEST_CASE("BiquadFilter block processing matches scalar processing", "[DSP][BiquadFilter]")
+{
+    BiquadFilter scalarFilter;
+    BiquadFilter blockFilter;
+
+    REQUIRE(scalarFilter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 2000.0f, 0.8f
+    ) == Result::Success);
+
+    REQUIRE(blockFilter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 2000.0f, 0.8f
+    ) == Result::Success);
+
+    const std::array<float, 8> input = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
+    };
+
+    std::array<float, 8> scalarOutput{};
+    std::array<float, 8> blockOutput{};
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        scalarOutput[i] = scalarFilter.process(input[i]);
+    }
+
+    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+    }
+}
+
+
+TEST_CASE("BiquadFilter supports in-place block processing", "[DSP][BiquadFilter]")
+{
+    BiquadFilter scalarFilter;
+    BiquadFilter inPlaceFilter;
+
+    REQUIRE(scalarFilter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    REQUIRE(inPlaceFilter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    std::array<float, 6> samples = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f
+    };
+
+    std::array<float, 6> expected{};
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        expected[i] = scalarFilter.process(samples[i]);
+    }
+
+    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        REQUIRE(samples[i] == Catch::Approx(expected[i]));
+    }
+}
+
+
+TEST_CASE("BiquadFilter accepts empty blocks", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    const std::span<const float> input;
+    const std::span<float> output;
+
+    REQUIRE(filter.process(input, output) == Result::Success);
+}
+
+
+TEST_CASE("BiquadFilter rejects mismatched block sizes", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    const std::array<float, 3> input = {1.0f, 0.5f, -0.5f};
+    std::array<float, 2> output{};
+
+    REQUIRE(filter.process(input, output) == Result::InvalidArgument);
+}
+
 } // namespace Grain::DSPTests

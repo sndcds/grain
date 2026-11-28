@@ -29,6 +29,8 @@ public:
         float gainDB = 0.0f
     ) noexcept -> Result;
 
+    using Filter::process;
+    
     [[nodiscard]]
     auto process(float input) noexcept -> float override;
 
