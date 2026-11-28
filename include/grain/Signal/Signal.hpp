@@ -308,7 +308,8 @@ public:
      * Copies a range of samples from a channel into a contiguous buffer.
      *
      * The output buffer determines the number of samples to read.
-     * Sample values are converted to float.
+     * Integer PCM samples are normalized to the range [-1.0, 1.0).
+     * Float32 samples are copied without scaling.
      *
      * The output buffer must not overlap the Signal's internal storage.
      */
@@ -323,8 +324,11 @@ public:
      * Copies samples from a contiguous buffer into a channel.
      *
      * The input buffer determines the number of samples to write.
-     * Values are converted to the Signal's sample format.
+     * Integer PCM samples are scaled from the normalized float range,
+     * rounded and clipped to the destination format.
+     * Float32 samples are copied without scaling.
      *
+     * NaN values are rejected when writing to integer formats.
      * The input buffer must not overlap the Signal's internal storage.
      */
     [[nodiscard]]

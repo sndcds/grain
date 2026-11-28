@@ -185,8 +185,8 @@ TEST_CASE("SignalWindow converts Int16 input to Float32 output", "[Signal][Signa
     REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
 
     REQUIRE(outputSamples[0] == Catch::Approx(0.0f).margin(0.0001f));
-    REQUIRE(outputSamples[1] == Catch::Approx(0.5f).margin(0.0001f));
-    REQUIRE(outputSamples[2] == Catch::Approx(0.75f).margin(0.0001f));
+    REQUIRE(outputSamples[1] == Catch::Approx(0.375f).margin(0.0001f));
+    REQUIRE(outputSamples[2] == Catch::Approx(0.5625f).margin(0.0001f));
     REQUIRE(outputSamples[3] == Catch::Approx(0.0f).margin(0.0001f));
 }
 

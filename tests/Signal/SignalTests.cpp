@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <limits>
 
 namespace Grain::SignalTests {
 
@@ -192,6 +193,7 @@ TEST_CASE("Signal channel access requires initialized data", "[Signal][Channel]"
 }
 
 
+
 TEST_CASE("Signal channel access converts sample formats", "[Signal][Channel]")
 {
     Signal signal;
@@ -205,36 +207,76 @@ TEST_CASE("Signal channel access converts sample formats", "[Signal][Channel]")
         ) == SignalData::kErrNone
     );
 
-    SECTION("converts float input to integer storage")
+    SECTION("converts normalized float input to integer storage")
     {
         const std::array<float, 4> input = {
-            100.0f, -100.0f, 0.75f, -1.75f
+            0.5f, -0.5f, 0.75f, -1.0f
         };
 
         REQUIRE(signal.writeChannel(0, 0, input) == Result::Success);
 
-        REQUIRE(signal.readInt16(0, 0) == 100);
-        REQUIRE(signal.readInt16(0, 1) == -100);
-        REQUIRE(signal.readInt16(0, 2) == 0);
-        REQUIRE(signal.readInt16(0, 3) == -1);
+        REQUIRE(signal.readInt16(0, 0) == 16384);
+        REQUIRE(signal.readInt16(0, 1) == -16384);
+        REQUIRE(signal.readInt16(0, 2) == 24576);
+        REQUIRE(signal.readInt16(0, 3) == -32768);
     }
 
-    SECTION("converts integer storage to float output")
+    SECTION("clips values outside the normalized range")
     {
-        signal.writeInt16(0, 0, 100);
-        signal.writeInt16(0, 1, -200);
-        signal.writeInt16(0, 2, 300);
-        signal.writeInt16(0, 3, -400);
+        const std::array<float, 4> input = {
+            2.0f, -2.0f, 1.0f, -1.0f
+        };
+
+        REQUIRE(signal.writeChannel(0, 0, input) == Result::Success);
+
+        REQUIRE(signal.readInt16(0, 0) == 32767);
+        REQUIRE(signal.readInt16(0, 1) == -32768);
+        REQUIRE(signal.readInt16(0, 2) == 32767);
+        REQUIRE(signal.readInt16(0, 3) == -32768);
+    }
+
+    SECTION("converts integer storage to normalized float output")
+    {
+        signal.writeInt16(0, 0, 16384);
+        signal.writeInt16(0, 1, -16384);
+        signal.writeInt16(0, 2, 24576);
+        signal.writeInt16(0, 3, -32768);
 
         std::array<float, 4> output{};
 
         REQUIRE(signal.readChannel(0, 0, output) == Result::Success);
 
-        REQUIRE(output[0] == 100.0f);
-        REQUIRE(output[1] == -200.0f);
-        REQUIRE(output[2] == 300.0f);
-        REQUIRE(output[3] == -400.0f);
+        REQUIRE(output[0] == Catch::Approx(0.5f));
+        REQUIRE(output[1] == Catch::Approx(-0.5f));
+        REQUIRE(output[2] == Catch::Approx(0.75f));
+        REQUIRE(output[3] == Catch::Approx(-1.0f));
+    }
+
+    SECTION("rejects NaN without modifying integer samples")
+    {
+        const std::array<float, 4> initial = {
+            0.1f, 0.2f, 0.3f, 0.4f
+        };
+
+        REQUIRE(signal.writeChannel(0, 0, initial) == Result::Success);
+
+        const std::array<float, 2> invalid = {
+            0.5f, std::numeric_limits<float>::quiet_NaN()
+        };
+
+        REQUIRE(
+            signal.writeChannel(0, 0, invalid) == Result::InvalidArgument
+        );
+
+        std::array<float, 4> actual{};
+
+        REQUIRE(signal.readChannel(0, 0, actual) == Result::Success);
+
+        for (std::size_t i = 0; i < initial.size(); ++i) {
+            REQUIRE(actual[i] == Catch::Approx(initial[i]).margin(0.00002f));
+        }
     }
 }
+
 
 } // namespace Grain::SignalTests
