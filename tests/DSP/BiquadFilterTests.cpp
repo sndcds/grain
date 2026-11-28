@@ -258,4 +258,51 @@ TEST_CASE("BiquadFilter high shelf applies high-frequency gain", "[DSP][BiquadFi
 }
 
 
+TEST_CASE("BiquadFilter rejects invalid shelf coefficients transactionally", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+    BiquadFilter reference;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
+    ) == Result::Success);
+
+    REQUIRE(reference.configure(
+        BiquadFilter::Type::LowShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
+    ) == Result::Success);
+
+    REQUIRE(filter.setQ(100.0f) == Result::InvalidArgument);
+
+    for (int i = 0; i < 32; ++i) {
+        const float input = (i % 2 == 0) ? 1.0f : -0.5f;
+
+        REQUIRE(filter.process(input) == reference.process(input));
+    }
+}
+
+
+TEST_CASE("BiquadFilter preserves its configuration after failed reconfiguration", "[DSP][BiquadFilter]")
+{
+    BiquadFilter filter;
+    BiquadFilter reference;
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    REQUIRE(reference.configure(
+        BiquadFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    REQUIRE(filter.configure(
+        BiquadFilter::Type::LowShelf, 48000.0f, 1000.0f, 100.0f, 6.0f
+    ) == Result::InvalidArgument);
+
+    for (int i = 0; i < 32; ++i) {
+        const float input = (i % 2 == 0) ? 1.0f : -0.5f;
+
+        REQUIRE(filter.process(input) == reference.process(input));
+    }
+}
+
 } // namespace Grain::DSPTests

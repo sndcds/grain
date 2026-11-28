@@ -44,7 +44,8 @@ public:
     auto setGainDB(float gainDB) noexcept -> Result;
 
 private:
-    void updateCoefficients() noexcept;
+    [[nodiscard]]
+    auto updateCoefficients() noexcept -> Result;
 
     Type type_ = Type::LowPass;
     float sample_rate_ = 0.0f;
