@@ -96,6 +96,7 @@
 
 #include "grain/Signal/Signal.hpp"
 #include "grain/Signal/SignalWindow.hpp"
+#include "grain/Signal/SignalFilter.hpp"
 #include "grain/Signal/SignalData.hpp"
 #include "grain/Signal/SignalFFT.hpp"
 #include "grain/Signal/AudioFile.hpp"
