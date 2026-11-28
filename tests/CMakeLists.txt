@@ -41,6 +41,7 @@ add_executable(
         DSP/LadderFilterTests.cpp
         DSP/AllPassFilterTests.cpp
         DSP/BandPassFilterTests.cpp
+        DSP/FormantFilterTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
