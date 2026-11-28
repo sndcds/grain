@@ -255,4 +255,83 @@ TEST_CASE("ButterworthFilter rejects invalid frequency changes", "[DSP][Butterwo
     REQUIRE(filter.setFrequency(NAN) == Result::InvalidArgument);
 }
 
+
+TEST_CASE("ButterworthFilter block processing matches scalar processing", "[DSP][ButterworthFilter]")
+{
+    ButterworthFilter scalarFilter;
+    ButterworthFilter blockFilter;
+
+    REQUIRE(scalarFilter.configure(
+        ButterworthFilter::Type::LowPass, 48000.0f, 2000.0f, 5
+    ) == Result::Success);
+
+    REQUIRE(blockFilter.configure(
+        ButterworthFilter::Type::LowPass, 48000.0f, 2000.0f, 5
+    ) == Result::Success);
+
+    const std::array<float, 8> input = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
+    };
+
+    std::array<float, 8> scalarOutput{};
+    std::array<float, 8> blockOutput{};
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        scalarOutput[i] = scalarFilter.process(input[i]);
+    }
+
+    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+    }
+}
+
+
+TEST_CASE("ButterworthFilter supports in-place block processing", "[DSP][ButterworthFilter]")
+{
+    ButterworthFilter scalarFilter;
+    ButterworthFilter inPlaceFilter;
+
+    REQUIRE(scalarFilter.configure(
+        ButterworthFilter::Type::HighPass, 48000.0f, 2000.0f, 4
+    ) == Result::Success);
+
+    REQUIRE(inPlaceFilter.configure(
+        ButterworthFilter::Type::HighPass, 48000.0f, 2000.0f, 4
+    ) == Result::Success);
+
+    std::array<float, 8> samples = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
+    };
+
+    std::array<float, 8> expected{};
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        expected[i] = scalarFilter.process(samples[i]);
+    }
+
+    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        REQUIRE(samples[i] == Catch::Approx(expected[i]));
+    }
+}
+
+
+TEST_CASE("ButterworthFilter rejects mismatched block sizes", "[DSP][ButterworthFilter]")
+{
+    ButterworthFilter filter;
+
+    REQUIRE(filter.configure(
+        ButterworthFilter::Type::LowPass, 48000.0f, 1000.0f, 4
+    ) == Result::Success);
+
+    const std::array<float, 3> input = {1.0f, 0.5f, -0.5f};
+    std::array<float, 2> output{};
+
+    REQUIRE(filter.process(input, output) == Result::InvalidArgument);
+}
+
+
 } // namespace Grain::DSPTests
