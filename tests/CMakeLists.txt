@@ -37,6 +37,7 @@ add_executable(
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
+        Signal/SignalWindowTests.cpp
 )
 
 target_link_libraries(
