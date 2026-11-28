@@ -56,6 +56,7 @@ TEST_CASE("SignalWindow applies a Hanning window to a selected range", "[Signal]
     REQUIRE(originalSamples == channel1);
 }
 
+
 TEST_CASE("SignalWindow rejects invalid channel and range", "[Signal][SignalWindow]")
 {
     Signal input;
@@ -84,6 +85,7 @@ TEST_CASE("SignalWindow rejects invalid channel and range", "[Signal][SignalWind
     );
 }
 
+
 TEST_CASE("SignalWindow preserves existing output on failure", "[Signal][SignalWindow]")
 {
     Signal input;
@@ -110,6 +112,44 @@ TEST_CASE("SignalWindow preserves existing output on failure", "[Signal][SignalW
     std::array<float, 2> actualOutput {};
     REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
     REQUIRE(actualOutput == originalOutput);
+}
+
+
+
+TEST_CASE("SignalWindow supports unity gain", "[Signal][SignalWindow]")
+{
+    Signal input;
+    REQUIRE(input.configure(1, 48000, 8, SignalSampleType::Float32) == 0);
+
+    constexpr std::array<float, 8> inputSamples {
+        1.0f, 1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f, 1.0f
+    };
+
+    REQUIRE(input.writeChannel(0, 0, inputSamples) == Result::Success);
+
+    SignalWindowConfiguration configuration;
+    configuration.windowType = DSPWindow::WindowType::Hanning;
+    configuration.unityGain = true;
+
+    Signal output;
+
+    REQUIRE(
+        SignalWindow::apply(input, 0, 0, 8, output, configuration) ==
+        Result::Success
+    );
+
+    std::array<float, 8> outputSamples {};
+    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+
+    float sum = 0.0f;
+
+    for (const float sample : outputSamples) {
+        sum += sample;
+    }
+
+    REQUIRE(sum / static_cast<float>(outputSamples.size()) ==
+        Catch::Approx(1.0f).margin(0.0001f));
 }
 
 } // namespace Grain::SignalWindowTests
