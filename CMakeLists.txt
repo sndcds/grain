@@ -264,6 +264,7 @@ target_sources(
         src/DSP/FirstOrderFilter.cpp
         src/DSP/ButterworthFilter.cpp
         src/DSP/LadderFilter.cpp
+        src/DSP/AllPassFilter.cpp
         src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
