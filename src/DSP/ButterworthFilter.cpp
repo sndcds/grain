@@ -86,9 +86,11 @@ auto ButterworthFilter::updateCoefficients() noexcept -> Result
     constexpr float pi = 3.14159265358979323846f;
 
     for (uint32_t i = 0; i < newBiquadCount; ++i) {
+        const float sectionIndex =
+            2.0f * static_cast<float>(i) + (newHasFirstOrder ? 2.0f : 1.0f);
+
         const float angle =
-            (2.0f * static_cast<float>(i) + 1.0f) * pi /
-            (2.0f * static_cast<float>(order_));
+            sectionIndex * pi / (2.0f * static_cast<float>(order_));
 
         const float q = 1.0f / (2.0f * std::cos(angle));
 
