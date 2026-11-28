@@ -260,6 +260,7 @@ target_sources(
 
         src/DSP/WeightedSamples.cpp
         src/DSP/Filter.cpp
+        src/DSP/BiquadFilter.cpp
         src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
