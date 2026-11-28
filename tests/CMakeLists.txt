@@ -43,6 +43,7 @@ add_executable(
         DSP/BandPassFilterTests.cpp
         DSP/FormantFilterTests.cpp
         DSP/CombFilterTests.cpp
+        DSP/FeedforwardCombFilterTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
