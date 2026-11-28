@@ -200,9 +200,9 @@ TEST_CASE("SignalFFT converts integer sample formats", "[Signal][FFT]")
 
     REQUIRE(input.configure(1, 48000, 4, SignalSampleType::Int16) == SignalData::kErrNone);
 
-    input.writeInt16(0, 0, 1);
+    input.writeInt16(0, 0, 16384);
     input.writeInt16(0, 1, 0);
-    input.writeInt16(0, 2, -1);
+    input.writeInt16(0, 2, -16384);
     input.writeInt16(0, 3, 0);
 
     FFTConfiguration configuration;
@@ -225,7 +225,7 @@ TEST_CASE("SignalFFT converts integer sample formats", "[Signal][FFT]")
     const auto spectrum = output->spectrum();
 
     REQUIRE(spectrum[0].real() == Catch::Approx(0.0f));
-    REQUIRE(spectrum[1].real() == Catch::Approx(2.0f));
+    REQUIRE(spectrum[1].real() == Catch::Approx(1.0f));
     REQUIRE(spectrum[2].real() == Catch::Approx(0.0f));
 
     for (const std::complex<float>& bin : spectrum) {
