@@ -5,6 +5,8 @@
 #include <grain/DSP/FirstOrderFilter.hpp>
 
 #include <cmath>
+#include <array>
+#include <cstddef>
 
 namespace Grain::DSPTests {
 
@@ -200,5 +202,101 @@ TEST_CASE("FirstOrderFilter rejects invalid frequency changes", "[DSP][FirstOrde
     REQUIRE(filter.setFrequency(24000.0f) == Result::InvalidArgument);
     REQUIRE(filter.setFrequency(NAN) == Result::InvalidArgument);
 }
+
+
+
+TEST_CASE("FirstOrderFilter block processing matches scalar processing", "[DSP][FirstOrderFilter]")
+{
+    FirstOrderFilter scalarFilter;
+    FirstOrderFilter blockFilter;
+
+    REQUIRE(scalarFilter.configure(
+        FirstOrderFilter::Type::LowPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    REQUIRE(blockFilter.configure(
+        FirstOrderFilter::Type::LowPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    const std::array<float, 8> input = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
+    };
+
+    std::array<float, 8> scalarOutput{};
+    std::array<float, 8> blockOutput{};
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        scalarOutput[i] = scalarFilter.process(input[i]);
+    }
+
+    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+    }
+}
+
+
+TEST_CASE("FirstOrderFilter supports in-place block processing", "[DSP][FirstOrderFilter]")
+{
+    FirstOrderFilter scalarFilter;
+    FirstOrderFilter inPlaceFilter;
+
+    REQUIRE(scalarFilter.configure(
+        FirstOrderFilter::Type::HighPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    REQUIRE(inPlaceFilter.configure(
+        FirstOrderFilter::Type::HighPass, 48000.0f, 2000.0f
+    ) == Result::Success);
+
+    std::array<float, 6> samples = {
+        1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f
+    };
+
+    std::array<float, 6> expected{};
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        expected[i] = scalarFilter.process(samples[i]);
+    }
+
+    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        REQUIRE(samples[i] == Catch::Approx(expected[i]));
+    }
+}
+
+
+TEST_CASE("FirstOrderFilter rejects invalid frequency changes transactionally", "[DSP][FirstOrderFilter]")
+{
+    FirstOrderFilter filter;
+    FirstOrderFilter reference;
+
+    REQUIRE(filter.configure(
+        FirstOrderFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    REQUIRE(reference.configure(
+        FirstOrderFilter::Type::LowPass, 48000.0f, 1000.0f
+    ) == Result::Success);
+
+    for (int i = 0; i < 16; ++i) {
+        const float input = (i % 2 == 0) ? 1.0f : -0.5f;
+
+        REQUIRE(filter.process(input) == Catch::Approx(reference.process(input)));
+    }
+
+    REQUIRE(filter.setFrequency(0.0f) == Result::InvalidArgument);
+    REQUIRE(filter.setFrequency(24000.0f) == Result::InvalidArgument);
+    REQUIRE(filter.setFrequency(NAN) == Result::InvalidArgument);
+
+    for (int i = 0; i < 16; ++i) {
+        const float input = (i % 2 == 0) ? 0.75f : -0.25f;
+
+        REQUIRE(filter.process(input) == Catch::Approx(reference.process(input)));
+    }
+}
+
 
 } // namespace Grain::DSPTests
