@@ -33,6 +33,7 @@ add_executable(
         DSP/PartialsTests.cpp
         DSP/ConvolutionTests.cpp
         DSP/ConvolutionStreamTests.cpp
+        Signal/SignalTests.cpp
 )
 
 target_link_libraries(
