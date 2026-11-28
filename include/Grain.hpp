@@ -39,6 +39,7 @@
 #include "grain/DSP/BiquadFilter.hpp"
 #include "grain/DSP/FirstOrderFilter.hpp"
 #include "grain/DSP/ButterworthFilter.hpp"
+#include "grain/DSP/LadderFilter.hpp"
 #include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"
