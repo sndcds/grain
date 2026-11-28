@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <grain/Signal/SignalFilter.hpp>
+#include <grain/DSP/FormantFilter.hpp>
 
 #include <array>
 #include <cstdint>
@@ -132,6 +133,63 @@ TEST_CASE("SignalFilter preserves existing output on failure", "[Signal][SignalF
     std::array<float, 2> actualOutput {};
     REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
     REQUIRE(actualOutput == originalOutput);
+}
+
+
+TEST_CASE("SignalFilter processes a Signal through FormantFilter", "[Signal][SignalFilter][FormantFilter]")
+{
+    Signal input;
+    REQUIRE(input.configure(2, 48000, 256, SignalSampleType::Float32) == 0);
+
+    std::array<float, 256> channel0 {};
+    std::array<float, 256> channel1 {};
+
+    for (std::size_t index = 0; index < channel0.size(); ++index) {
+        channel0[index] = 0.8f;
+        channel1[index] = std::sin(static_cast<float>(index) * 0.1f);
+    }
+
+    REQUIRE(input.writeChannel(0, 0, channel0) == Result::Success);
+    REQUIRE(input.writeChannel(1, 0, channel1) == Result::Success);
+
+    const std::array<DSP::Formant, 2> formants = {{
+        {500.0f, 200.0f, 0.0f},
+        {1500.0f, 250.0f, -3.0f}
+    }};
+
+    DSP::FormantFilter filter;
+    REQUIRE(filter.configure(48000.0f, formants) == Result::Success);
+
+    Signal output;
+
+    REQUIRE(
+        SignalFilter::apply(input, 1, 32, 128, filter, output) ==
+        Result::Success
+    );
+
+    REQUIRE(output.isConfigured());
+    REQUIRE(output.channelCount() == 1);
+    REQUIRE(output.sampleCount() == 128);
+    REQUIRE(output.sampleRate() == 48000);
+    REQUIRE(output.sampleType() == SignalSampleType::Float32);
+
+    std::array<float, 128> actualOutput {};
+    REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
+
+    DSP::FormantFilter referenceFilter;
+    REQUIRE(referenceFilter.configure(48000.0f, formants) == Result::Success);
+
+    for (std::size_t index = 0; index < actualOutput.size(); ++index) {
+        const float expected = referenceFilter.process(channel1[index + 32]);
+
+        REQUIRE(std::isfinite(actualOutput[index]));
+        REQUIRE(actualOutput[index] == expected);
+    }
+
+    // The original input must remain unchanged.
+    std::array<float, 256> unchangedChannel {};
+    REQUIRE(input.readChannel(1, 0, unchangedChannel) == Result::Success);
+    REQUIRE(unchangedChannel == channel1);
 }
 
 } // namespace Grain::SignalFilterTests
