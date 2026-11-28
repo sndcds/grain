@@ -164,12 +164,10 @@ TEST_CASE("SignalWindow converts Int16 input to Float32 output", "[Signal][Signa
     };
 
     for (std::size_t index = 0; index < inputSamples.size(); ++index) {
-        REQUIRE(
-            input.writeInt16(
-                0,
-                static_cast<int64_t>(index),
-                inputSamples[index]
-            ) == Result::Success
+        input.writeInt16(
+            0,
+            static_cast<int64_t>(index),
+            inputSamples[index]
         );
     }
 

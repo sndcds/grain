@@ -34,6 +34,7 @@ add_executable(
         DSP/ConvolutionTests.cpp
         DSP/ConvolutionStreamTests.cpp
         DSP/DSPWindowTests.cpp
+        DSP/FilterTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp

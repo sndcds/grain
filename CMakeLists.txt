@@ -258,8 +258,9 @@ target_sources(
         src/Math/Quadrilateral.cpp
         src/Math/NumberSeries.cpp
 
-        src/DSP/DSPWindow.cpp
         src/DSP/WeightedSamples.cpp
+        src/DSP/Filter.cpp
+        src/DSP/DSPWindow.cpp
         src/DSP/FFT/FFT.cpp
         src/DSP/FFT/Portable/PortableFFT.cpp
         src/DSP/Partials.cpp
@@ -371,8 +372,9 @@ target_sources(
         include/grain/Math/Quadrilateral.hpp
         include/grain/Math/NumberSeries.hpp
 
-        include/grain/DSP/DSPWindow.hpp
         include/grain/DSP/WeightedSamples.hpp
+        include/grain/DSP/Filter.hpp
+        include/grain/DSP/DSPWindow.hpp
         include/grain/DSP/FFT/FFT.hpp
         include/grain/DSP/Partials.hpp
         include/grain/DSP/Convolution.hpp

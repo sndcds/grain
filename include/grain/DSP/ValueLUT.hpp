@@ -1,7 +1,8 @@
 #pragma once
 
 #include <grain/Animation/EaseMode.hpp>
-
+#include <grain/Core/Result.hpp>
+#include <grain/DSP/DSPWindow.hpp>
 
 namespace Grain {
 

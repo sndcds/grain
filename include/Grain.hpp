@@ -33,9 +33,10 @@
 #include "grain/Math/Quadrilateral.hpp"
 #include "grain/Math/NumberSeries.hpp"
 
-#include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/ValueLUT.hpp"
 #include "grain/DSP/WeightedSamples.hpp"
+#include "grain/DSP/Filter.hpp"
+#include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"
 #include <grain/DSP/Convolution.hpp>
@@ -93,7 +94,6 @@
 #include "grain/Signal/Signal.hpp"
 #include "grain/Signal/SignalWindow.hpp"
 #include "grain/Signal/SignalData.hpp"
-#include "grain/Signal/SignalConvolution.hpp"
 #include "grain/Signal/SignalFFT.hpp"
 #include "grain/Signal/AudioFile.hpp"
 
