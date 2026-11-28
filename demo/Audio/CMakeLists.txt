@@ -20,3 +20,15 @@ target_link_libraries(
         PRIVATE
         Grain
 )
+
+
+add_executable(
+        signal_filter_demo
+        SignalFilterDemo.cpp
+)
+
+target_link_libraries(
+        signal_filter_demo
+        PRIVATE
+        Grain
+)
