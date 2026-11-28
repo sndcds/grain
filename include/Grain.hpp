@@ -46,6 +46,7 @@
 #include "grain/DSP/CombFilter.hpp"
 #include "grain/DSP/FeedforwardCombFilter.hpp"
 #include "grain/DSP/DelayFilter.hpp"
+#include "grain/DSP/MultiTapDelay.hpp"
 #include "grain/DSP/DSPWindow.hpp"
 #include "grain/DSP/FFT/FFT.hpp"
 #include "grain/DSP/Partials.hpp"
