@@ -28,6 +28,7 @@ TEST_CASE("FirstOrderFilter configures a low-pass filter", "[DSP][FirstOrderFilt
     REQUIRE(output < 1.0f);
 }
 
+
 TEST_CASE("FirstOrderFilter configures a high-pass filter", "[DSP][FirstOrderFilter]")
 {
     FirstOrderFilter filter;
@@ -45,61 +46,82 @@ TEST_CASE("FirstOrderFilter configures a high-pass filter", "[DSP][FirstOrderFil
     REQUIRE(output < 1.0f);
 }
 
-TEST_CASE("FirstOrderFilter low-pass attenuates high frequencies", "[DSP][FirstOrderFilter]")
+
+TEST_CASE("FirstOrderFilter low-pass has -3 dB gain at cutoff", "[DSP][FirstOrderFilter]")
 {
     FirstOrderFilter filter;
+
+    constexpr float sampleRate = 48000.0f;
+    constexpr float frequency = 1000.0f;
+    constexpr float pi = 3.14159265358979323846f;
 
     REQUIRE(filter.configure(
         FirstOrderFilter::Type::LowPass,
-        48000.0f,
-        1000.0f
+        sampleRate,
+        frequency
     ) == Result::Success);
 
-    float outputEnergy = 0.0f;
+    double inputEnergy = 0.0;
+    double outputEnergy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
-            2.0f * 3.14159265358979323846f * 10000.0f *
-            static_cast<float>(i) / 48000.0f
+            2.0f * pi * frequency * static_cast<float>(i) / sampleRate
         );
 
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            outputEnergy += output * output;
+            inputEnergy += static_cast<double>(input) * input;
+            outputEnergy += static_cast<double>(output) * output;
         }
     }
 
-    REQUIRE(outputEnergy < 1000.0f);
+    const float gain = static_cast<float>(
+        std::sqrt(outputEnergy / inputEnergy)
+    );
+
+    REQUIRE(gain == Catch::Approx(0.70710678f).margin(0.01f));
 }
 
-TEST_CASE("FirstOrderFilter high-pass attenuates low frequencies", "[DSP][FirstOrderFilter]")
+
+TEST_CASE("FirstOrderFilter high-pass has -3 dB gain at cutoff", "[DSP][FirstOrderFilter]")
 {
     FirstOrderFilter filter;
 
+    constexpr float sampleRate = 48000.0f;
+    constexpr float frequency = 1000.0f;
+    constexpr float pi = 3.14159265358979323846f;
+
     REQUIRE(filter.configure(
         FirstOrderFilter::Type::HighPass,
-        48000.0f,
-        1000.0f
+        sampleRate,
+        frequency
     ) == Result::Success);
 
-    float outputEnergy = 0.0f;
+    double inputEnergy = 0.0;
+    double outputEnergy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
-            2.0f * 3.14159265358979323846f * 100.0f *
-            static_cast<float>(i) / 48000.0f
+            2.0f * pi * frequency * static_cast<float>(i) / sampleRate
         );
 
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            outputEnergy += output * output;
+            inputEnergy += static_cast<double>(input) * input;
+            outputEnergy += static_cast<double>(output) * output;
         }
     }
 
-    REQUIRE(outputEnergy < 150.0f);
+    const float gain = static_cast<float>(
+        std::sqrt(outputEnergy / inputEnergy)
+    );
+
+    REQUIRE(gain == Catch::Approx(0.70710678f).margin(0.01f));
 }
+
 
 TEST_CASE("FirstOrderFilter reset clears filter state", "[DSP][FirstOrderFilter]")
 {
@@ -123,6 +145,7 @@ TEST_CASE("FirstOrderFilter reset clears filter state", "[DSP][FirstOrderFilter]
     REQUIRE(filter.process(1.0f) == Catch::Approx(reference.process(1.0f)));
 }
 
+
 TEST_CASE("FirstOrderFilter frequency changes preserve finite operation", "[DSP][FirstOrderFilter]")
 {
     FirstOrderFilter filter;
@@ -141,6 +164,7 @@ TEST_CASE("FirstOrderFilter frequency changes preserve finite operation", "[DSP]
         REQUIRE(std::isfinite(filter.process(0.5f)));
     }
 }
+
 
 TEST_CASE("FirstOrderFilter rejects invalid configuration", "[DSP][FirstOrderFilter]")
 {
@@ -162,6 +186,7 @@ TEST_CASE("FirstOrderFilter rejects invalid configuration", "[DSP][FirstOrderFil
         static_cast<FirstOrderFilter::Type>(255), 48000.0f, 1000.0f
     ) == Result::InvalidArgument);
 }
+
 
 TEST_CASE("FirstOrderFilter rejects invalid frequency changes", "[DSP][FirstOrderFilter]")
 {
