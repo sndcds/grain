@@ -152,4 +152,45 @@ TEST_CASE("SignalWindow supports unity gain", "[Signal][SignalWindow]")
         Catch::Approx(1.0f).margin(0.0001f));
 }
 
+
+
+TEST_CASE("SignalWindow converts Int16 input to Float32 output", "[Signal][SignalWindow]")
+{
+    Signal input;
+    REQUIRE(input.configure(1, 44100, 4, SignalSampleType::Int16) == 0);
+
+    constexpr std::array<int16_t, 4> inputSamples {
+        8192, 16384, 24576, 32767
+    };
+
+    for (std::size_t index = 0; index < inputSamples.size(); ++index) {
+        REQUIRE(
+            input.writeInt16(
+                0,
+                static_cast<int64_t>(index),
+                inputSamples[index]
+            ) == Result::Success
+        );
+    }
+
+    Signal output;
+
+    REQUIRE(
+        SignalWindow::apply(input, 0, 0, 4, output) ==
+        Result::Success
+    );
+
+    REQUIRE(output.sampleType() == SignalSampleType::Float32);
+    REQUIRE(output.sampleRate() == 44100);
+
+    std::array<float, 4> outputSamples {};
+    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+
+    REQUIRE(outputSamples[0] == Catch::Approx(0.0f).margin(0.0001f));
+    REQUIRE(outputSamples[1] == Catch::Approx(0.5f).margin(0.0001f));
+    REQUIRE(outputSamples[2] == Catch::Approx(0.75f).margin(0.0001f));
+    REQUIRE(outputSamples[3] == Catch::Approx(0.0f).margin(0.0001f));
+}
+
+
 } // namespace Grain::SignalWindowTests
