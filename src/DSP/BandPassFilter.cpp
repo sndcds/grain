@@ -21,9 +21,18 @@ auto BandPassFilter::configure(
         return Result::InvalidArgument;
     }
 
-    const float newCenterFrequency = std::sqrt(lowFrequency * highFrequency);
+    const float newCenterFrequency =
+        std::sqrt(lowFrequency) * std::sqrt(highFrequency);
+
     const float bandwidth = highFrequency - lowFrequency;
     const float newQ = newCenterFrequency / bandwidth;
+
+    if (!std::isfinite(newCenterFrequency) ||
+        !std::isfinite(newQ) ||
+        newQ < 0.001f
+    ) {
+        return Result::InvalidArgument;
+    }
 
     const Result result = filter_.configure(
         BiquadFilter::Type::BandPass,
@@ -54,6 +63,7 @@ void BandPassFilter::reset() noexcept {
 }
 
 
+
 auto BandPassFilter::setFrequencyRange(
     float lowFrequency,
     float highFrequency
@@ -66,27 +76,30 @@ auto BandPassFilter::setFrequencyRange(
         highFrequency <= lowFrequency ||
         highFrequency >= sample_rate_ * 0.5f) {
         return Result::InvalidArgument;
-    }
+        }
 
-    const float newCenterFrequency = std::sqrt(lowFrequency * highFrequency);
+    const float newCenterFrequency =
+        std::sqrt(lowFrequency) * std::sqrt(highFrequency);
+
     const float bandwidth = highFrequency - lowFrequency;
     const float newQ = newCenterFrequency / bandwidth;
 
-    const Result result = filter_.setFrequency(newCenterFrequency);
+    if (!std::isfinite(newCenterFrequency) ||
+        !std::isfinite(newQ) ||
+        newQ < 0.001f) {
+        return Result::InvalidArgument;
+        }
 
-    if (result != Result::Success) {
-        return result;
+    const Result frequencyResult =
+        filter_.setFrequency(newCenterFrequency);
+
+    if (frequencyResult != Result::Success) {
+        return frequencyResult;
     }
 
     const Result qResult = filter_.setQ(newQ);
 
     if (qResult != Result::Success) {
-        // Restore the previous center frequency.
-        const float oldCenterFrequency =
-            std::sqrt(low_frequency_ * high_frequency_);
-
-        (void)filter_.setFrequency(oldCenterFrequency);
-
         return qResult;
     }
 
