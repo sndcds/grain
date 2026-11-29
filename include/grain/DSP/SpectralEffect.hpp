@@ -19,7 +19,7 @@ struct SpectralContext {
     std::size_t hopSize = 0;
 
     std::size_t frameIndex = 0;
-    std::size_t frameStartSample = 0;
+    std::int64_t frameStartSample = 0;
 
     int32_t channelIndex = 0;
 };
