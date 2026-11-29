@@ -3,6 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <grain/DSP/SpectralLowPass.hpp>
+#include <grain/DSP/SpectralProcessor.hpp>
+#include <grain/Signal/Signal.hpp>
 
 #include <complex>
 #include <cstddef>
@@ -104,6 +106,68 @@ TEST_CASE("SpectralLowPass rejects mismatched processing context", "[DSP][Spectr
     context.sampleRate = 0.0f;
 
     REQUIRE(lowPass.process(*partials, context) == Grain::Result::InvalidArgument);
+}
+
+
+TEST_CASE("SpectralProcessor applies SpectralLowPass", "[DSP][SpectralProcessor]")
+{
+    constexpr int32_t sampleCount = 48000;
+    constexpr float sampleRate = 48000.0f;
+
+    Grain::Signal input;
+    Grain::Signal output;
+
+    REQUIRE(input.configure(
+        1,
+        sampleRate,
+        sampleCount,
+        Grain::SignalSampleType::Float32
+    ) == 0);
+
+    std::vector<float> samples(static_cast<std::size_t>(sampleCount));
+
+    for (int32_t i = 0; i < sampleCount; ++i) {
+        const float time = static_cast<float>(i) / sampleRate;
+
+        samples[static_cast<std::size_t>(i)] =
+            0.4f * std::sin(2.0f * 3.14159265358979323846f * 440.0f * time) +
+            0.4f * std::sin(2.0f * 3.14159265358979323846f * 8000.0f * time);
+    }
+
+    REQUIRE(input.writeChannel(0, 0, samples) == Grain::Result::Success);
+
+    Grain::DSP::SpectralProcessorConfiguration configuration;
+    configuration.fftSize = 2048;
+    configuration.hopSize = 512;
+
+    std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
+
+    REQUIRE(
+        Grain::DSP::SpectralProcessor::create(configuration, processor)
+        == Grain::Result::Success
+    );
+
+    Grain::DSP::SpectralLowPass lowPass(1000.0f);
+
+    REQUIRE(
+        processor->process(input, output, lowPass)
+        == Grain::Result::Success
+    );
+
+    std::vector<float> result(static_cast<std::size_t>(sampleCount));
+
+    REQUIRE(output.readChannel(0, 0, result) == Grain::Result::Success);
+
+    double inputEnergy = 0.0;
+    double outputEnergy = 0.0;
+
+    for (std::size_t i = 0; i < result.size(); ++i) {
+        inputEnergy += static_cast<double>(samples[i]) * samples[i];
+        outputEnergy += static_cast<double>(result[i]) * result[i];
+    }
+
+    REQUIRE(outputEnergy < inputEnergy * 0.6);
+    REQUIRE(outputEnergy > inputEnergy * 0.01);
 }
 
 } // namespace Grain::DSPTests
