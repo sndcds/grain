@@ -52,6 +52,8 @@
 #include "grain/DSP/Partials.hpp"
 #include "grain/DSP/Convolution.hpp"
 #include "grain/DSP/ConvolutionStream.hpp"
+#include "grain/DSP/SpectralEffect.hpp"
+#include "grain/DSP/SpectralProcessor.hpp"
 
 #include "grain/Geometry/Arc.hpp"
 #include "grain/Geometry/Circle.hpp"
