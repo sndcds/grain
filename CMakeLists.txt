@@ -405,6 +405,7 @@ target_sources(
         include/grain/DSP/ConvolutionStream.hpp
         include/grain/DSP/SpectralEffect.hpp
         include/grain/DSP/SpectralProcessor.hpp
+        include/grain/DSP/SpectralLowPass.hpp
 
         include/grain/Geometry/Arc.hpp
         include/grain/Geometry/Circle.hpp

@@ -48,6 +48,7 @@ add_executable(
         DSP/MultiTapDelayTests.cpp
         DSP/SpectralEffectTests.cpp
         DSP/SpectralProcessorTests.cpp
+        DSP/SpectralLowPassTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
