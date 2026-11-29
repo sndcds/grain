@@ -1,17 +1,14 @@
 
+#include <Grain.hpp>
+
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <complex>
-#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <numbers>
 #include <vector>
-
-#include <Grain.hpp>
-
 
 namespace {
 
@@ -20,495 +17,279 @@ constexpr std::size_t HopSize = FFTSize / 4;
 
 constexpr float Pi = std::numbers::pi_v<float>;
 
-enum class SpectralEffect {
-    PitchShift,
-    LowPass,
-    PhaseShift
-};
-
-
-
-
 //------------------------------------------------------------------------------
-//  Modify spectral bins
+//  Pitch shift
 //------------------------------------------------------------------------------
 
-void applyEffect(
-    Grain::Partials& partials,
-    std::vector<std::complex<float>>& sourceSpectrum,
-    SpectralEffect effect,
-    float sampleRate
-)
-{
-    std::span<std::complex<float>> spectrum = partials.mutSpectrum();
-
-    std::copy(
-        spectrum.begin(),
-        spectrum.end(),
-        sourceSpectrum.begin()
-    );
-
-    const std::size_t binCount = spectrum.size();
-    const std::size_t nyquistBin = FFTSize / 2;
-
-    switch (effect) {
-
-        //----------------------------------------------------------------------
-        //  Pitch shift: one octave up
-        //----------------------------------------------------------------------
-
-        case SpectralEffect::PitchShift: {
-
-            constexpr float PitchRatio = 2.0f;
-
-            std::fill(
-                spectrum.begin(),
-                spectrum.end(),
-                std::complex<float>{0.0f, 0.0f}
-            );
-
-            // Preserve DC.
-            spectrum[0] = sourceSpectrum[0];
-
-            // Move each frequency bin one octave higher.
-            for (std::size_t sourceBin = 1;
-                 sourceBin < nyquistBin;
-                 ++sourceBin) {
-
-                const float targetPosition =
-                    static_cast<float>(sourceBin) * PitchRatio;
-
-                if (targetPosition >= static_cast<float>(nyquistBin - 1)) {
-                    continue;
-                }
-
-                const std::size_t lowerBin =
-                    static_cast<std::size_t>(targetPosition);
-
-                const std::size_t upperBin = lowerBin + 1;
-
-                const float fraction =
-                    targetPosition - static_cast<float>(lowerBin);
-
-                spectrum[lowerBin] +=
-                    sourceSpectrum[sourceBin] * (1.0f - fraction);
-
-                spectrum[upperBin] +=
-                    sourceSpectrum[sourceBin] * fraction;
-            }
-
-            // Keep the Nyquist bin real.
-            spectrum[nyquistBin] = {0.0f, 0.0f};
-
-            break;
-        }
-
-        //----------------------------------------------------------------------
-        //  Strong spectral low-pass filter
-        //----------------------------------------------------------------------
-
-        case SpectralEffect::LowPass: {
-
-            constexpr float CutoffFrequency = 700.0f;
-            constexpr float FilterOrder = 12.0f;
-
-            const float cutoffFrequency =
-                std::min(CutoffFrequency, sampleRate * 0.35f);
-
-            for (std::size_t bin = 1; bin < binCount; ++bin) {
-
-                const float frequency =
-                    static_cast<float>(bin) * sampleRate /
-                    static_cast<float>(FFTSize);
-
-                const float ratio = frequency / cutoffFrequency;
-
-                const float gain =
-                    1.0f / std::sqrt(
-                        1.0f + std::pow(ratio, FilterOrder)
-                    );
-
-                spectrum[bin] *= gain;
-            }
-
-            break;
-        }
-
-        //----------------------------------------------------------------------
-        //  Strong frequency-dependent phase distortion
-        //----------------------------------------------------------------------
-
-        case SpectralEffect::PhaseShift: {
-
-            constexpr float PhaseDepth = 3.0f;
-            constexpr float ModulationFrequency = 600.0f;
-
-            // Leave DC and Nyquist unchanged.
-            for (std::size_t bin = 1;
-                 bin < nyquistBin;
-                 ++bin) {
-
-                const float frequency =
-                    static_cast<float>(bin) * sampleRate /
-                    static_cast<float>(FFTSize);
-
-                const float phaseOffset =
-                    PhaseDepth * std::sin(
-                        2.0f * Pi * frequency / ModulationFrequency
-                    );
-
-                // Change phase without changing magnitude.
-                spectrum[bin] *= std::polar(1.0f, phaseOffset);
-            }
-
-            break;
-        }
-    }
-}
-
-
-//------------------------------------------------------------------------------
-//  Process one channel using STFT and overlap-add
-//------------------------------------------------------------------------------
-
-auto processChannel(
-    const Grain::Signal& input,
-    int32_t channel,
-    Grain::Signal& output,
-    Grain::FFT& fft,
-    Grain::Partials& partials,
-    const std::vector<float>& window,
-    std::vector<std::complex<float>>& sourceSpectrum,
-    std::vector<float>& inputFrame,
-    std::vector<float>& outputFrame,
-    SpectralEffect effect
-) -> Grain::Result
-{
-    const int64_t sampleCount = input.sampleCount();
-    const float sampleRate = static_cast<float>(input.sampleRate());
-
-    std::vector<float> inputSamples(
-        static_cast<std::size_t>(sampleCount)
-    );
-
-    std::vector<float> outputSamples(
-        static_cast<std::size_t>(sampleCount),
-        0.0f
-    );
-
-    std::vector<float> normalization(
-        static_cast<std::size_t>(sampleCount),
-        0.0f
-    );
-
-    Grain::Result result = input.readChannel(
-        channel,
-        0,
-        inputSamples
-    );
-
-    if (result != Grain::Result::Success) {
-        return result;
+class PitchShift final : public Grain::DSP::SpectralEffect {
+public:
+    explicit PitchShift(float ratio = 2.0f) noexcept
+        : ratio_(ratio)
+    {
     }
 
-
-    //--------------------------------------------------------------------------
-    //  Process overlapping frames
-    //--------------------------------------------------------------------------
-
-    const int64_t firstFrameStart =
-        -static_cast<int64_t>(FFTSize - HopSize);
-
-    for (int64_t frameStart = firstFrameStart;
-         frameStart < sampleCount;
-         frameStart += static_cast<int64_t>(HopSize)) {
-
-        // Read and window the current frame.
-        std::fill(inputFrame.begin(), inputFrame.end(), 0.0f);
-
-        for (std::size_t i = 0; i < FFTSize; ++i) {
-
-            const int64_t sampleIndex =
-                frameStart + static_cast<int64_t>(i);
-
-            if (sampleIndex >= 0 && sampleIndex < sampleCount) {
-
-                inputFrame[i] =
-                    inputSamples[static_cast<std::size_t>(sampleIndex)]
-                    * window[i];
-            }
+    [[nodiscard]]
+    auto process(
+        Grain::Partials& partials,
+        const Grain::DSP::SpectralContext& context
+    ) noexcept -> Grain::Result override
+    {
+        if (!std::isfinite(ratio_) || ratio_ <= 0.0f) {
+            return Grain::Result::InvalidArgument;
         }
 
+        const std::size_t nyquistBin = context.fftSize / 2;
 
-        //------------------------------------------------------------------
-        //  Forward FFT: audio -> partials
-        //------------------------------------------------------------------
+        auto spectrum = partials.mutSpectrum();
 
-        result = fft.forward(
-            inputFrame,
-            partials.mutSpectrum()
-        );
-
-        if (result != Grain::Result::Success) {
-            return result;
+        try {
+            sourceSpectrum_.assign(spectrum.begin(), spectrum.end());
+        }
+        catch (const std::bad_alloc&) {
+            return Grain::Result::OutOfMemory;
         }
 
-
-        //------------------------------------------------------------------
-        //  Modify the partials
-        //------------------------------------------------------------------
-
-        applyEffect(
-            partials,
-            sourceSpectrum,
-            effect,
-            sampleRate
+        std::fill(
+            spectrum.begin(),
+            spectrum.end(),
+            std::complex<float>{0.0f, 0.0f}
         );
 
+        // Preserve DC.
+        spectrum[0] = sourceSpectrum_[0];
 
-        //------------------------------------------------------------------
-        //  Inverse FFT: partials -> audio
-        //------------------------------------------------------------------
+        for (std::size_t sourceBin = 1;
+             sourceBin < nyquistBin;
+             ++sourceBin) {
 
-        result = fft.inverse(
-            partials.spectrum(),
-            outputFrame
-        );
+            const float targetPosition =
+                static_cast<float>(sourceBin) * ratio_;
 
-        if (result != Grain::Result::Success) {
-            return result;
-        }
-
-
-        //------------------------------------------------------------------
-        //  Overlap-add reconstruction
-        //------------------------------------------------------------------
-
-        for (std::size_t i = 0; i < FFTSize; ++i) {
-
-            const int64_t sampleIndex =
-                frameStart + static_cast<int64_t>(i);
-
-            if (sampleIndex < 0 || sampleIndex >= sampleCount) {
+            if (targetPosition >= static_cast<float>(nyquistBin - 1)) {
                 continue;
             }
 
-            const std::size_t outputIndex =
-                static_cast<std::size_t>(sampleIndex);
+            const std::size_t lowerBin =
+                static_cast<std::size_t>(targetPosition);
 
-            outputSamples[outputIndex] +=
-                outputFrame[i] * window[i];
+            const std::size_t upperBin = lowerBin + 1;
 
-            normalization[outputIndex] +=
-                window[i] * window[i];
+            const float fraction =
+                targetPosition - static_cast<float>(lowerBin);
+
+            spectrum[lowerBin] +=
+                sourceSpectrum_[sourceBin] * (1.0f - fraction);
+
+            spectrum[upperBin] +=
+                sourceSpectrum_[sourceBin] * fraction;
         }
+
+        // Keep Nyquist real.
+        spectrum[nyquistBin] = {0.0f, 0.0f};
+
+        return Grain::Result::Success;
     }
 
+private:
+    float ratio_ = 2.0f;
+    std::vector<std::complex<float>> sourceSpectrum_;
+};
 
-    //--------------------------------------------------------------------------
-    //  Normalize overlap-add
-    //--------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+//  Spectral phase effect
+//------------------------------------------------------------------------------
 
-    for (std::size_t i = 0; i < outputSamples.size(); ++i) {
-
-        if (normalization[i] > 1.0e-8f) {
-            outputSamples[i] /= normalization[i];
-        }
+class PhaseShift final : public Grain::DSP::SpectralEffect {
+public:
+    explicit PhaseShift(
+        float depth = 3.0f,
+        float modulationFrequency = 600.0f
+    ) noexcept
+        : depth_(depth),
+          modulationFrequency_(modulationFrequency)
+    {
     }
 
-    return output.writeChannel(
-        channel,
-        0,
-        outputSamples
-    );
-}
+    [[nodiscard]]
+    auto process(
+        Grain::Partials& partials,
+        const Grain::DSP::SpectralContext& context
+    ) noexcept -> Grain::Result override
+    {
+        if (
+            !std::isfinite(depth_) ||
+            !std::isfinite(modulationFrequency_) ||
+            modulationFrequency_ <= 0.0f ||
+            !std::isfinite(context.sampleRate) ||
+            context.sampleRate <= 0.0f
+        ) {
+            return Grain::Result::InvalidArgument;
+        }
 
+        const std::size_t nyquistBin = context.fftSize / 2;
+
+        auto spectrum = partials.mutSpectrum();
+
+        // Leave DC and Nyquist unchanged.
+        for (std::size_t bin = 1; bin < nyquistBin; ++bin) {
+            const float frequency =
+                static_cast<float>(bin) * context.sampleRate /
+                static_cast<float>(context.fftSize);
+
+            const float phaseOffset =
+                depth_ * std::sin(
+                    2.0f * Pi * frequency / modulationFrequency_
+                );
+
+            spectrum[bin] *= std::polar(1.0f, phaseOffset);
+        }
+
+        return Grain::Result::Success;
+    }
+
+private:
+    float depth_ = 3.0f;
+    float modulationFrequency_ = 600.0f;
+};
 
 //------------------------------------------------------------------------------
-//  Process and save one effect
+//  Save processed signal
 //------------------------------------------------------------------------------
 
-auto processAndSave(
-    const Grain::Signal& input,
-    const std::filesystem::path& outputPath,
-    SpectralEffect effect
+auto saveSignal(
+    Grain::Signal& signal,
+    const std::filesystem::path& outputPath
 ) -> bool
 {
-    const int32_t channelCount = input.channelCount();
-    const int32_t sampleRate = input.sampleRate();
-    const int64_t sampleCount = input.sampleCount();
+    const int32_t channelCount = signal.channelCount();
+    const int64_t sampleCount = signal.sampleCount();
 
-    Grain::Signal output;
-
-    if (output.configure(
-        channelCount,
-        sampleRate,
-        sampleCount,
-        Grain::SignalSampleType::Float32
-    ) != 0) {
-
-        std::fprintf(stderr, "Failed to configure output signal.\n");
-        return false;
-    }
-
-
-    //--------------------------------------------------------------------------
-    //  Create FFT
-    //--------------------------------------------------------------------------
-
-    std::unique_ptr<Grain::FFT> fft;
-
-    Grain::Result result = Grain::FFT::create(
-        Grain::FFTConfiguration{FFTSize},
-        fft
-    );
-
-    if (result != Grain::Result::Success) {
-        std::fprintf(stderr, "Failed to create FFT.\n");
-        return false;
-    }
-
-
-    //--------------------------------------------------------------------------
-    //  Create partial spectrum
-    //--------------------------------------------------------------------------
-
-    std::unique_ptr<Grain::Partials> partials;
-
-    result = Grain::Partials::create(
-        FFTSize,
-        partials
-    );
-
-    if (result != Grain::Result::Success) {
-        std::fprintf(stderr, "Failed to create partial spectrum.\n");
-        return false;
-    }
-
-
-    //--------------------------------------------------------------------------
-    //  Prepare working buffers
-    //--------------------------------------------------------------------------
-
-    std::vector<float> window(FFTSize);
-
-    if (!Grain::DSPWindow::hanningWindowPeriodic(
-        static_cast<int32_t>(FFTSize),
-        window.data()
-    )) {
-        std::fprintf(stderr, "Failed to create analysis window.\n");
-        return false;
-    }
-
-    std::vector<std::complex<float>> sourceSpectrum(
-        fft->binCount()
-    );
-
-    std::vector<float> inputFrame(FFTSize);
-    std::vector<float> outputFrame(FFTSize);
-
-
-    //--------------------------------------------------------------------------
-    //  Process channels
-    //--------------------------------------------------------------------------
-
-    for (int32_t channel = 0; channel < channelCount; ++channel) {
-
-        result = processChannel(
-            input,
-            channel,
-            output,
-            *fft,
-            *partials,
-            window,
-            sourceSpectrum,
-            inputFrame,
-            outputFrame,
-            effect
+    try {
+        std::vector<float> samples(
+            static_cast<std::size_t>(sampleCount)
         );
 
-        if (result != Grain::Result::Success) {
+        float peak = 0.0f;
 
-            std::fprintf(
-                stderr,
-                "Failed to process channel %d (error: %d).\n",
-                channel,
-                static_cast<int>(result)
-            );
-
-            return false;
-        }
-    }
-
-
-    //--------------------------------------------------------------------------
-    //  Protect WAV output from clipping
-    //--------------------------------------------------------------------------
-
-    float peak = 0.0f;
-
-    for (int32_t channel = 0; channel < channelCount; ++channel) {
-
-        for (int64_t i = 0; i < sampleCount; ++i) {
-
-            peak = std::max(
-                peak,
-                std::abs(output.readFloat(channel, i))
-            );
-        }
-    }
-
-    if (peak > 0.98f) {
-
-        const float scale = 0.98f / peak;
-
+        // Find global peak.
         for (int32_t channel = 0; channel < channelCount; ++channel) {
+            Grain::Result result = signal.readChannel(
+                channel,
+                0,
+                samples
+            );
 
-            for (int64_t i = 0; i < sampleCount; ++i) {
+            if (result != Grain::Result::Success) {
+                std::fprintf(stderr, "Failed to read output signal.\n");
+                return false;
+            }
 
-                output.writeFloat(
+            for (float sample : samples) {
+                peak = std::max(peak, std::abs(sample));
+            }
+        }
+
+        // Prevent clipping.
+        if (peak > 0.98f) {
+            const float scale = 0.98f / peak;
+
+            for (int32_t channel = 0; channel < channelCount; ++channel) {
+                Grain::Result result = signal.readChannel(
                     channel,
-                    i,
-                    output.readFloat(channel, i) * scale
+                    0,
+                    samples
                 );
+
+                if (result != Grain::Result::Success) {
+                    return false;
+                }
+
+                for (float& sample : samples) {
+                    sample *= scale;
+                }
+
+                result = signal.writeChannel(channel, 0, samples);
+
+                if (result != Grain::Result::Success) {
+                    return false;
+                }
             }
         }
     }
-
-
-    //--------------------------------------------------------------------------
-    //  Save output
-    //--------------------------------------------------------------------------
+    catch (const std::bad_alloc&) {
+        std::fprintf(stderr, "Out of memory while saving signal.\n");
+        return false;
+    }
 
     Grain::AudioFileOptions options;
     options.format = Grain::AudioFileFormat::WAV;
     options.overwrite = true;
 
-    const Grain::AudioFileError saveError =
-        Grain::AudioFile::save(output, outputPath, options);
+    const Grain::AudioFileError error =
+        Grain::AudioFile::save(signal, outputPath, options);
 
-    if (saveError != Grain::AudioFileError::None) {
-
+    if (error != Grain::AudioFileError::None) {
         std::fprintf(
             stderr,
             "Failed to save %s (error: %d).\n",
             outputPath.string().c_str(),
-            static_cast<int>(saveError)
+            static_cast<int>(error)
         );
 
         return false;
     }
 
-    std::printf(
-        "Saved: %s\n",
-        outputPath.filename().string().c_str()
-    );
+    std::printf("Saved: %s\n", outputPath.filename().string().c_str());
 
     return true;
 }
 
-} // namespace
+//------------------------------------------------------------------------------
+//  Process one spectral effect
+//------------------------------------------------------------------------------
 
+auto processAndSave(
+    const Grain::Signal& input,
+    const std::filesystem::path& outputPath,
+    Grain::DSP::SpectralEffect& effect
+) -> bool
+{
+    Grain::DSP::SpectralProcessorConfiguration configuration;
+    configuration.fftSize = FFTSize;
+    configuration.hopSize = HopSize;
+    configuration.windowType = Grain::DSPWindow::WindowType::Hanning;
+    configuration.fftBackend = Grain::FFTBackendType::Automatic;
+
+    std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
+
+    Grain::Result result = Grain::DSP::SpectralProcessor::create(
+        configuration,
+        processor
+    );
+
+    if (result != Grain::Result::Success) {
+        std::fprintf(stderr, "Failed to create spectral processor.\n");
+        return false;
+    }
+
+    Grain::Signal output;
+
+    result = processor->process(input, output, effect);
+
+    if (result != Grain::Result::Success) {
+        std::fprintf(
+            stderr,
+            "Spectral processing failed (error: %d).\n",
+            static_cast<int>(result)
+        );
+
+        return false;
+    }
+
+    return saveSignal(output, outputPath);
+}
+
+} // namespace
 
 //------------------------------------------------------------------------------
 //  Main
@@ -517,7 +298,6 @@ auto processAndSave(
 int main(int argc, char* argv[])
 {
     if (argc != 3) {
-
         std::fprintf(
             stderr,
             "Usage: fft_partials_demo <input-file> <output-directory>\n"
@@ -529,7 +309,6 @@ int main(int argc, char* argv[])
     const std::filesystem::path inputPath = argv[1];
     const std::filesystem::path outputDirectory = argv[2];
 
-
     //--------------------------------------------------------------------------
     //  Load input
     //--------------------------------------------------------------------------
@@ -540,7 +319,6 @@ int main(int argc, char* argv[])
         Grain::AudioFile::load(input, inputPath);
 
     if (loadError != Grain::AudioFileError::None) {
-
         std::fprintf(
             stderr,
             "Failed to load input audio (error: %d).\n",
@@ -550,10 +328,11 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    if (input.sampleRate() <= 0 ||
+    if (
+        input.sampleRate() <= 0 ||
         input.channelCount() <= 0 ||
-        input.sampleCount() <= 0) {
-
+        input.sampleCount() <= 0
+    ) {
         std::fprintf(stderr, "Input signal has invalid dimensions.\n");
         return 1;
     }
@@ -573,7 +352,6 @@ int main(int argc, char* argv[])
         HopSize
     );
 
-
     //--------------------------------------------------------------------------
     //  Create output directory
     //--------------------------------------------------------------------------
@@ -586,7 +364,6 @@ int main(int argc, char* argv[])
     );
 
     if (filesystemError) {
-
         std::fprintf(
             stderr,
             "Failed to create output directory: %s\n",
@@ -596,19 +373,21 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
-    //  Pitch shift
+    //  Pitch shift: one octave up
     //--------------------------------------------------------------------------
 
     std::printf("\nPitch shift:\n");
 
+    PitchShift pitchShift(2.0f);
+
     if (!processAndSave(
         input,
         outputDirectory / "fft_pitch_shift.wav",
-        SpectralEffect::PitchShift
-    )) return 1;
-
+        pitchShift
+    )) {
+        return 1;
+    }
 
     //--------------------------------------------------------------------------
     //  Spectral low-pass filter
@@ -616,12 +395,21 @@ int main(int argc, char* argv[])
 
     std::printf("\nSpectral low-pass filter:\n");
 
+    constexpr float CutoffFrequency = 700.0f;
+    constexpr float TransitionWidth = 600.0f;
+
+    Grain::DSP::SpectralLowPass lowPass(
+        CutoffFrequency,
+        TransitionWidth
+    );
+
     if (!processAndSave(
         input,
         outputDirectory / "fft_lowpass.wav",
-        SpectralEffect::LowPass
-    )) return 1;
-
+        lowPass
+    )) {
+        return 1;
+    }
 
     //--------------------------------------------------------------------------
     //  Spectral phase effect
@@ -629,15 +417,18 @@ int main(int argc, char* argv[])
 
     std::printf("\nSpectral phase effect:\n");
 
+    PhaseShift phaseShift(3.0f, 600.0f);
+
     if (!processAndSave(
         input,
         outputDirectory / "fft_phase.wav",
-        SpectralEffect::PhaseShift
-    )) return 1;
-
+        phaseShift
+    )) {
+        return 1;
+    }
 
     std::printf(
-        "\nAll FFT partials examples were saved to:\n%s\n",
+        "\nAll spectral examples were saved to:\n%s\n",
         outputDirectory.string().c_str()
     );
 
