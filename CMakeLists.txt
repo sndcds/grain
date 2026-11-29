@@ -277,6 +277,7 @@ target_sources(
         src/DSP/Partials.cpp
         src/DSP/Convolution.cpp
         src/DSP/ConvolutionStream.cpp
+        src/DSP/SpectralProcessor.cpp
 
         src/String/String.cpp
         src/String/StringUtf8.cpp
