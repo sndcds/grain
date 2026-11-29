@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <algorithm>
 
 namespace Grain::DSPTests {
 
@@ -169,5 +170,56 @@ TEST_CASE("SpectralProcessor applies SpectralLowPass", "[DSP][SpectralProcessor]
     REQUIRE(outputEnergy < inputEnergy * 0.6);
     REQUIRE(outputEnergy > inputEnergy * 0.01);
 }
+
+
+TEST_CASE("SpectralLowPass applies a cosine transition", "[DSP][SpectralLowPass]")
+{
+    constexpr std::size_t fftSize = 64;
+    constexpr float sampleRate = 48000.0f;
+
+    std::unique_ptr<Grain::Partials> partials;
+    REQUIRE(Grain::Partials::create(fftSize, partials) == Grain::Result::Success);
+
+    auto spectrum = partials->mutSpectrum();
+
+    std::fill(spectrum.begin(), spectrum.end(), std::complex<float>{1.0f, 0.0f});
+
+    DSP::SpectralLowPass lowPass(6000.0f, 3000.0f);
+
+    const DSP::SpectralContext context {
+        .sampleRate = sampleRate,
+        .fftSize = fftSize,
+        .hopSize = 16
+    };
+
+    REQUIRE(lowPass.process(*partials, context) == Grain::Result::Success);
+
+    const auto resultSpectrum = partials->spectrum();
+
+    REQUIRE(resultSpectrum[6].real() == Catch::Approx(1.0f));
+    REQUIRE(resultSpectrum[7].real() == Catch::Approx(0.853553f).margin(1.0e-5f));
+    REQUIRE(resultSpectrum[8].real() == Catch::Approx(0.5f).margin(1.0e-5f));
+    REQUIRE(resultSpectrum[9].real() == Catch::Approx(0.146447f).margin(1.0e-5f));
+    REQUIRE(resultSpectrum[10].real() == Catch::Approx(0.0f).margin(1.0e-5f));
+}
+
+
+TEST_CASE("SpectralLowPass configures transition width", "[DSP][SpectralLowPass]")
+{
+    DSP::SpectralLowPass lowPass;
+
+    REQUIRE(lowPass.setTransitionWidth(2000.0f) == Grain::Result::Success);
+    REQUIRE(lowPass.transitionWidth() == Catch::Approx(2000.0f));
+
+    REQUIRE(lowPass.setTransitionWidth(0.0f) == Grain::Result::Success);
+    REQUIRE(lowPass.transitionWidth() == Catch::Approx(0.0f));
+
+    REQUIRE(lowPass.setTransitionWidth(-1.0f) == Grain::Result::InvalidArgument);
+    REQUIRE(
+        lowPass.setTransitionWidth(std::numeric_limits<float>::quiet_NaN())
+        == Grain::Result::InvalidArgument
+    );
+}
+
 
 } // namespace Grain::DSPTests
