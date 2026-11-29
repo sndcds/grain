@@ -8,8 +8,42 @@
 #include <limits>
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <complex>
 
 namespace Grain::DSP::Tests {
+
+class IdentitySpectralEffect final : public Grain::DSP::SpectralEffect {
+public:
+    [[nodiscard]]
+    auto process(
+        Grain::Partials&,
+        const Grain::DSP::SpectralContext&
+    ) noexcept -> Grain::Result override
+    {
+        return Grain::Result::Success;
+    }
+};
+
+
+class ZeroSpectralEffect final : public Grain::DSP::SpectralEffect {
+public:
+    [[nodiscard]]
+    auto process(
+        Grain::Partials& partials,
+        const Grain::DSP::SpectralContext&
+    ) noexcept -> Grain::Result override
+    {
+        std::fill(
+            partials.mutSpectrum().begin(),
+            partials.mutSpectrum().end(),
+            std::complex<float>{0.0f, 0.0f}
+        );
+
+        return Grain::Result::Success;
+    }
+};
+
 
 TEST_CASE("SpectralProcessor creation", "[DSP][SpectralProcessor]")
 {
@@ -225,18 +259,6 @@ TEST_CASE("SpectralProcessor move operations", "[DSP][SpectralProcessor]")
     }
 }
 
-class IdentitySpectralEffect final : public Grain::DSP::SpectralEffect {
-public:
-    [[nodiscard]]
-    auto process(
-        Grain::Partials&,
-        const Grain::DSP::SpectralContext&
-    ) noexcept -> Grain::Result override
-    {
-        return Grain::Result::Success;
-    }
-};
-
 
 TEST_CASE("SpectralProcessor preserves signal with identity effect", "[DSP][SpectralProcessor]")
 {
@@ -294,6 +316,54 @@ TEST_CASE("SpectralProcessor preserves signal with identity effect", "[DSP][Spec
                 inputSamples[static_cast<std::size_t>(i)]
             ) < 1.0e-4f
         );
+    }
+}
+
+
+TEST_CASE("SpectralProcessor supports effects that modify the spectrum", "[DSP][SpectralProcessor]")
+{
+    constexpr int32_t sampleCount = 257;
+    constexpr float sampleRate = 48000.0f;
+
+    Grain::Signal input;
+    Grain::Signal output;
+
+    REQUIRE(input.configure(
+        1,
+        sampleRate,
+        sampleCount,
+        Grain::SignalSampleType::Float32
+    ) == 0);
+
+    std::vector<float> inputSamples(sampleCount, 0.5f);
+
+    REQUIRE(input.writeChannel(0, 0, inputSamples) == Grain::Result::Success);
+
+    Grain::DSP::SpectralProcessorConfiguration configuration;
+    configuration.fftSize = 64;
+    configuration.hopSize = 16;
+
+    std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
+
+    REQUIRE(
+        Grain::DSP::SpectralProcessor::create(configuration, processor)
+        == Grain::Result::Success
+    );
+
+    ZeroSpectralEffect effect;
+
+    REQUIRE(
+        processor->process(input, output, effect)
+        == Grain::Result::Success
+    );
+
+    std::vector<float> outputSamples(sampleCount);
+
+    REQUIRE(output.readChannel(0, 0, outputSamples) == Grain::Result::Success);
+
+    for (int32_t i = 0; i < sampleCount; ++i) {
+        INFO("Sample index: " << i);
+        REQUIRE(std::abs(outputSamples[static_cast<std::size_t>(i)]) < 1.0e-6f);
     }
 }
 
