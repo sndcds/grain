@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <vector>
 
 namespace Grain::DSP::Tests {
 
@@ -223,5 +224,78 @@ TEST_CASE("SpectralProcessor move operations", "[DSP][SpectralProcessor]")
         REQUIRE(source->hopSize() == 0);
     }
 }
+
+class IdentitySpectralEffect final : public Grain::DSP::SpectralEffect {
+public:
+    [[nodiscard]]
+    auto process(
+        Grain::Partials&,
+        const Grain::DSP::SpectralContext&
+    ) noexcept -> Grain::Result override
+    {
+        return Grain::Result::Success;
+    }
+};
+
+
+TEST_CASE("SpectralProcessor preserves signal with identity effect", "[DSP][SpectralProcessor]")
+{
+    constexpr int32_t sampleCount = 257;
+    constexpr float sampleRate = 48000.0f;
+
+    Grain::Signal input;
+    Grain::Signal output;
+
+    REQUIRE(input.configure(
+        1,
+        sampleRate,
+        sampleCount,
+        Grain::SignalSampleType::Float32
+    ) == 0);
+
+    std::vector<float> inputSamples(sampleCount);
+
+    for (int32_t i = 0; i < sampleCount; ++i) {
+        inputSamples[static_cast<std::size_t>(i)] =
+            0.5f * std::sin(2.0f * 3.14159265358979323846f *
+                            440.0f * static_cast<float>(i) / sampleRate);
+    }
+
+    REQUIRE(input.writeChannel(0, 0, inputSamples) == Grain::Result::Success);
+
+    Grain::DSP::SpectralProcessorConfiguration configuration;
+    configuration.fftSize = 64;
+    configuration.hopSize = 16;
+
+    std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
+
+    REQUIRE(
+        Grain::DSP::SpectralProcessor::create(configuration, processor)
+        == Grain::Result::Success
+    );
+
+    IdentitySpectralEffect effect;
+
+    REQUIRE(
+        processor->process(input, output, effect)
+        == Grain::Result::Success
+    );
+
+    std::vector<float> outputSamples(sampleCount);
+
+    REQUIRE(output.readChannel(0, 0, outputSamples) == Grain::Result::Success);
+
+    for (int32_t i = 0; i < sampleCount; ++i) {
+        INFO("Sample index: " << i);
+
+        REQUIRE(
+            std::abs(
+                outputSamples[static_cast<std::size_t>(i)] -
+                inputSamples[static_cast<std::size_t>(i)]
+            ) < 1.0e-4f
+        );
+    }
+}
+
 
 } // namespace Grain::DSP::Tests

@@ -170,6 +170,9 @@ auto SpectralProcessor::process(
         std::vector<float> channelInput(sampleSize);
         std::vector<float> channelOutput(sampleSize);
 
+        impl_->overlapBuffer.resize(sampleSize);
+        impl_->normalizationBuffer.resize(sampleSize);
+
         const std::span<const float> window(impl_->window);
         const std::span<float> inputFrame(impl_->inputFrame);
         const std::span<float> outputFrame(impl_->outputFrame);
