@@ -45,6 +45,30 @@ public:
 };
 
 
+class ContextRecordingEffect final : public Grain::DSP::SpectralEffect {
+public:
+    Grain::DSP::SpectralContext firstContext;
+    Grain::DSP::SpectralContext lastContext;
+    std::size_t frameCount = 0;
+
+    [[nodiscard]]
+    auto process(
+        Grain::Partials&,
+        const Grain::DSP::SpectralContext& context
+    ) noexcept -> Grain::Result override
+    {
+        if (frameCount == 0) {
+            firstContext = context;
+        }
+
+        lastContext = context;
+        ++frameCount;
+
+        return Grain::Result::Success;
+    }
+};
+
+
 TEST_CASE("SpectralProcessor creation", "[DSP][SpectralProcessor]")
 {
     SECTION("creates with a valid configuration")
@@ -365,6 +389,58 @@ TEST_CASE("SpectralProcessor supports effects that modify the spectrum", "[DSP][
         INFO("Sample index: " << i);
         REQUIRE(std::abs(outputSamples[static_cast<std::size_t>(i)]) < 1.0e-6f);
     }
+}
+
+
+TEST_CASE("SpectralProcessor provides correct frame context", "[DSP][SpectralProcessor]")
+{
+    constexpr int32_t sampleCount = 257;
+    constexpr float sampleRate = 48000.0f;
+
+    Grain::Signal input;
+    Grain::Signal output;
+
+    REQUIRE(input.configure(
+        1,
+        sampleRate,
+        sampleCount,
+        Grain::SignalSampleType::Float32
+    ) == 0);
+
+    std::vector<float> inputSamples(sampleCount, 0.0f);
+
+    REQUIRE(input.writeChannel(0, 0, inputSamples) == Grain::Result::Success);
+
+    Grain::DSP::SpectralProcessorConfiguration configuration;
+    configuration.fftSize = 64;
+    configuration.hopSize = 16;
+
+    std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
+
+    REQUIRE(
+        Grain::DSP::SpectralProcessor::create(configuration, processor)
+        == Grain::Result::Success
+    );
+
+    ContextRecordingEffect effect;
+
+    REQUIRE(
+        processor->process(input, output, effect)
+        == Grain::Result::Success
+    );
+
+    REQUIRE(effect.frameCount == 20);
+
+    CHECK(effect.firstContext.sampleRate == sampleRate);
+    CHECK(effect.firstContext.fftSize == 64);
+    CHECK(effect.firstContext.hopSize == 16);
+    CHECK(effect.firstContext.frameIndex == 0);
+    CHECK(effect.firstContext.frameStartSample == -48);
+    CHECK(effect.firstContext.channelIndex == 0);
+
+    CHECK(effect.lastContext.frameIndex == 19);
+    CHECK(effect.lastContext.frameStartSample == 256);
+    CHECK(effect.lastContext.channelIndex == 0);
 }
 
 
