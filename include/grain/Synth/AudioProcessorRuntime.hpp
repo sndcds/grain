@@ -6,7 +6,6 @@
 
 #include <span>
 #include <vector>
-#include <algorithm>
 
 namespace Grain::Synth {
 
@@ -40,15 +39,13 @@ public:
 
         for (std::size_t output_index = 0;
              output_index < entry.outputs_.size();
-             ++output_index
-        ) {
+             ++output_index) {
             const std::size_t output_buffer_index =
                 entry.outputs_[output_index].buffer_index_;
 
             for (std::size_t previous_index = 0;
                  previous_index < output_index;
-                 ++previous_index
-            ) {
+                 ++previous_index) {
                 if (entry.outputs_[previous_index].buffer_index_ == output_buffer_index) {
                     return false;
                 }
@@ -61,22 +58,37 @@ public:
             }
         }
 
-        processor_ = entry.processor_;
+        std::vector<AudioBufferConnection> input_connections(
+            entry.inputs_.begin(),
+            entry.inputs_.end()
+        );
 
-        input_connections_.assign(entry.inputs_.begin(), entry.inputs_.end());
-        output_connections_.assign(entry.outputs_.begin(), entry.outputs_.end());
+        std::vector<AudioBufferConnection> output_connections(
+            entry.outputs_.begin(),
+            entry.outputs_.end()
+        );
 
-        inputs_.reserve(input_connections_.size());
-        outputs_.reserve(output_connections_.size());
+        std::vector<ConstAudioBufferView> inputs;
+        std::vector<AudioBufferView> outputs;
 
-        for (const AudioBufferConnection& connection : input_connections_) {
+        inputs.reserve(input_connections.size());
+        outputs.reserve(output_connections.size());
+
+        for (const AudioBufferConnection& connection : input_connections) {
             const AudioBuffer& buffer = buffers[connection.buffer_index_];
-            inputs_.emplace_back(buffer.view());
+            inputs.emplace_back(buffer.view());
         }
 
-        for (const AudioBufferConnection& connection : output_connections_) {
-            outputs_.push_back(buffers[connection.buffer_index_].view());
+        for (const AudioBufferConnection& connection : output_connections) {
+            outputs.push_back(buffers[connection.buffer_index_].view());
         }
+
+        input_connections_ = std::move(input_connections);
+        output_connections_ = std::move(output_connections);
+        inputs_ = std::move(inputs);
+        outputs_ = std::move(outputs);
+
+        processor_ = entry.processor_;
 
         return true;
     }

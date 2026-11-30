@@ -1607,4 +1607,82 @@ TEST_CASE(
     REQUIRE_FALSE(plan.isRuntimePrepared());
 }
 
+
+TEST_CASE(
+    "AudioRenderPlan rejects multiple processors writing to the same buffer",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    RenderPlanTestProcessor first_processor;
+    RenderPlanTestProcessor second_processor;
+
+    const std::vector<AudioBufferConnection> first_outputs {
+            { {}, buffer_index }
+    };
+
+    const std::vector<AudioBufferConnection> second_outputs {
+            { {}, buffer_index }
+    };
+
+    plan.addProcessor({
+        &first_processor,
+        {},
+        first_outputs
+    });
+
+    plan.addProcessor({
+        &second_processor,
+        {},
+        second_outputs
+    });
+
+    REQUIRE_FALSE(plan.isValid());
+
+    AudioProcessContext context;
+    context.sample_rate_ = 44100.0;
+    context.block_size_ = 256;
+
+    REQUIRE_FALSE(plan.prepareRuntime(context));
+    REQUIRE(first_processor.prepare_count_ == 0);
+    REQUIRE(second_processor.prepare_count_ == 0);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan allows one processor output to feed another processor input",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    RenderPlanTestProcessor source_processor;
+    RenderPlanTestProcessor target_processor;
+
+    const std::vector<AudioBufferConnection> source_outputs {
+            { {}, buffer_index }
+    };
+
+    const std::vector<AudioBufferConnection> target_inputs {
+            { {}, buffer_index }
+    };
+
+    plan.addProcessor({
+        &source_processor,
+        {},
+        source_outputs
+    });
+
+    plan.addProcessor({
+        &target_processor,
+        target_inputs,
+        {}
+    });
+
+    REQUIRE(plan.isValid());
+}
+
 } // namespace Grain::Synth

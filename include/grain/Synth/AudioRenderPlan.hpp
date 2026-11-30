@@ -84,7 +84,15 @@ public:
     }
 
     auto isValid() const -> bool {
-        for (const AudioProcessorEntry& entry : processors_) {
+        for (std::size_t processor_index = 0;
+             processor_index < processors_.size();
+             ++processor_index) {
+            const AudioProcessorEntry& entry = processors_[processor_index];
+
+            if (entry.processor_ == nullptr) {
+                return false;
+            }
+
             for (const AudioBufferConnection& connection : entry.inputs_) {
                 if (connection.buffer_index_ >= buffers_.size()) {
                     return false;
@@ -95,8 +103,19 @@ public:
                 if (connection.buffer_index_ >= buffers_.size()) {
                     return false;
                 }
+
+                for (std::size_t previous_index = 0;
+                     previous_index < processor_index;
+                     ++previous_index) {
+                    for (const AudioBufferConnection& previous_output :
+                         processors_[previous_index].outputs_) {
+                        if (previous_output.buffer_index_ == connection.buffer_index_) {
+                            return false;
+                        }
+                         }
+                     }
             }
-        }
+             }
 
         return true;
     }
