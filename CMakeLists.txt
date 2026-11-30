@@ -495,6 +495,14 @@ target_sources(
         include/grain/Animation/AnimationDriver.hpp
 
         include/grain/Script/Lua.hpp
+
+        include/grain/Synth/AudioTypes.hpp
+        include/grain/Synth/AudioConnector.hpp
+        include/grain/Synth/AudioNode.hpp
+        include/grain/Synth/AudioNodeConnectors.hpp
+        include/grain/Synth/AudioWire.hpp
+        include/grain/Synth/AudioGraph.hpp
+        include/grain/Synth/AudioGraphValidator.hpp
 )
 
 
