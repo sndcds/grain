@@ -12,8 +12,9 @@ namespace Grain::Synth {
 
 class Amplifier : public AudioProcessor {
 public:
-    auto prepare(const AudioProcessContext& context) -> void override {
+    auto prepare(const AudioProcessContext& context) -> bool override {
         block_size_ = context.block_size_;
+        return true;
     }
 
     auto reset() -> void override {

@@ -59,20 +59,11 @@ TEST_CASE("AudioBuffer clears samples", "[Synth][AudioBuffer]")
 }
 
 
-TEST_CASE("AudioBuffer resizes its sample storage", "[Synth][AudioBuffer]")
+TEST_CASE("AudioBuffer initializes with the requested size", "[Synth][AudioBuffer]")
 {
-    AudioBuffer buffer { 4 };
-
-    buffer.resize(8);
+    AudioBuffer buffer(8);
 
     REQUIRE(buffer.size() == 8);
-
-    const AudioBuffer& const_buffer = buffer;
-    const ConstAudioBufferView view = const_buffer.view();
-
-    for (const float sample : view.samples()) {
-        REQUIRE(sample == Catch::Approx(0.0f));
-    }
 }
 
 } // namespace Grain::Synth

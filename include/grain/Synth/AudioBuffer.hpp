@@ -14,9 +14,11 @@ public:
         : samples_(sample_count, 0.0f) {
     }
 
-    auto resize(std::size_t sample_count) -> void {
-        samples_.resize(sample_count, 0.0f);
-    }
+    AudioBuffer(const AudioBuffer&) = delete;
+    auto operator = (const AudioBuffer&) -> AudioBuffer& = delete;
+
+    AudioBuffer(AudioBuffer&&) noexcept = default;
+    auto operator = (AudioBuffer&&) -> AudioBuffer& = delete;
 
     auto clear() -> void {
         std::fill(samples_.begin(), samples_.end(), 0.0f);

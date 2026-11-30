@@ -11,10 +11,11 @@ namespace Grain::Synth {
 
 class TestProcessor : public AudioProcessor {
 public:
-    auto prepare(const AudioProcessContext& context) -> void override {
+    auto prepare(const AudioProcessContext& context) -> bool override {
         prepare_count_++;
         sample_rate_ = context.sample_rate_;
         block_size_ = context.block_size_;
+        return true;
     }
 
     auto reset() -> void override {

@@ -11,7 +11,8 @@ TEST_CASE("AudioProcessorEntry stores processor and connections", "[Synth][Audio
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {

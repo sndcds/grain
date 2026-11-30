@@ -19,9 +19,10 @@ enum class ADSRStage {
 
 class ADSR : public AudioProcessor {
 public:
-    auto prepare(const AudioProcessContext& context) -> void override {
+    auto prepare(const AudioProcessContext& context) -> bool override {
         sample_rate_ = context.sample_rate_;
         block_size_ = context.block_size_;
+        return true;
     }
 
     auto reset() -> void override {

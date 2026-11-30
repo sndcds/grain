@@ -30,8 +30,12 @@ public:
         return buffers_.size() - 1;
     }
 
-    auto buffers() -> std::span<AudioBuffer> {
-        return buffers_;
+    auto bufferView(std::size_t buffer_index) -> AudioBufferView {
+        return buffers_.at(buffer_index).view();
+    }
+
+    auto bufferView(std::size_t buffer_index) const -> ConstAudioBufferView {
+        return buffers_.at(buffer_index).view();
     }
 
     auto buffers() const -> std::span<const AudioBuffer> {
@@ -107,6 +111,24 @@ public:
             return false;
         }
 
+        if (!isValid()) {
+            return false;
+        }
+
+        for (const AudioProcessorEntry& entry : processors_) {
+            for (const AudioBufferConnection& connection : entry.inputs_) {
+                if (buffers_[connection.buffer_index_].size() < context.block_size_) {
+                    return false;
+                }
+            }
+
+            for (const AudioBufferConnection& connection : entry.outputs_) {
+                if (buffers_[connection.buffer_index_].size() < context.block_size_) {
+                    return false;
+                }
+            }
+        }
+
         processor_runtimes_.reserve(processors_.size());
 
         // Phase 1: Prepare and validate all runtimes.
@@ -122,8 +144,21 @@ public:
         }
 
         // Phase 2: Prepare processors only after all runtimes are valid.
-        for (AudioProcessorRuntime& runtime : processor_runtimes_) {
-            runtime.prepareProcessor(context);
+        for (std::size_t runtime_index = 0;
+             runtime_index < processor_runtimes_.size();
+             ++runtime_index
+        ) {
+            if (!processor_runtimes_[runtime_index].prepareProcessor(context)) {
+                for (std::size_t cleanup_index = 0;
+                     cleanup_index <= runtime_index;
+                     ++cleanup_index
+                ) {
+                    processor_runtimes_[cleanup_index].reset();
+                }
+
+                processor_runtimes_.clear();
+                return false;
+            }
         }
 
         runtime_prepared_ = true;

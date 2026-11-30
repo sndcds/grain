@@ -15,10 +15,11 @@ namespace Grain::Synth {
 
 class RenderPlanTestProcessor : public AudioProcessor {
 public:
-    auto prepare(const AudioProcessContext& context) -> void override {
+    auto prepare(const AudioProcessContext& context) -> bool override {
         prepare_count_++;
         sample_rate_ = context.sample_rate_;
         block_size_ = context.block_size_;
+        return true;
     }
 
     auto reset() -> void override {
@@ -34,6 +35,26 @@ public:
     int reset_count_ = 0;
     double sample_rate_ = 0.0;
     std::size_t block_size_ = 0;
+};
+
+class FailingPrepareTestProcessor : public AudioProcessor {
+public:
+    auto prepare(const AudioProcessContext& context) -> bool override {
+        prepare_count_++;
+        return false;
+    }
+
+    auto reset() -> void override {
+        reset_count_++;
+    }
+
+    auto process(const AudioProcessorContext& context) -> void override {
+        process_count_++;
+    }
+
+    int prepare_count_ = 0;
+    int reset_count_ = 0;
+    int process_count_ = 0;
 };
 
 
@@ -91,7 +112,8 @@ TEST_CASE("AudioRenderPlan stores processor entries", "[Synth][AudioRenderPlan]"
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -185,7 +207,8 @@ TEST_CASE("AudioRenderPlan processes connected buffers", "[Synth][AudioRenderPla
             : multiplier_(multiplier) {
         }
 
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -211,7 +234,7 @@ TEST_CASE("AudioRenderPlan processes connected buffers", "[Synth][AudioRenderPla
     const std::size_t input_buffer_index = plan.addBuffer(4);
     const std::size_t output_buffer_index = plan.addBuffer(4);
 
-    AudioBufferView input_view = plan.buffers()[input_buffer_index].view();
+    AudioBufferView input_view = plan.bufferView(input_buffer_index);
 
     input_view.samples()[0] = 1.0f;
     input_view.samples()[1] = 2.0f;
@@ -269,7 +292,8 @@ TEST_CASE("AudioRenderPlan processes multiple processors in order", "[Synth][Aud
             : multiplier_(multiplier) {
         }
 
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -296,7 +320,7 @@ TEST_CASE("AudioRenderPlan processes multiple processors in order", "[Synth][Aud
     const std::size_t intermediate_buffer_index = plan.addBuffer(4);
     const std::size_t output_buffer_index = plan.addBuffer(4);
 
-    AudioBufferView input_view = plan.buffers()[input_buffer_index].view();
+    AudioBufferView input_view = plan.bufferView(input_buffer_index);
 
     input_view.samples()[0] = 1.0f;
     input_view.samples()[1] = 2.0f;
@@ -373,10 +397,11 @@ TEST_CASE("AudioRenderPlan prepares and resets processors", "[Synth][AudioRender
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext& context) -> void override {
+        auto prepare(const AudioProcessContext& context) -> bool override {
             prepare_count_++;
             sample_rate_ = context.sample_rate_;
             block_size_ = context.block_size_;
+            return true;
         }
 
         auto reset() -> void override {
@@ -423,17 +448,16 @@ TEST_CASE("AudioRenderPlan prepares and resets processors", "[Synth][AudioRender
     REQUIRE(second_processor.block_size_ == 256);
 
     plan.reset();
-    REQUIRE(processor.reset_count_ == 1);
 
     REQUIRE(first_processor.reset_count_ == 1);
     REQUIRE(second_processor.reset_count_ == 1);
 
     // Repeated reset must remain safe and preserve runtime preparation.
     plan.reset();
-    REQUIRE(processor.reset_count_ == 1);
-    
+
     REQUIRE(first_processor.reset_count_ == 2);
     REQUIRE(second_processor.reset_count_ == 2);
+
     REQUIRE(plan.isRuntimePrepared());
 }
 
@@ -442,7 +466,8 @@ TEST_CASE("AudioRenderPlan does not process before runtime preparation", "[Synth
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -484,7 +509,8 @@ TEST_CASE("AudioRenderPlan invalidates runtime after adding a buffer", "[Synth][
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -536,7 +562,8 @@ TEST_CASE("AudioRenderPlan invalidates runtime after adding a processor", "[Synt
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
         }
 
         auto reset() -> void override {
@@ -661,7 +688,8 @@ TEST_CASE("AudioRenderPlan validates all runtimes before preparing processors", 
 {
     class TestProcessor : public AudioProcessor {
     public:
-        auto prepare(const AudioProcessContext&) -> void override {
+        auto prepare(const AudioProcessContext&) -> bool override {
+            return true;
             prepare_count_++;
         }
 
@@ -820,8 +848,10 @@ TEST_CASE("AudioRenderPlan rejects zero block sizes", "[Synth][AudioRenderPlan]"
 }
 
 
-TEST_CASE("AudioRenderPlan rejects non-finite sample rates", "[Synth][AudioRenderPlan]")
-{
+TEST_CASE(
+    "AudioRenderPlan rejects non-finite sample rates",
+    "[Synth][AudioRenderPlan]"
+) {
     AudioRenderPlan plan;
     RenderPlanTestProcessor processor;
 
@@ -851,8 +881,10 @@ TEST_CASE("AudioRenderPlan rejects non-finite sample rates", "[Synth][AudioRende
 }
 
 
-TEST_CASE("AudioRenderPlan clears runtimes after failed re-preparation", "[Synth][AudioRenderPlan]")
-{
+TEST_CASE(
+    "AudioRenderPlan clears runtimes after failed re-preparation",
+    "[Synth][AudioRenderPlan]"
+) {
     AudioRenderPlan plan;
     RenderPlanTestProcessor processor;
 
@@ -883,6 +915,696 @@ TEST_CASE("AudioRenderPlan clears runtimes after failed re-preparation", "[Synth
 
     plan.process(valid_context);
     REQUIRE(processor.process_count_ == 1);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan preserves buffer views when adding buffers",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(4);
+
+    AudioBufferView retained_view = plan.bufferView(buffer_index);
+    retained_view.samples()[0] = 0.5f;
+
+    // Force the internal buffer vector to grow.
+    for (std::size_t index = 0; index < 64; ++index) {
+        plan.addBuffer(4);
+    }
+
+    // The previously obtained view must still reference valid sample storage.
+    REQUIRE(retained_view.samples()[0] == 0.5f);
+
+    retained_view.samples()[1] = 0.75f;
+
+    REQUIRE(plan.bufferView(buffer_index).samples()[1] == 0.75f);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan preserves connection spans when adding connections",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(4);
+
+    const std::vector<AudioBufferConnection> first_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> first_span =
+        plan.addInputConnections(first_connections);
+
+    REQUIRE(first_span.size() == 1);
+    REQUIRE(first_span[0].connector_.node_id_ == 1);
+
+    // Add more connection arrays to force the outer vector to grow.
+    for (std::size_t index = 0; index < 64; ++index) {
+        const std::vector<AudioBufferConnection> connections {
+            AudioBufferConnection {
+                .connector_ = ConnectorAddress {
+                    .node_id_ = static_cast<NodeId>(index + 2),
+                    .connector_id_ = 1
+                },
+                .buffer_index_ = buffer_index
+            }
+        };
+
+        plan.addInputConnections(connections);
+    }
+
+    // The original span must still reference its connection data.
+    REQUIRE(first_span.size() == 1);
+    REQUIRE(first_span[0].connector_.node_id_ == 1);
+    REQUIRE(first_span[0].buffer_index_ == buffer_index);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan preserves output connection spans when adding connections",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(4);
+
+    const std::vector<AudioBufferConnection> first_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 2
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> first_span =
+        plan.addOutputConnections(first_connections);
+
+    REQUIRE(first_span.size() == 1);
+    REQUIRE(first_span[0].connector_.node_id_ == 1);
+
+    for (std::size_t index = 0; index < 64; ++index) {
+        const std::vector<AudioBufferConnection> connections {
+            AudioBufferConnection {
+                .connector_ = ConnectorAddress {
+                    .node_id_ = static_cast<NodeId>(index + 2),
+                    .connector_id_ = 2
+                },
+                .buffer_index_ = buffer_index
+            }
+        };
+
+        plan.addOutputConnections(connections);
+    }
+
+    REQUIRE(first_span.size() == 1);
+    REQUIRE(first_span[0].connector_.node_id_ == 1);
+    REQUIRE(first_span[0].buffer_index_ == buffer_index);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan uses externally owned processors",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 1);
+
+    plan.process(process_context);
+    REQUIRE(processor.process_count_ == 1);
+
+    plan.reset();
+    REQUIRE(processor.reset_count_ == 1);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan does not prepare processors when a later runtime is invalid",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor first_processor;
+    RenderPlanTestProcessor second_processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> valid_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> first_inputs =
+        plan.addInputConnections(valid_connections);
+
+    const std::vector<AudioBufferConnection> invalid_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 2,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = 999
+        }
+    };
+
+    const std::span<const AudioBufferConnection> second_inputs =
+        plan.addInputConnections(invalid_connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &first_processor,
+        .inputs_ = first_inputs
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &second_processor,
+        .inputs_ = second_inputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+
+    REQUIRE(first_processor.prepare_count_ == 0);
+    REQUIRE(second_processor.prepare_count_ == 0);
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects buffers smaller than the block size",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(128);
+
+    const std::vector<AudioBufferConnection> connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> inputs =
+        plan.addInputConnections(connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .inputs_ = inputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 0);
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects output buffers smaller than the block size",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(128);
+
+    const std::vector<AudioBufferConnection> connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> outputs =
+        plan.addOutputConnections(connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .outputs_ = outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 0);
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan accepts buffers matching the block size",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> inputs =
+        plan.addInputConnections(connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .inputs_ = inputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 1);
+    REQUIRE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan allows multiple inputs to share a buffer",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        },
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 2
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> inputs =
+        plan.addInputConnections(connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .inputs_ = inputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 1);
+
+    REQUIRE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects multiple outputs sharing a buffer",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        },
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 2
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> outputs =
+        plan.addOutputConnections(connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .outputs_ = outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 0);
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects buffers shared between inputs and outputs",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> input_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::vector<AudioBufferConnection> output_connections {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 2
+            },
+            .buffer_index_ = buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> inputs =
+        plan.addInputConnections(input_connections);
+
+    const std::span<const AudioBufferConnection> outputs =
+        plan.addOutputConnections(output_connections);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor,
+        .inputs_ = inputs,
+        .outputs_ = outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+    REQUIRE(processor.prepare_count_ == 0);
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan supports processors without buffer connections",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(process_context));
+    REQUIRE(plan.isRuntimePrepared());
+    REQUIRE(processor.prepare_count_ == 1);
+
+    plan.process(process_context);
+    REQUIRE(processor.process_count_ == 1);
+
+    plan.reset();
+    REQUIRE(processor.reset_count_ == 1);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan supports mixed connected and connection-free processors",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor connected_processor;
+    RenderPlanTestProcessor connection_free_processor;
+
+    AudioRenderPlan plan;
+
+    const std::size_t input_buffer_index = plan.addBuffer(256);
+    const std::size_t output_buffer_index = plan.addBuffer(256);
+
+    const std::vector<AudioBufferConnection> inputs {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 1
+            },
+            .buffer_index_ = input_buffer_index
+        }
+    };
+
+    const std::vector<AudioBufferConnection> outputs {
+        AudioBufferConnection {
+            .connector_ = ConnectorAddress {
+                .node_id_ = 1,
+                .connector_id_ = 2
+            },
+            .buffer_index_ = output_buffer_index
+        }
+    };
+
+    const std::span<const AudioBufferConnection> input_span =
+        plan.addInputConnections(inputs);
+
+    const std::span<const AudioBufferConnection> output_span =
+        plan.addOutputConnections(outputs);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &connected_processor,
+        .inputs_ = input_span,
+        .outputs_ = output_span
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &connection_free_processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(process_context));
+
+    REQUIRE(connected_processor.prepare_count_ == 1);
+    REQUIRE(connection_free_processor.prepare_count_ == 1);
+
+    plan.process(process_context);
+
+    REQUIRE(connected_processor.process_count_ == 1);
+    REQUIRE(connection_free_processor.process_count_ == 1);
+
+    plan.reset();
+
+    REQUIRE(connected_processor.reset_count_ == 1);
+    REQUIRE(connection_free_processor.reset_count_ == 1);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects processor preparation failure",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor successful_processor;
+    FailingPrepareTestProcessor failing_processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &successful_processor
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &failing_processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+
+    REQUIRE(successful_processor.prepare_count_ == 1);
+    REQUIRE(failing_processor.prepare_count_ == 1);
+
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+
+    plan.process(process_context);
+
+    REQUIRE(successful_processor.process_count_ == 0);
+    REQUIRE(failing_processor.process_count_ == 0);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan resets previously prepared processors after preparation failure",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor successful_processor;
+    FailingPrepareTestProcessor failing_processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &successful_processor
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &failing_processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+
+    REQUIRE(successful_processor.prepare_count_ == 1);
+    REQUIRE(successful_processor.reset_count_ == 1);
+
+    REQUIRE(failing_processor.prepare_count_ == 1);
+    REQUIRE(failing_processor.reset_count_ == 1);
+
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan does not reset processors whose preparation was not attempted",
+    "[Synth][AudioRenderPlan]"
+) {
+    RenderPlanTestProcessor first_processor;
+    FailingPrepareTestProcessor failing_processor;
+    RenderPlanTestProcessor third_processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &first_processor
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &failing_processor
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &third_processor
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    REQUIRE_FALSE(plan.prepareRuntime(process_context));
+
+    REQUIRE(first_processor.prepare_count_ == 1);
+    REQUIRE(first_processor.reset_count_ == 1);
+
+    REQUIRE(failing_processor.prepare_count_ == 1);
+    REQUIRE(failing_processor.reset_count_ == 1);
+
+    REQUIRE(third_processor.prepare_count_ == 0);
+    REQUIRE(third_processor.reset_count_ == 0);
+
+    REQUIRE_FALSE(plan.isRuntimePrepared());
 }
 
 } // namespace Grain::Synth

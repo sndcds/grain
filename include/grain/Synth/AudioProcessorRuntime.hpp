@@ -6,6 +6,7 @@
 
 #include <span>
 #include <vector>
+#include <algorithm>
 
 namespace Grain::Synth {
 
@@ -37,6 +38,29 @@ public:
             }
         }
 
+        for (std::size_t output_index = 0;
+             output_index < entry.outputs_.size();
+             ++output_index
+        ) {
+            const std::size_t output_buffer_index =
+                entry.outputs_[output_index].buffer_index_;
+
+            for (std::size_t previous_index = 0;
+                 previous_index < output_index;
+                 ++previous_index
+            ) {
+                if (entry.outputs_[previous_index].buffer_index_ == output_buffer_index) {
+                    return false;
+                }
+            }
+
+            for (const AudioBufferConnection& input : entry.inputs_) {
+                if (input.buffer_index_ == output_buffer_index) {
+                    return false;
+                }
+            }
+        }
+
         processor_ = entry.processor_;
 
         input_connections_.assign(entry.inputs_.begin(), entry.inputs_.end());
@@ -57,10 +81,12 @@ public:
         return true;
     }
 
-    auto prepareProcessor(const AudioProcessContext& context) -> void {
-        if (processor_ != nullptr) {
-            processor_->prepare(context);
+    auto prepareProcessor(const AudioProcessContext& context) -> bool {
+        if (processor_ == nullptr) {
+            return false;
         }
+
+        return processor_->prepare(context);
     }
 
     auto process(const AudioProcessContext& context) -> void {

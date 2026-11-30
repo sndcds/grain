@@ -9,7 +9,8 @@
 namespace Grain::Synth {
 
 struct AudioProcessorEntry {
-    // Non-owning pointer. The processor must outlive the render plan.
+    // Non-owning pointer. The processor must outlive the render plan
+    // and every runtime prepared from it.
     AudioProcessor* processor_ = nullptr;
 
     std::span<const AudioBufferConnection> inputs_;
