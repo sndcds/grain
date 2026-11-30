@@ -76,4 +76,50 @@ TEST_CASE("AudioProcessorRuntime rejects invalid buffer indices", "[Synth][Audio
     REQUIRE_FALSE(runtime.prepare(entry, buffers));
 }
 
+
+TEST_CASE("AudioProcessorRuntime prepares its processor", "[Synth][AudioProcessorRuntime]")
+{
+    class TestProcessor : public AudioProcessor {
+    public:
+        auto prepare(const AudioProcessContext& context) -> void override {
+            prepare_count_++;
+            sample_rate_ = context.sample_rate_;
+            block_size_ = context.block_size_;
+        }
+
+        auto reset() -> void override {
+        }
+
+        auto process(const AudioProcessorContext&) -> void override {
+        }
+
+        int prepare_count_ = 0;
+        double sample_rate_ = 0.0;
+        std::size_t block_size_ = 0;
+    };
+
+    TestProcessor processor;
+    AudioProcessorRuntime runtime;
+
+    const AudioProcessorEntry entry {
+        .processor_ = &processor
+    };
+
+    std::array<AudioBuffer, 0> buffers;
+
+    REQUIRE(runtime.prepare(entry, buffers));
+
+    const AudioProcessContext context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 256,
+        .block_position_ = 0
+    };
+
+    runtime.prepareProcessor(context);
+
+    REQUIRE(processor.prepare_count_ == 1);
+    REQUIRE(processor.sample_rate_ == 48000.0);
+    REQUIRE(processor.block_size_ == 256);
+}
+
 } // namespace Grain::Synth

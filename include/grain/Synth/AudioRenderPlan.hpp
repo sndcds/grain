@@ -4,6 +4,7 @@
 #include <grain/Synth/AudioBuffer.hpp>
 #include <grain/Synth/AudioProcessorEntry.hpp>
 #include <grain/Synth/AudioProcessorContext.hpp>
+#include <grain/Synth/AudioProcessorRuntime.hpp>
 
 #include <cstddef>
 #include <vector>
@@ -56,31 +57,8 @@ public:
     }
 
     auto process(const AudioProcessContext& context) -> void {
-        for (const AudioProcessorEntry& entry : processors_) {
-            if (entry.processor_ == nullptr) {
-                continue;
-            }
-
-            std::vector<ConstAudioBufferView> inputs;
-            std::vector<AudioBufferView> outputs;
-
-            inputs.reserve(entry.inputs_.size());
-            outputs.reserve(entry.outputs_.size());
-
-            for (const AudioBufferConnection& connection : entry.inputs_) {
-                const AudioBuffer& buffer = buffers_[connection.buffer_index_];
-                inputs.emplace_back(buffer.view());
-            }
-
-            for (const AudioBufferConnection& connection : entry.outputs_) {
-                outputs.push_back(buffers_[connection.buffer_index_].view());
-            }
-
-            entry.processor_->process(AudioProcessorContext {
-                .process_context_ = context,
-                .inputs_ = inputs,
-                .outputs_ = outputs
-            });
+        for (AudioProcessorRuntime& runtime : processor_runtimes_) {
+            runtime.process(context);
         }
     }
 
@@ -102,19 +80,28 @@ public:
         return true;
     }
 
-    auto prepare(const AudioProcessContext& context) -> void {
+    auto prepareRuntime(const AudioProcessContext& context) -> bool {
+        processor_runtimes_.clear();
+        processor_runtimes_.reserve(processors_.size());
+
         for (const AudioProcessorEntry& entry : processors_) {
-            if (entry.processor_ != nullptr) {
-                entry.processor_->prepare(context);
+            AudioProcessorRuntime runtime;
+
+            if (!runtime.prepare(entry, buffers_)) {
+                processor_runtimes_.clear();
+                return false;
             }
+
+            runtime.prepareProcessor(context);
+            processor_runtimes_.push_back(std::move(runtime));
         }
+
+        return true;
     }
 
     auto reset() -> void {
-        for (const AudioProcessorEntry& entry : processors_) {
-            if (entry.processor_ != nullptr) {
-                entry.processor_->reset();
-            }
+        for (AudioProcessorRuntime& runtime : processor_runtimes_) {
+            runtime.reset();
         }
     }
 
@@ -124,51 +111,10 @@ private:
     std::vector<std::vector<AudioBufferConnection>> input_connections_;
     std::vector<std::vector<AudioBufferConnection>> output_connections_;
     std::vector<AudioProcessorEntry> processors_;
+
+    std::vector<AudioProcessorRuntime> processor_runtimes_;
 };
 
-
-TEST_CASE("AudioRenderPlan accepts valid buffer connections", "[Synth][AudioRenderPlan]")
-{
-    AudioRenderPlan plan;
-
-    const std::size_t buffer_index = plan.addBuffer(128);
-
-    const std::span<const AudioBufferConnection> inputs =
-        plan.addInputConnections({
-            AudioBufferConnection {
-                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
-                .buffer_index_ = buffer_index
-            }
-        });
-
-    plan.addProcessor(AudioProcessorEntry {
-        .processor_ = nullptr,
-        .inputs_ = inputs
-    });
-
-    REQUIRE(plan.isValid());
-}
-
-
-TEST_CASE("AudioRenderPlan rejects invalid buffer connections", "[Synth][AudioRenderPlan]")
-{
-    AudioRenderPlan plan;
-
-    const std::span<const AudioBufferConnection> inputs =
-        plan.addInputConnections({
-            AudioBufferConnection {
-                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
-                .buffer_index_ = 5
-            }
-        });
-
-    plan.addProcessor(AudioProcessorEntry {
-        .processor_ = nullptr,
-        .inputs_ = inputs
-    });
-
-    REQUIRE_FALSE(plan.isValid());
-}
 
 
 } // namespace Grain::Synth

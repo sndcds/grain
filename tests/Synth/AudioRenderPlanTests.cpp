@@ -213,6 +213,7 @@ TEST_CASE("AudioRenderPlan processes connected buffers", "[Synth][AudioRenderPla
         .block_position_ = 0
     };
 
+    REQUIRE(plan.prepareRuntime(process_context));
     plan.process(process_context);
 
     const ConstAudioBufferView output_view =
@@ -320,6 +321,7 @@ TEST_CASE("AudioRenderPlan processes multiple processors in order", "[Synth][Aud
         .block_position_ = 0
     };
 
+    REQUIRE(plan.prepareRuntime(process_context));
     plan.process(process_context);
 
     const AudioBuffer& output_buffer = plan.buffers()[output_buffer_index];
@@ -374,7 +376,7 @@ TEST_CASE("AudioRenderPlan prepares and resets processors", "[Synth][AudioRender
         .block_position_ = 0
     };
 
-    plan.prepare(process_context);
+    REQUIRE(plan.prepareRuntime(process_context));
 
     REQUIRE(first_processor.prepare_count_ == 1);
     REQUIRE(second_processor.prepare_count_ == 1);
