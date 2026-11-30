@@ -10,6 +10,7 @@
 #include <vector>
 #include <span>
 #include <utility>
+#include <cmath>
 
 namespace Grain::Synth {
 
@@ -45,6 +46,7 @@ public:
         std::vector<AudioBufferConnection> connections
     ) -> std::span<const AudioBufferConnection>
     {
+        runtime_prepared_ = false;
         input_connections_.push_back(std::move(connections));
         return input_connections_.back();
     }
@@ -53,6 +55,7 @@ public:
         std::vector<AudioBufferConnection> connections
     ) -> std::span<const AudioBufferConnection>
     {
+        runtime_prepared_ = false;
         output_connections_.push_back(std::move(connections));
         return output_connections_.back();
     }
@@ -97,8 +100,16 @@ public:
     auto prepareRuntime(const AudioProcessContext& context) -> bool {
         runtime_prepared_ = false;
         processor_runtimes_.clear();
+
+        if (!std::isfinite(context.sample_rate_) ||
+            context.sample_rate_ <= 0.0 ||
+            context.block_size_ == 0) {
+            return false;
+        }
+
         processor_runtimes_.reserve(processors_.size());
 
+        // Phase 1: Prepare and validate all runtimes.
         for (const AudioProcessorEntry& entry : processors_) {
             AudioProcessorRuntime runtime;
 
@@ -107,8 +118,12 @@ public:
                 return false;
             }
 
-            runtime.prepareProcessor(context);
             processor_runtimes_.push_back(std::move(runtime));
+        }
+
+        // Phase 2: Prepare processors only after all runtimes are valid.
+        for (AudioProcessorRuntime& runtime : processor_runtimes_) {
+            runtime.prepareProcessor(context);
         }
 
         runtime_prepared_ = true;
