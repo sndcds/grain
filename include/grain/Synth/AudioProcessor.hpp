@@ -1,8 +1,9 @@
 #pragma once
 
-#include <grain/Synth/AudioProcessContext.hpp>
-
 namespace Grain::Synth {
+
+struct AudioProcessContext;
+struct AudioProcessorContext;
 
 class AudioProcessor {
 public:
@@ -10,7 +11,7 @@ public:
 
     virtual auto prepare(const AudioProcessContext& context) -> void = 0;
     virtual auto reset() -> void = 0;
-    virtual auto process(const AudioProcessContext& context) -> void = 0;
+    virtual auto process(const AudioProcessorContext& context) -> void = 0;
 };
 
 } // namespace Grain::Synth

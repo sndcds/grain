@@ -507,6 +507,7 @@ target_sources(
         include/grain/Synth/AudioProcessContext.hpp
         include/grain/Synth/AudioProcessor.hpp
         include/grain/Synth/AudioProcessorContext.hpp
+        include/grain/Synth/SineOscillator.hpp
 )
 
 
