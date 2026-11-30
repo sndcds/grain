@@ -55,6 +55,9 @@ add_executable(
         Signal/SignalWindowTests.cpp
         Signal/SignalFilterTests.cpp
         Synth/AudioGraphTests.cpp
+        Synth/SineOscillatorTests.cpp
+        Synth/AmplifierTests.cpp
+        Synth/ADSRTests.cpp
 )
 
 target_link_libraries(
