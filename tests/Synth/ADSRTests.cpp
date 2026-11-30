@@ -214,3 +214,42 @@ TEST_CASE("ADSR retriggers from zero", "[Synth][ADSR]")
     REQUIRE(output_samples[0] == Catch::Approx(0.25f));
     REQUIRE(adsr.stage() == ADSRStage::Decay);
 }
+
+
+TEST_CASE("ADSR handles zero-duration Release", "[Synth][ADSR]")
+{
+    std::array<float, 4> output_samples {};
+
+    std::array<AudioBufferView, 1> outputs {
+        AudioBufferView { output_samples }
+    };
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 4.0,
+        .block_size_ = 4,
+        .block_position_ = 0
+    };
+
+    const AudioProcessorContext processor_context {
+        .process_context_ = process_context,
+        .inputs_ = {},
+        .outputs_ = outputs
+    };
+
+    ADSR adsr;
+    adsr.prepare(process_context);
+    adsr.setAttack(0.0f);
+    adsr.setDecay(0.0f);
+    adsr.setSustain(0.5f);
+    adsr.setRelease(0.0f);
+
+    adsr.noteOn();
+    adsr.process(processor_context);
+
+    adsr.noteOff();
+    adsr.process(processor_context);
+
+    REQUIRE(output_samples[0] == Catch::Approx(0.0f));
+    REQUIRE(adsr.stage() == ADSRStage::Idle);
+    REQUIRE(adsr.level() == Catch::Approx(0.0f));
+}

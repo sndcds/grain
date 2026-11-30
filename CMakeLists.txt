@@ -508,6 +508,11 @@ target_sources(
         include/grain/Synth/AudioProcessor.hpp
         include/grain/Synth/AudioProcessorContext.hpp
         include/grain/Synth/SineOscillator.hpp
+        include/grain/Synth/AudioBuffer.hpp
+        include/grain/Synth/AudioBufferConnection.hpp
+        include/grain/Synth/AudioProcessorEntry.hpp
+        include/grain/Synth/AudioRenderPlan.hpp
+        include/grain/Synth/AudioProcessorRuntime.hpp
 )
 
 
