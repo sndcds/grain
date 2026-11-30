@@ -1,3 +1,4 @@
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,6 +8,26 @@
 #include <span>
 
 namespace Grain::Synth {
+
+class TestProcessor : public AudioProcessor {
+public:
+    auto prepare(const AudioProcessContext& context) -> void override {
+        prepare_count_++;
+        sample_rate_ = context.sample_rate_;
+        block_size_ = context.block_size_;
+    }
+
+    auto reset() -> void override {
+    }
+
+    auto process(const AudioProcessorContext& context) -> void override {
+    }
+
+    int prepare_count_ = 0;
+    double sample_rate_ = 0.0;
+    std::size_t block_size_ = 0;
+};
+
 
 TEST_CASE("AudioProcessorRuntime prepares buffer views", "[Synth][AudioProcessorRuntime]")
 {
@@ -32,8 +53,10 @@ TEST_CASE("AudioProcessorRuntime prepares buffer views", "[Synth][AudioProcessor
         }
     };
 
+    TestProcessor processor;
+
     AudioProcessorEntry entry {
-        .processor_ = nullptr,
+        .processor_ = &processor,
         .inputs_ = input_connections,
         .outputs_ = output_connections
     };
@@ -66,8 +89,10 @@ TEST_CASE("AudioProcessorRuntime rejects invalid buffer indices", "[Synth][Audio
         }
     };
 
+    TestProcessor processor;
+
     AudioProcessorEntry entry {
-        .processor_ = nullptr,
+        .processor_ = &processor,
         .inputs_ = input_connections
     };
 
@@ -79,25 +104,6 @@ TEST_CASE("AudioProcessorRuntime rejects invalid buffer indices", "[Synth][Audio
 
 TEST_CASE("AudioProcessorRuntime prepares its processor", "[Synth][AudioProcessorRuntime]")
 {
-    class TestProcessor : public AudioProcessor {
-    public:
-        auto prepare(const AudioProcessContext& context) -> void override {
-            prepare_count_++;
-            sample_rate_ = context.sample_rate_;
-            block_size_ = context.block_size_;
-        }
-
-        auto reset() -> void override {
-        }
-
-        auto process(const AudioProcessorContext&) -> void override {
-        }
-
-        int prepare_count_ = 0;
-        double sample_rate_ = 0.0;
-        std::size_t block_size_ = 0;
-    };
-
     TestProcessor processor;
     AudioProcessorRuntime runtime;
 
@@ -120,6 +126,69 @@ TEST_CASE("AudioProcessorRuntime prepares its processor", "[Synth][AudioProcesso
     REQUIRE(processor.prepare_count_ == 1);
     REQUIRE(processor.sample_rate_ == 48000.0);
     REQUIRE(processor.block_size_ == 256);
+}
+
+
+TEST_CASE("AudioProcessorRuntime rejects null processor", "[Synth][AudioProcessorRuntime]")
+{
+    std::array<AudioBuffer, 0> buffers;
+
+    const AudioProcessorEntry entry {
+        .processor_ = nullptr
+    };
+
+    AudioProcessorRuntime runtime;
+
+    REQUIRE_FALSE(runtime.prepare(entry, buffers));
+}
+
+
+TEST_CASE("AudioProcessorRuntime clears state after failed preparation", "[Synth][AudioProcessorRuntime]")
+{
+    AudioBuffer buffer { 4 };
+
+    std::array<AudioBuffer, 1> buffers {
+        std::move(buffer)
+    };
+
+    const std::array<AudioBufferConnection, 1> valid_connections {
+        AudioBufferConnection {
+            .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+            .buffer_index_ = 0
+        }
+    };
+
+    const std::array<AudioBufferConnection, 1> invalid_connections {
+        AudioBufferConnection {
+            .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+            .buffer_index_ = 5
+        }
+    };
+
+    TestProcessor processor;
+
+    AudioProcessorRuntime runtime;
+
+    const AudioProcessorEntry valid_entry {
+        .processor_ = &processor,
+        .inputs_ = valid_connections
+    };
+
+    REQUIRE(runtime.prepare(valid_entry, buffers));
+    REQUIRE(runtime.inputs().size() == 1);
+
+    const AudioProcessorEntry invalid_entry {
+        .processor_ = &processor,
+        .inputs_ = invalid_connections
+    };
+
+    REQUIRE_FALSE(runtime.prepare(invalid_entry, buffers));
+
+    REQUIRE(runtime.processor() == nullptr);
+    REQUIRE(runtime.inputs().empty());
+    REQUIRE(runtime.outputs().empty());
+    REQUIRE(runtime.inputConnections().empty());
+    REQUIRE(runtime.outputConnections().empty());
 }
 
 } // namespace Grain::Synth

@@ -9,8 +9,20 @@
 #include <algorithm>
 #include <span>
 #include <utility>
+#include <type_traits>
 
 namespace Grain::Synth {
+
+
+TEST_CASE("AudioRenderPlan is not copyable or movable", "[Synth][AudioRenderPlan]")
+{
+    REQUIRE_FALSE(std::is_copy_constructible_v<AudioRenderPlan>);
+    REQUIRE_FALSE(std::is_copy_assignable_v<AudioRenderPlan>);
+
+    REQUIRE_FALSE(std::is_move_constructible_v<AudioRenderPlan>);
+    REQUIRE_FALSE(std::is_move_assignable_v<AudioRenderPlan>);
+}
+
 
 TEST_CASE("AudioRenderPlan starts empty", "[Synth][AudioRenderPlan]")
 {
@@ -391,6 +403,177 @@ TEST_CASE("AudioRenderPlan prepares and resets processors", "[Synth][AudioRender
 
     REQUIRE(first_processor.reset_count_ == 1);
     REQUIRE(second_processor.reset_count_ == 1);
+}
+
+
+TEST_CASE("AudioRenderPlan does not process before runtime preparation", "[Synth][AudioRenderPlan]")
+{
+    class TestProcessor : public AudioProcessor {
+    public:
+        auto prepare(const AudioProcessContext&) -> void override {
+        }
+
+        auto reset() -> void override {
+        }
+
+        auto process(const AudioProcessorContext&) -> void override {
+            process_count_++;
+        }
+
+        int process_count_ = 0;
+    };
+
+    TestProcessor processor;
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor
+    });
+
+    const AudioProcessContext context {
+        .sample_rate_ = 44100.0,
+        .block_size_ = 128,
+        .block_position_ = 0
+    };
+
+    plan.process(context);
+
+    REQUIRE(processor.process_count_ == 0);
+
+    REQUIRE(plan.prepareRuntime(context));
+
+    plan.process(context);
+
+    REQUIRE(processor.process_count_ == 1);
+}
+
+
+TEST_CASE("AudioRenderPlan invalidates runtime after adding a buffer", "[Synth][AudioRenderPlan]")
+{
+    class TestProcessor : public AudioProcessor {
+    public:
+        auto prepare(const AudioProcessContext&) -> void override {
+        }
+
+        auto reset() -> void override {
+        }
+
+        auto process(const AudioProcessorContext&) -> void override {
+            process_count_++;
+        }
+
+        int process_count_ = 0;
+    };
+
+    TestProcessor processor;
+    AudioRenderPlan plan;
+
+    plan.addBuffer(128);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &processor
+    });
+
+    const AudioProcessContext context {
+        .sample_rate_ = 44100.0,
+        .block_size_ = 128,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(context));
+
+    plan.process(context);
+
+    REQUIRE(processor.process_count_ == 1);
+
+    plan.addBuffer(128);
+
+    plan.process(context);
+
+    REQUIRE(processor.process_count_ == 1);
+
+    REQUIRE(plan.prepareRuntime(context));
+
+    plan.process(context);
+
+    REQUIRE(processor.process_count_ == 2);
+}
+
+
+TEST_CASE("AudioRenderPlan invalidates runtime after adding a processor", "[Synth][AudioRenderPlan]")
+{
+    class TestProcessor : public AudioProcessor {
+    public:
+        auto prepare(const AudioProcessContext&) -> void override {
+        }
+
+        auto reset() -> void override {
+        }
+
+        auto process(const AudioProcessorContext&) -> void override {
+            process_count_++;
+        }
+
+        int process_count_ = 0;
+    };
+
+    TestProcessor first_processor;
+    TestProcessor second_processor;
+
+    AudioRenderPlan plan;
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &first_processor
+    });
+
+    const AudioProcessContext context {
+        .sample_rate_ = 44100.0,
+        .block_size_ = 128,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(context));
+
+    plan.process(context);
+
+    REQUIRE(first_processor.process_count_ == 1);
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &second_processor
+    });
+
+    plan.process(context);
+
+    REQUIRE(first_processor.process_count_ == 1);
+    REQUIRE(second_processor.process_count_ == 0);
+
+    REQUIRE(plan.prepareRuntime(context));
+
+    plan.process(context);
+
+    REQUIRE(first_processor.process_count_ == 2);
+    REQUIRE(second_processor.process_count_ == 1);
+}
+
+
+TEST_CASE("AudioRenderPlan reports runtime preparation state", "[Synth][AudioRenderPlan]")
+{
+    AudioRenderPlan plan;
+
+    REQUIRE_FALSE(plan.isRuntimePrepared());
+
+    const AudioProcessContext context {
+        .sample_rate_ = 44100.0,
+        .block_size_ = 128,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.prepareRuntime(context));
+    REQUIRE(plan.isRuntimePrepared());
+
+    plan.addBuffer(128);
+
+    REQUIRE_FALSE(plan.isRuntimePrepared());
 }
 
 } // namespace Grain::Synth

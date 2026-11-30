@@ -15,30 +15,42 @@ public:
         const AudioProcessorEntry& entry,
         std::span<AudioBuffer> buffers
     ) -> bool {
-        processor_ = entry.processor_;
-        input_connections_ = entry.inputs_;
-        output_connections_ = entry.outputs_;
-
+        processor_ = nullptr;
+        input_connections_.clear();
+        output_connections_.clear();
         inputs_.clear();
         outputs_.clear();
+
+        if (entry.processor_ == nullptr) {
+            return false;
+        }
+
+        for (const AudioBufferConnection& connection : entry.inputs_) {
+            if (connection.buffer_index_ >= buffers.size()) {
+                return false;
+            }
+        }
+
+        for (const AudioBufferConnection& connection : entry.outputs_) {
+            if (connection.buffer_index_ >= buffers.size()) {
+                return false;
+            }
+        }
+
+        processor_ = entry.processor_;
+
+        input_connections_.assign(entry.inputs_.begin(), entry.inputs_.end());
+        output_connections_.assign(entry.outputs_.begin(), entry.outputs_.end());
 
         inputs_.reserve(input_connections_.size());
         outputs_.reserve(output_connections_.size());
 
         for (const AudioBufferConnection& connection : input_connections_) {
-            if (connection.buffer_index_ >= buffers.size()) {
-                return false;
-            }
-
             const AudioBuffer& buffer = buffers[connection.buffer_index_];
             inputs_.emplace_back(buffer.view());
         }
 
         for (const AudioBufferConnection& connection : output_connections_) {
-            if (connection.buffer_index_ >= buffers.size()) {
-                return false;
-            }
-
             outputs_.push_back(buffers[connection.buffer_index_].view());
         }
 
@@ -90,10 +102,11 @@ public:
     }
 
 private:
+    // Non-owning pointer. The processor must outlive this runtime.
     AudioProcessor* processor_ = nullptr;
 
-    std::span<const AudioBufferConnection> input_connections_;
-    std::span<const AudioBufferConnection> output_connections_;
+    std::vector<AudioBufferConnection> input_connections_;
+    std::vector<AudioBufferConnection> output_connections_;
 
     std::vector<ConstAudioBufferView> inputs_;
     std::vector<AudioBufferView> outputs_;

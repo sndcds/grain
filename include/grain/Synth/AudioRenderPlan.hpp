@@ -15,7 +15,16 @@ namespace Grain::Synth {
 
 class AudioRenderPlan {
 public:
+    AudioRenderPlan() = default;
+
+    AudioRenderPlan(const AudioRenderPlan&) = delete;
+    auto operator = (const AudioRenderPlan&) -> AudioRenderPlan& = delete;
+
+    AudioRenderPlan(AudioRenderPlan&&) = delete;
+    auto operator = (AudioRenderPlan&&) -> AudioRenderPlan& = delete;
+
     auto addBuffer(std::size_t sample_count) -> std::size_t {
+        runtime_prepared_ = false;
         buffers_.emplace_back(sample_count);
         return buffers_.size() - 1;
     }
@@ -49,6 +58,7 @@ public:
     }
 
     auto addProcessor(AudioProcessorEntry entry) -> void {
+        runtime_prepared_ = false;
         processors_.push_back(entry);
     }
 
@@ -57,6 +67,10 @@ public:
     }
 
     auto process(const AudioProcessContext& context) -> void {
+        if (!runtime_prepared_) {
+            return;
+        }
+
         for (AudioProcessorRuntime& runtime : processor_runtimes_) {
             runtime.process(context);
         }
@@ -81,6 +95,7 @@ public:
     }
 
     auto prepareRuntime(const AudioProcessContext& context) -> bool {
+        runtime_prepared_ = false;
         processor_runtimes_.clear();
         processor_runtimes_.reserve(processors_.size());
 
@@ -96,7 +111,12 @@ public:
             processor_runtimes_.push_back(std::move(runtime));
         }
 
+        runtime_prepared_ = true;
         return true;
+    }
+
+    auto isRuntimePrepared() const -> bool {
+        return runtime_prepared_;
     }
 
     auto reset() -> void {
@@ -113,6 +133,8 @@ private:
     std::vector<AudioProcessorEntry> processors_;
 
     std::vector<AudioProcessorRuntime> processor_runtimes_;
+
+    bool runtime_prepared_ = false;
 };
 
 
