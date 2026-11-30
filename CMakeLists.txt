@@ -503,6 +503,10 @@ target_sources(
         include/grain/Synth/AudioWire.hpp
         include/grain/Synth/AudioGraph.hpp
         include/grain/Synth/AudioGraphValidator.hpp
+        include/grain/Synth/AudioBufferView.hpp
+        include/grain/Synth/AudioProcessContext.hpp
+        include/grain/Synth/AudioProcessor.hpp
+        include/grain/Synth/AudioProcessorContext.hpp
 )
 
 
