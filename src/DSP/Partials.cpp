@@ -9,24 +9,23 @@
 
 namespace Grain {
 
-Partials::Partials(std::size_t fftSize)
-    : fft_size_(fftSize),
-      bins_(fftSize / 2 + 1, std::complex<float>{0.0f, 0.0f})
-{
+Partials::Partials(std::size_t fft_size)
+    : fft_size_(fft_size),
+      bins_(fft_size / 2 + 1, std::complex<float>{0.0f, 0.0f}
+) {
 }
 
 
 Partials::Partials(Partials&& other) noexcept
     : fft_size_(std::exchange(other.fft_size_, 0)),
-      bins_(std::move(other.bins_))
-{
+      bins_(std::move(other.bins_)
+) {
     other.bins_.clear();
 }
 
 
 
-auto Partials::operator = (Partials&& other) noexcept -> Partials&
-{
+auto Partials::operator = (Partials&& other) noexcept -> Partials& {
     if (this != &other) {
         fft_size_ = std::exchange(other.fft_size_, 0);
         bins_ = std::move(other.bins_);
@@ -38,18 +37,18 @@ auto Partials::operator = (Partials&& other) noexcept -> Partials&
 
 
 auto Partials::create(
-    std::size_t fftSize,
+    std::size_t fft_size,
     std::unique_ptr<Partials>& output
 ) noexcept -> Result
 {
     output.reset();
 
-    if (fftSize == 0) {
+    if (fft_size == 0) {
         return Result::InvalidArgument;
     }
 
     try {
-        output.reset(new Partials(fftSize));
+        output.reset(new Partials(fft_size));
     }
     catch (const std::bad_alloc&) {
         return Result::OutOfMemory;
@@ -94,21 +93,21 @@ auto Partials::nyquist() const noexcept -> float {
 }
 
 
-auto Partials::magnitude(std::size_t binIndex) const noexcept -> float {
-    if (binIndex >= bins_.size()) {
+auto Partials::magnitude(std::size_t bin_index) const noexcept -> float {
+    if (bin_index >= bins_.size()) {
         return 0.0f;
     }
 
-    return std::abs(bins_[binIndex]);
+    return std::abs(bins_[bin_index]);
 }
 
 
-auto Partials::phase(std::size_t binIndex) const noexcept -> float {
-    if (binIndex >= bins_.size()) {
+auto Partials::phase(std::size_t bin_index) const noexcept -> float {
+    if (bin_index >= bins_.size()) {
         return 0.0f;
     }
 
-    return std::arg(bins_[binIndex]);
+    return std::arg(bins_[bin_index]);
 }
 
 
@@ -127,36 +126,36 @@ auto Partials::mutSpectrum() noexcept
 
 
 auto Partials::setBin(
-    std::size_t binIndex,
+    std::size_t bin_index,
     std::complex<float> value
 ) noexcept -> Result
 {
-    if (binIndex >= bins_.size()) {
+    if (bin_index >= bins_.size()) {
         return Result::InvalidArgument;
     }
 
-    bins_[binIndex] = value;
+    bins_[bin_index] = value;
     return Result::Success;
 }
 
 
 auto Partials::setMagnitude(
-    std::size_t binIndex,
-    float magnitudeValue
+    std::size_t bin_index,
+    float magnitude_value
 ) noexcept -> Result
 {
-    if (binIndex >= bins_.size() || magnitudeValue < 0.0f) {
+    if (bin_index >= bins_.size() || magnitude_value < 0.0f) {
         return Result::InvalidArgument;
     }
 
-    const std::complex<float> current = bins_[binIndex];
-    const float currentMagnitude = std::abs(current);
+    const std::complex<float> current = bins_[bin_index];
+    const float current_magnitude = std::abs(current);
 
-    if (currentMagnitude > 0.0f) {
-        bins_[binIndex] = current * (magnitudeValue / currentMagnitude);
+    if (current_magnitude > 0.0f) {
+        bins_[bin_index] = current * (magnitude_value / current_magnitude);
     }
     else {
-        bins_[binIndex] = {magnitudeValue, 0.0f};
+        bins_[bin_index] = {magnitude_value, 0.0f};
     }
 
     return Result::Success;
@@ -164,45 +163,45 @@ auto Partials::setMagnitude(
 
 
 auto Partials::setPhase(
-    std::size_t binIndex,
-    float phaseValue
+    std::size_t bin_index,
+    float phase
 ) noexcept -> Result
 {
-    if (binIndex >= bins_.size()) {
+    if (bin_index >= bins_.size()) {
         return Result::InvalidArgument;
     }
 
-    const float currentMagnitude = std::abs(bins_[binIndex]);
+    const float current_magnitude = std::abs(bins_[bin_index]);
 
-    bins_[binIndex] = std::polar(currentMagnitude, phaseValue);
+    bins_[bin_index] = std::polar(current_magnitude, phase);
 
     return Result::Success;
 }
 
 
 auto Partials::setFromSpectrum(
-    std::span<const std::complex<float>> spectrumData
+    std::span<const std::complex<float>> spectrum
 ) noexcept -> Result
 {
-    if (spectrumData.size() != bins_.size()) {
+    if (spectrum.size() != bins_.size()) {
         return Result::InvalidArgument;
     }
 
-    std::copy(spectrumData.begin(), spectrumData.end(), bins_.begin());
+    std::copy(spectrum.begin(), spectrum.end(), bins_.begin());
 
     return Result::Success;
 }
 
 
 auto Partials::copyToSpectrum(
-    std::span<std::complex<float>> spectrumData
+    std::span<std::complex<float>> spectrum
 ) const noexcept -> Result
 {
-    if (spectrumData.size() != bins_.size()) {
+    if (spectrum.size() != bins_.size()) {
         return Result::InvalidArgument;
     }
 
-    std::copy(bins_.begin(), bins_.end(), spectrumData.begin());
+    std::copy(bins_.begin(), bins_.end(), spectrum.begin());
 
     return Result::Success;
 }

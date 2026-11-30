@@ -20,10 +20,10 @@ public:
     std::unique_ptr<Partials> partials;
 
     std::vector<float> window;
-    std::vector<float> inputFrame;
-    std::vector<float> outputFrame;
-    std::vector<float> overlapBuffer;
-    std::vector<float> normalizationBuffer;
+    std::vector<float> input_frame;
+    std::vector<float> output_frame;
+    std::vector<float> overlap_buffer;
+    std::vector<float> normalization_buffer;
 };
 
 
@@ -49,11 +49,11 @@ auto SpectralProcessor::create(
     output.reset();
 
     if (
-        configuration.fftSize < 2 ||
-        configuration.fftSize >
+        configuration.fft_size < 2 ||
+        configuration.fft_size >
             static_cast<std::size_t>(std::numeric_limits<int32_t>::max()) ||
-        configuration.hopSize == 0 ||
-        configuration.hopSize > configuration.fftSize ||
+        configuration.hop_size == 0 ||
+        configuration.hop_size > configuration.fft_size ||
         !std::isfinite(configuration.alpha) ||
         !std::isfinite(configuration.beta)
     ) {
@@ -66,39 +66,39 @@ auto SpectralProcessor::create(
         impl->configuration = configuration;
 
         // Create FFT.
-        FFTConfiguration fftConfiguration;
-        fftConfiguration.size = configuration.fftSize;
-        fftConfiguration.backend = configuration.fftBackend;
+        FFTConfiguration fft_configuration;
+        fft_configuration.size = configuration.fft_size;
+        fft_configuration.backend = configuration.fft_backend;
 
-        Result result = FFT::create(fftConfiguration, impl->fft);
+        Result result = FFT::create(fft_configuration, impl->fft);
 
         if (result != Result::Success) {
             return result;
         }
 
         // Create spectrum storage.
-        result = Partials::create(configuration.fftSize, impl->partials);
+        result = Partials::create(configuration.fft_size, impl->partials);
 
         if (result != Result::Success) {
             return result;
         }
 
         // Allocate working buffers.
-        const std::size_t fftSize = configuration.fftSize;
+        const std::size_t fft_size = configuration.fft_size;
 
-        impl->window.resize(fftSize);
-        impl->inputFrame.resize(fftSize);
-        impl->outputFrame.resize(fftSize);
-        impl->overlapBuffer.resize(fftSize);
-        impl->normalizationBuffer.resize(fftSize);
+        impl->window.resize(fft_size);
+        impl->input_frame.resize(fft_size);
+        impl->output_frame.resize(fft_size);
+        impl->overlap_buffer.resize(fft_size);
+        impl->normalization_buffer.resize(fft_size);
 
         // Generate the analysis and synthesis window.
         result = DSPWindow::window(
-            static_cast<int32_t>(fftSize),
-            configuration.windowType,
+            static_cast<int32_t>(fft_size),
+            configuration.window_type,
             configuration.alpha,
             configuration.beta,
-            configuration.unityGain,
+            configuration.unity_gain,
             impl->window.data()
         );
 
@@ -120,12 +120,12 @@ auto SpectralProcessor::create(
 
 
 auto SpectralProcessor::fftSize() const noexcept -> std::size_t {
-    return impl_ ? impl_->configuration.fftSize : 0;
+    return impl_ ? impl_->configuration.fft_size : 0;
 }
 
 
 auto SpectralProcessor::hopSize() const noexcept -> std::size_t {
-    return impl_ ? impl_->configuration.hopSize : 0;
+    return impl_ ? impl_->configuration.hop_size : 0;
 }
 
 
@@ -143,51 +143,51 @@ auto SpectralProcessor::process(
         return Result::InvalidArgument;
     }
 
-    const int64_t sampleCount = input.sampleCount();
+    const int64_t sample_count = input.sampleCount();
 
-    if (sampleCount <= 0 ||
-        static_cast<uint64_t>(sampleCount) >
+    if (sample_count <= 0 ||
+        static_cast<uint64_t>(sample_count) >
             static_cast<uint64_t>(std::numeric_limits<std::size_t>::max())) {
         return Result::InvalidArgument;
     }
 
     try {
-        const std::size_t fftSize = impl_->configuration.fftSize;
-        const std::size_t hopSize = impl_->configuration.hopSize;
-        const std::size_t sampleSize = static_cast<std::size_t>(sampleCount);
+        const std::size_t fft_size = impl_->configuration.fft_size;
+        const std::size_t hop_size = impl_->configuration.hop_size;
+        const std::size_t sample_size = static_cast<std::size_t>(sample_count);
 
-        const int32_t configureResult = output.configure(
+        const int32_t configure_result = output.configure(
             input.channelCount(),
             input.sampleRate(),
-            sampleCount,
+            sample_count,
             input.sampleType()
         );
 
-        if (configureResult != 0) {
+        if (configure_result != 0) {
             return Result::Error;
         }
 
-        std::vector<float> channelInput(sampleSize);
-        std::vector<float> channelOutput(sampleSize);
+        std::vector<float> channel_input(sample_size);
+        std::vector<float> channel_output(sample_size);
 
-        impl_->overlapBuffer.resize(sampleSize);
-        impl_->normalizationBuffer.resize(sampleSize);
+        impl_->overlap_buffer.resize(sample_size);
+        impl_->normalization_buffer.resize(sample_size);
 
         const std::span<const float> window(impl_->window);
-        const std::span<float> inputFrame(impl_->inputFrame);
-        const std::span<float> outputFrame(impl_->outputFrame);
+        const std::span<float> input_frame(impl_->input_frame);
+        const std::span<float> output_frame(impl_->output_frame);
 
         const std::span<std::complex<float>> spectrum =
             impl_->partials->mutSpectrum();
 
-        for (int32_t channelIndex = 0;
-             channelIndex < input.channelCount();
-             ++channelIndex) {
+        for (int32_t channel_index = 0;
+             channel_index < input.channelCount();
+             ++channel_index) {
 
             Result result = input.readChannel(
-                channelIndex,
+                channel_index,
                 0,
-                channelInput
+                channel_input
             );
 
             if (result != Result::Success) {
@@ -195,48 +195,48 @@ auto SpectralProcessor::process(
             }
 
             std::fill(
-                impl_->overlapBuffer.begin(),
-                impl_->overlapBuffer.end(),
+                impl_->overlap_buffer.begin(),
+                impl_->overlap_buffer.end(),
                 0.0f
             );
 
             std::fill(
-                impl_->normalizationBuffer.begin(),
-                impl_->normalizationBuffer.end(),
+                impl_->normalization_buffer.begin(),
+                impl_->normalization_buffer.end(),
                 0.0f
             );
 
             effect.reset();
 
-            std::size_t frameIndex = 0;
+            std::size_t frame_index = 0;
 
             // Start with a partially padded frame so that the beginning
             // of the signal is covered by the analysis window.
-            int64_t frameStart =
-                -static_cast<int64_t>(fftSize) +
-                static_cast<int64_t>(hopSize);
+            int64_t frame_start =
+                -static_cast<int64_t>(fft_size) +
+                static_cast<int64_t>(hop_size);
 
-            while (frameStart < sampleCount) {
+            while (frame_start < sample_count) {
 
                 std::fill(
-                    impl_->inputFrame.begin(),
-                    impl_->inputFrame.end(),
+                    impl_->input_frame.begin(),
+                    impl_->input_frame.end(),
                     0.0f
                 );
 
-                for (std::size_t i = 0; i < fftSize; ++i) {
-                    const int64_t sourceIndex =
-                        frameStart + static_cast<int64_t>(i);
+                for (std::size_t i = 0; i < fft_size; ++i) {
+                    const int64_t source_index =
+                        frame_start + static_cast<int64_t>(i);
 
-                    if (sourceIndex >= 0 && sourceIndex < sampleCount) {
-                        impl_->inputFrame[i] =
-                            channelInput[static_cast<std::size_t>(sourceIndex)]
+                    if (source_index >= 0 && source_index < sample_count) {
+                        impl_->input_frame[i] =
+                            channel_input[static_cast<std::size_t>(source_index)]
                             * impl_->window[i];
                     }
                 }
 
                 result = impl_->fft->forward(
-                    inputFrame,
+                    input_frame,
                     spectrum
                 );
 
@@ -245,12 +245,12 @@ auto SpectralProcessor::process(
                 }
 
                 const SpectralContext context {
-                    .sampleRate = static_cast<float>(input.sampleRate()),
-                    .fftSize = fftSize,
-                    .hopSize = hopSize,
-                    .frameIndex = frameIndex,
-                    .frameStartSample = frameStart,
-                    .channelIndex = channelIndex
+                    .sample_rate = static_cast<float>(input.sampleRate()),
+                    .fft_size = fft_size,
+                    .hop_size = hop_size,
+                    .frame_index = frame_index,
+                    .frame_start_sample = frame_start,
+                    .channel_index = channel_index
                 };
 
                 result = effect.process(*impl_->partials, context);
@@ -261,7 +261,7 @@ auto SpectralProcessor::process(
 
                 result = impl_->fft->inverse(
                     impl_->partials->spectrum(),
-                    outputFrame
+                    output_frame
                 );
 
                 if (result != Result::Success) {
@@ -269,51 +269,51 @@ auto SpectralProcessor::process(
                 }
 
                 // Overlap-add with synthesis window.
-                for (std::size_t i = 0; i < fftSize; ++i) {
-                    const int64_t destinationIndex =
-                        frameStart + static_cast<int64_t>(i);
+                for (std::size_t i = 0; i < fft_size; ++i) {
+                    const int64_t destination_index =
+                        frame_start + static_cast<int64_t>(i);
 
-                    if (destinationIndex >= 0 &&
-                        destinationIndex < sampleCount) {
+                    if (destination_index >= 0 &&
+                        destination_index < sample_count) {
 
                         const std::size_t index =
-                            static_cast<std::size_t>(destinationIndex);
+                            static_cast<std::size_t>(destination_index);
 
-                        const float windowValue = impl_->window[i];
+                        const float window_value = impl_->window[i];
 
-                        impl_->overlapBuffer[index] +=
-                            impl_->outputFrame[i] * windowValue;
+                        impl_->overlap_buffer[index] +=
+                            impl_->output_frame[i] * window_value;
 
-                        impl_->normalizationBuffer[index] +=
-                            windowValue * windowValue;
+                        impl_->normalization_buffer[index] +=
+                            window_value * window_value;
                     }
                 }
 
-                ++frameIndex;
+                ++frame_index;
 
-                frameStart += static_cast<int64_t>(hopSize);
+                frame_start += static_cast<int64_t>(hop_size);
             }
 
             // Normalize the overlap-add result.
-            for (std::size_t i = 0; i < sampleSize; ++i) {
+            for (std::size_t i = 0; i < sample_size; ++i) {
                 const float normalization =
-                    impl_->normalizationBuffer[i];
+                    impl_->normalization_buffer[i];
 
                 if (normalization > 1.0e-12f) {
-                    channelOutput[i] =
-                        impl_->overlapBuffer[i] / normalization;
+                    channel_output[i] =
+                        impl_->overlap_buffer[i] / normalization;
                 }
                 else {
                     // Preserve the original sample if the selected
                     // window and hop size provide no coverage here.
-                    channelOutput[i] = channelInput[i];
+                    channel_output[i] = channel_input[i];
                 }
             }
 
             result = output.writeChannel(
-                channelIndex,
+                channel_index,
                 0,
-                channelOutput
+                channel_output
             );
 
             if (result != Result::Success) {

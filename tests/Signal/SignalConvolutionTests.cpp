@@ -13,24 +13,24 @@ namespace Grain::SignalTests {
 TEST_CASE("SignalConvolution processes selected channel ranges", "[Signal][Convolution]")
 {
     Signal input;
-    Signal impulseResponse;
+    Signal impulse_response;
     Signal output;
 
     REQUIRE(input.configure(2, 48000, 6, SignalSampleType::Float32) == SignalData::kErrNone);
-    REQUIRE(impulseResponse.configure(2, 48000, 5, SignalSampleType::Float32) == SignalData::kErrNone);
+    REQUIRE(impulse_response.configure(2, 48000, 5, SignalSampleType::Float32) == SignalData::kErrNone);
 
     // Input channel 1: the selected range is {1, 2, 3}.
-    const std::array<float, 6> inputSamples = {
+    const std::array<float, 6> input_samples = {
         99.0f, 1.0f, 2.0f, 3.0f, 88.0f, 77.0f
     };
 
     // Impulse channel 0: the selected range is {1, 1}.
-    const std::array<float, 5> impulseSamples = {
+    const std::array<float, 5> impulse_samples = {
         9.0f, 1.0f, 1.0f, 9.0f, 9.0f
     };
 
-    REQUIRE(input.writeChannel(1, 0, inputSamples) == Result::Success);
-    REQUIRE(impulseResponse.writeChannel(0, 0, impulseSamples) == Result::Success);
+    REQUIRE(input.writeChannel(1, 0, input_samples) == Result::Success);
+    REQUIRE(impulse_response.writeChannel(0, 0, impulse_samples) == Result::Success);
 
     REQUIRE(
         SignalConvolution::process(
@@ -38,7 +38,7 @@ TEST_CASE("SignalConvolution processes selected channel ranges", "[Signal][Convo
             1,
             1,
             3,
-            impulseResponse,
+            impulse_response,
             0,
             1,
             2,
@@ -66,16 +66,16 @@ TEST_CASE("SignalConvolution processes selected channel ranges", "[Signal][Convo
 TEST_CASE("SignalConvolution supports output aliasing an input", "[Signal][Convolution]")
 {
     Signal input;
-    Signal impulseResponse;
+    Signal impulse_response;
 
     REQUIRE(input.configure(1, 48000, 3, SignalSampleType::Float32) == SignalData::kErrNone);
-    REQUIRE(impulseResponse.configure(1, 48000, 2, SignalSampleType::Float32) == SignalData::kErrNone);
+    REQUIRE(impulse_response.configure(1, 48000, 2, SignalSampleType::Float32) == SignalData::kErrNone);
 
-    const std::array<float, 3> inputSamples = {1.0f, 2.0f, 3.0f};
-    const std::array<float, 2> impulseSamples = {1.0f, 1.0f};
+    const std::array<float, 3> input_samples = {1.0f, 2.0f, 3.0f};
+    const std::array<float, 2> impulse_samples = {1.0f, 1.0f};
 
-    REQUIRE(input.writeChannel(0, 0, inputSamples) == Result::Success);
-    REQUIRE(impulseResponse.writeChannel(0, 0, impulseSamples) == Result::Success);
+    REQUIRE(input.writeChannel(0, 0, input_samples) == Result::Success);
+    REQUIRE(impulse_response.writeChannel(0, 0, impulse_samples) == Result::Success);
 
     // The output replaces the input only after its samples have been read.
     REQUIRE(
@@ -84,7 +84,7 @@ TEST_CASE("SignalConvolution supports output aliasing an input", "[Signal][Convo
             0,
             0,
             3,
-            impulseResponse,
+            impulse_response,
             0,
             0,
             2,
@@ -107,24 +107,24 @@ TEST_CASE("SignalConvolution supports output aliasing an input", "[Signal][Convo
 TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
 {
     Signal input;
-    Signal impulseResponse;
+    Signal impulse_response;
     Signal output;
 
     REQUIRE(input.configure(1, 48000, 3, SignalSampleType::Float32) == SignalData::kErrNone);
-    REQUIRE(impulseResponse.configure(1, 48000, 2, SignalSampleType::Float32) == SignalData::kErrNone);
+    REQUIRE(impulse_response.configure(1, 48000, 2, SignalSampleType::Float32) == SignalData::kErrNone);
 
-    const std::array<float, 3> inputSamples = {1.0f, 2.0f, 3.0f};
-    const std::array<float, 2> impulseSamples = {1.0f, 1.0f};
+    const std::array<float, 3> input_samples = {1.0f, 2.0f, 3.0f};
+    const std::array<float, 2> impulse_samples = {1.0f, 1.0f};
 
-    REQUIRE(input.writeChannel(0, 0, inputSamples) == Result::Success);
-    REQUIRE(impulseResponse.writeChannel(0, 0, impulseSamples) == Result::Success);
+    REQUIRE(input.writeChannel(0, 0, input_samples) == Result::Success);
+    REQUIRE(impulse_response.writeChannel(0, 0, impulse_samples) == Result::Success);
 
     SECTION("rejects an invalid input channel")
     {
         REQUIRE(
             SignalConvolution::process(
                 input, 1, 0, 3,
-                impulseResponse, 0, 0, 2,
+                impulse_response, 0, 0, 2,
                 output
             ) == Result::InvalidArgument
         );
@@ -135,7 +135,7 @@ TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
         REQUIRE(
             SignalConvolution::process(
                 input, 0, 0, 3,
-                impulseResponse, -1, 0, 2,
+                impulse_response, -1, 0, 2,
                 output
             ) == Result::InvalidArgument
         );
@@ -146,7 +146,7 @@ TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
         REQUIRE(
             SignalConvolution::process(
                 input, 0, 2, 3,
-                impulseResponse, 0, 0, 2,
+                impulse_response, 0, 0, 2,
                 output
             ) == Result::InvalidArgument
         );
@@ -157,7 +157,7 @@ TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
         REQUIRE(
             SignalConvolution::process(
                 input, 0, 0, 0,
-                impulseResponse, 0, 0, 2,
+                impulse_response, 0, 0, 2,
                 output
             ) == Result::InvalidArgument
         );
@@ -165,15 +165,15 @@ TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
 
     SECTION("rejects different sample rates")
     {
-        Signal differentRate;
+        Signal different_rate;
 
-        REQUIRE(differentRate.configure(1, 44100, 2, SignalSampleType::Float32) == SignalData::kErrNone);
-        REQUIRE(differentRate.writeChannel(0, 0, impulseSamples) == Result::Success);
+        REQUIRE(different_rate.configure(1, 44100, 2, SignalSampleType::Float32) == SignalData::kErrNone);
+        REQUIRE(different_rate.writeChannel(0, 0, impulse_samples) == Result::Success);
 
         REQUIRE(
             SignalConvolution::process(
                 input, 0, 0, 3,
-                differentRate, 0, 0, 2,
+                different_rate, 0, 0, 2,
                 output
             ) == Result::InvalidArgument
         );
@@ -184,25 +184,25 @@ TEST_CASE("SignalConvolution validates its input", "[Signal][Convolution]")
 TEST_CASE("SignalConvolution preserves output on failure", "[Signal][Convolution]")
 {
     Signal input;
-    Signal impulseResponse;
+    Signal impulse_response;
     Signal output;
 
     REQUIRE(input.configure(1, 48000, 3, SignalSampleType::Float32) == SignalData::kErrNone);
-    REQUIRE(impulseResponse.configure(1, 44100, 2, SignalSampleType::Float32) == SignalData::kErrNone);
+    REQUIRE(impulse_response.configure(1, 44100, 2, SignalSampleType::Float32) == SignalData::kErrNone);
     REQUIRE(output.configure(1, 48000, 2, SignalSampleType::Float32) == SignalData::kErrNone);
 
-    const std::array<float, 3> inputSamples = {1.0f, 2.0f, 3.0f};
-    const std::array<float, 2> impulseSamples = {1.0f, 1.0f};
-    const std::array<float, 2> originalOutput = {7.0f, 8.0f};
+    const std::array<float, 3> input_samples = {1.0f, 2.0f, 3.0f};
+    const std::array<float, 2> impulse_samples = {1.0f, 1.0f};
+    const std::array<float, 2> original_output = {7.0f, 8.0f};
 
-    REQUIRE(input.writeChannel(0, 0, inputSamples) == Result::Success);
-    REQUIRE(impulseResponse.writeChannel(0, 0, impulseSamples) == Result::Success);
-    REQUIRE(output.writeChannel(0, 0, originalOutput) == Result::Success);
+    REQUIRE(input.writeChannel(0, 0, input_samples) == Result::Success);
+    REQUIRE(impulse_response.writeChannel(0, 0, impulse_samples) == Result::Success);
+    REQUIRE(output.writeChannel(0, 0, original_output) == Result::Success);
 
     REQUIRE(
         SignalConvolution::process(
             input, 0, 0, 3,
-            impulseResponse, 0, 0, 2,
+            impulse_response, 0, 0, 2,
             output
         ) == Result::InvalidArgument
     );
@@ -218,19 +218,19 @@ TEST_CASE("SignalConvolution preserves output on failure", "[Signal][Convolution
 TEST_CASE("SignalConvolution converts integer sample formats", "[Signal][Convolution]")
 {
     Signal input;
-    Signal impulseResponse;
+    Signal impulse_response;
     Signal output;
 
     REQUIRE(input.configure(1, 48000, 2, SignalSampleType::Int16) == SignalData::kErrNone);
-    REQUIRE(impulseResponse.configure(1, 48000, 2, SignalSampleType::Int16) == SignalData::kErrNone);
+    REQUIRE(impulse_response.configure(1, 48000, 2, SignalSampleType::Int16) == SignalData::kErrNone);
 
     // Normalized input: {0.5, 0.0}.
     input.writeInt16(0, 0, 16384);
     input.writeInt16(0, 1, 0);
 
     // Normalized impulse response: {0.5, 0.5}.
-    impulseResponse.writeInt16(0, 0, 16384);
-    impulseResponse.writeInt16(0, 1, 16384);
+    impulse_response.writeInt16(0, 0, 16384);
+    impulse_response.writeInt16(0, 1, 16384);
 
     REQUIRE(
         SignalConvolution::process(
@@ -238,7 +238,7 @@ TEST_CASE("SignalConvolution converts integer sample formats", "[Signal][Convolu
             0,
             0,
             2,
-            impulseResponse,
+            impulse_response,
             0,
             0,
             2,

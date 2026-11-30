@@ -351,20 +351,20 @@ TEST_CASE("Font character index at x", "[Font]")
     REQUIRE(font.isValid());
 
     double delta = 0.0;
-    double cursorX = 0.0;
+    double cursor_x = 0.0;
 
     const int32_t index =
         font.charIndexAtX(
             "Hello",
             10.0,
             delta,
-            cursorX);
+            cursor_x);
 
     CHECK(index >= 0);
     CHECK(index <= 5);
 
     CHECK(std::isfinite(delta));
-    CHECK(std::isfinite(cursorX));
+    CHECK(std::isfinite(cursor_x));
 }
 
 
@@ -375,18 +375,18 @@ TEST_CASE("Font character index at beginning", "[Font]")
     REQUIRE(font.isValid());
 
     double delta = 0.0;
-    double cursorX = 0.0;
+    double cursor_x = 0.0;
 
     const int32_t index =
         font.charIndexAtX(
             "Hello",
             0.0,
             delta,
-            cursorX);
+            cursor_x);
 
     CHECK(index == 0);
     CHECK(std::isfinite(delta));
-    CHECK(std::isfinite(cursorX));
+    CHECK(std::isfinite(cursor_x));
 }
 
 
@@ -396,28 +396,28 @@ TEST_CASE("Font character index at different positions", "[Font]")
 
     REQUIRE(font.isValid());
 
-    double previousCursorX = -1.0;
+    double previous_cursor_x = -1.0;
 
     for (double x = 0.0; x <= 200.0; x += 10.0) {
         double delta = 0.0;
-        double cursorX = 0.0;
+        double cursor_x = 0.0;
 
         const int32_t index =
             font.charIndexAtX(
                 "Hello World",
                 x,
                 delta,
-                cursorX);
+                cursor_x);
 
         CHECK(index >= 0);
         CHECK(index <= 11);
 
         CHECK(std::isfinite(delta));
-        CHECK(std::isfinite(cursorX));
+        CHECK(std::isfinite(cursor_x));
 
-        CHECK(cursorX >= previousCursorX);
+        CHECK(cursor_x >= previous_cursor_x);
 
-        previousCursorX = cursorX;
+        previous_cursor_x = cursor_x;
     }
 }
 
@@ -429,14 +429,14 @@ TEST_CASE("Font null character index input", "[Font]")
     REQUIRE(font.isValid());
 
     double delta = 123.0;
-    double cursorX = 456.0;
+    double cursor_x = 456.0;
 
     const int32_t index =
         font.charIndexAtX(
             nullptr,
             10.0,
             delta,
-            cursorX);
+            cursor_x);
 
     CHECK(index < 0);
 }

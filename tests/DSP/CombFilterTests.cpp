@@ -12,14 +12,14 @@
 
 namespace Grain::DSP::CombFilterTests {
 
-constexpr float SampleRate = 1000.0f;
+constexpr float kSampleRate = 1000.0f;
 
 
 TEST_CASE("CombFilter configures successfully", "[DSP][CombFilter]")
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.003f, 0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.003f, 0.5f) == Result::Success);
 
     REQUIRE(filter.delaySamples() == 3);
     REQUIRE(filter.delayTime() == Catch::Approx(0.003f));
@@ -31,7 +31,7 @@ TEST_CASE("CombFilter produces the expected feedback response", "[DSP][CombFilte
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.003f, 0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.003f, 0.5f) == Result::Success);
 
     constexpr std::array<float, 10> input {
         1.0f, 0.0f, 0.0f,
@@ -60,7 +60,7 @@ TEST_CASE("CombFilter supports negative feedback", "[DSP][CombFilter]")
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.002f, -0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, -0.5f) == Result::Success);
 
     REQUIRE(filter.process(1.0f) == Catch::Approx(1.0f));
     REQUIRE(filter.process(0.0f) == Catch::Approx(0.0f));
@@ -76,7 +76,7 @@ TEST_CASE("CombFilter resets its delay line", "[DSP][CombFilter]")
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.002f, 0.75f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, 0.75f) == Result::Success);
 
     static_cast<void>(filter.process(1.0f));
     static_cast<void>(filter.process(0.0f));
@@ -93,7 +93,7 @@ TEST_CASE("CombFilter updates its parameters", "[DSP][CombFilter]")
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.002f, 0.25f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, 0.25f) == Result::Success);
 
     REQUIRE(filter.setFeedback(0.75f) == Result::Success);
     REQUIRE(filter.feedback() == Catch::Approx(0.75f));
@@ -108,7 +108,7 @@ TEST_CASE("CombFilter rounds delay time to the nearest sample", "[DSP][CombFilte
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.0026f, 0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.0026f, 0.5f) == Result::Success);
 
     REQUIRE(filter.delaySamples() == 3);
     REQUIRE(filter.delayTime() == Catch::Approx(0.003f));
@@ -120,14 +120,14 @@ TEST_CASE("CombFilter rejects invalid configuration", "[DSP][CombFilter]")
     CombFilter filter;
 
     REQUIRE(filter.configure(0.0f, 0.002f, 0.5f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 0.0f, 0.5f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, -0.002f, 0.5f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 0.002f, 1.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 0.002f, -1.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 0.002f, NAN) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, INFINITY, 0.5f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 0.0f, 0.5f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, -0.002f, 0.5f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, 1.0f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, -1.0f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, NAN) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, INFINITY, 0.5f) == Result::InvalidArgument);
 
-    REQUIRE(filter.configure(SampleRate, 0.002f, 0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.002f, 0.5f) == Result::Success);
 
     REQUIRE(filter.setDelayTime(0.0f) == Result::InvalidArgument);
     REQUIRE(filter.setDelayTime(-0.001f) == Result::InvalidArgument);
@@ -146,7 +146,7 @@ TEST_CASE("CombFilter preserves configuration after invalid updates", "[DSP][Com
 {
     CombFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 0.004f, 0.5f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 0.004f, 0.5f) == Result::Success);
 
     REQUIRE(filter.setDelayTime(0.0f) == Result::InvalidArgument);
     REQUIRE(filter.setFeedback(1.0f) == Result::InvalidArgument);
@@ -158,11 +158,11 @@ TEST_CASE("CombFilter preserves configuration after invalid updates", "[DSP][Com
 
 TEST_CASE("CombFilter supports block processing", "[DSP][CombFilter]")
 {
-    CombFilter scalarFilter;
-    CombFilter blockFilter;
+    CombFilter scalar_filter;
+    CombFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(SampleRate, 0.003f, 0.6f) == Result::Success);
-    REQUIRE(blockFilter.configure(SampleRate, 0.003f, 0.6f) == Result::Success);
+    REQUIRE(scalar_filter.configure(kSampleRate, 0.003f, 0.6f) == Result::Success);
+    REQUIRE(block_filter.configure(kSampleRate, 0.003f, 0.6f) == Result::Success);
 
     constexpr std::array<float, 8> input {
         1.0f, 0.5f, -0.25f, 0.75f,
@@ -173,28 +173,28 @@ TEST_CASE("CombFilter supports block processing", "[DSP][CombFilter]")
     std::array<float, 8> actual {};
 
     for (std::size_t index = 0; index < input.size(); ++index) {
-        expected[index] = scalarFilter.process(input[index]);
+        expected[index] = scalar_filter.process(input[index]);
     }
 
-    REQUIRE(blockFilter.process(input, actual) == Result::Success);
+    REQUIRE(block_filter.process(input, actual) == Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         REQUIRE(actual[index] == Catch::Approx(expected[index]).margin(0.000001f));
     }
 
-    CombFilter inPlaceFilter;
-    REQUIRE(inPlaceFilter.configure(SampleRate, 0.003f, 0.6f) == Result::Success);
+    CombFilter in_place_filter;
+    REQUIRE(in_place_filter.configure(kSampleRate, 0.003f, 0.6f) == Result::Success);
 
     auto inPlace = input;
 
-    REQUIRE(inPlaceFilter.process(inPlace, inPlace) == Result::Success);
+    REQUIRE(in_place_filter.process(inPlace, inPlace) == Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         REQUIRE(inPlace[index] == Catch::Approx(expected[index]).margin(0.000001f));
     }
 
     REQUIRE(
-        blockFilter.process(
+        block_filter.process(
             std::span<const float>(input.data(), 4),
             std::span<float>(actual.data(), 3)
         ) == Result::InvalidArgument

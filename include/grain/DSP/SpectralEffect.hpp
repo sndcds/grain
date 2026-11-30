@@ -13,15 +13,15 @@ namespace Grain::DSP {
  * Describes the processing context of one spectral frame.
  */
 struct SpectralContext {
-    float sampleRate = 0.0f;
+    float sample_rate = 0.0f;
 
-    std::size_t fftSize = 0;
-    std::size_t hopSize = 0;
+    std::size_t fft_size = 0;
+    std::size_t hop_size = 0;
 
-    std::size_t frameIndex = 0;
-    std::int64_t frameStartSample = 0;
+    std::size_t frame_index = 0;
+    std::int64_t frame_start_sample = 0;
 
-    int32_t channelIndex = 0;
+    int32_t channel_index = 0;
 };
 
 

@@ -34,7 +34,7 @@ TEST_CASE("ButterworthFilter configures supported orders", "[DSP][ButterworthFil
 
 TEST_CASE("ButterworthFilter low-pass has -3 dB gain at cutoff", "[DSP][ButterworthFilter]")
 {
-    constexpr float sampleRate = 48000.0f;
+    constexpr float sample_rate = 48000.0f;
     constexpr float frequency = 1000.0f;
     constexpr float pi = 3.14159265358979323846f;
 
@@ -43,29 +43,29 @@ TEST_CASE("ButterworthFilter low-pass has -3 dB gain at cutoff", "[DSP][Butterwo
 
         REQUIRE(filter.configure(
             ButterworthFilter::Type::LowPass,
-            sampleRate,
+            sample_rate,
             frequency,
             order
         ) == Result::Success);
 
-        double inputEnergy = 0.0;
-        double outputEnergy = 0.0;
+        double input_energy = 0.0;
+        double output_energy = 0.0;
 
         for (int i = 0; i < 48000; ++i) {
             const float input = std::sin(
-                2.0f * pi * frequency * static_cast<float>(i) / sampleRate
+                2.0f * pi * frequency * static_cast<float>(i) / sample_rate
             );
 
             const float output = filter.process(input);
 
             if (i >= 24000) {
-                inputEnergy += static_cast<double>(input) * input;
-                outputEnergy += static_cast<double>(output) * output;
+                input_energy += static_cast<double>(input) * input;
+                output_energy += static_cast<double>(output) * output;
             }
         }
 
         const float gain = static_cast<float>(
-            std::sqrt(outputEnergy / inputEnergy)
+            std::sqrt(output_energy / input_energy)
         );
 
         INFO("Order: " << order);
@@ -76,7 +76,7 @@ TEST_CASE("ButterworthFilter low-pass has -3 dB gain at cutoff", "[DSP][Butterwo
 
 TEST_CASE("ButterworthFilter high-pass has -3 dB gain at cutoff", "[DSP][ButterworthFilter]")
 {
-    constexpr float sampleRate = 48000.0f;
+    constexpr float sample_rate = 48000.0f;
     constexpr float frequency = 1000.0f;
     constexpr float pi = 3.14159265358979323846f;
 
@@ -85,29 +85,29 @@ TEST_CASE("ButterworthFilter high-pass has -3 dB gain at cutoff", "[DSP][Butterw
 
         REQUIRE(filter.configure(
             ButterworthFilter::Type::HighPass,
-            sampleRate,
+            sample_rate,
             frequency,
             order
         ) == Result::Success);
 
-        double inputEnergy = 0.0;
-        double outputEnergy = 0.0;
+        double input_energy = 0.0;
+        double output_energy = 0.0;
 
         for (int i = 0; i < 48000; ++i) {
             const float input = std::sin(
-                2.0f * pi * frequency * static_cast<float>(i) / sampleRate
+                2.0f * pi * frequency * static_cast<float>(i) / sample_rate
             );
 
             const float output = filter.process(input);
 
             if (i >= 24000) {
-                inputEnergy += static_cast<double>(input) * input;
-                outputEnergy += static_cast<double>(output) * output;
+                input_energy += static_cast<double>(input) * input;
+                output_energy += static_cast<double>(output) * output;
             }
         }
 
         const float gain = static_cast<float>(
-            std::sqrt(outputEnergy / inputEnergy)
+            std::sqrt(output_energy / input_energy)
         );
 
         INFO("Order: " << order);
@@ -124,7 +124,7 @@ TEST_CASE("ButterworthFilter low-pass attenuates high frequencies", "[DSP][Butte
         ButterworthFilter::Type::LowPass, 48000.0f, 1000.0f, 4
     ) == Result::Success);
 
-    double outputEnergy = 0.0;
+    double output_energy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -135,11 +135,11 @@ TEST_CASE("ButterworthFilter low-pass attenuates high frequencies", "[DSP][Butte
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            outputEnergy += static_cast<double>(output) * output;
+            output_energy += static_cast<double>(output) * output;
         }
     }
 
-    REQUIRE(outputEnergy < 1.0);
+    REQUIRE(output_energy < 1.0);
 }
 
 
@@ -151,7 +151,7 @@ TEST_CASE("ButterworthFilter high-pass attenuates low frequencies", "[DSP][Butte
         ButterworthFilter::Type::HighPass, 48000.0f, 1000.0f, 4
     ) == Result::Success);
 
-    double outputEnergy = 0.0;
+    double output_energy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -162,11 +162,11 @@ TEST_CASE("ButterworthFilter high-pass attenuates low frequencies", "[DSP][Butte
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            outputEnergy += static_cast<double>(output) * output;
+            output_energy += static_cast<double>(output) * output;
         }
     }
 
-    REQUIRE(outputEnergy < 1.0);
+    REQUIRE(output_energy < 1.0);
 }
 
 
@@ -258,14 +258,14 @@ TEST_CASE("ButterworthFilter rejects invalid frequency changes", "[DSP][Butterwo
 
 TEST_CASE("ButterworthFilter block processing matches scalar processing", "[DSP][ButterworthFilter]")
 {
-    ButterworthFilter scalarFilter;
-    ButterworthFilter blockFilter;
+    ButterworthFilter scalar_filter;
+    ButterworthFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         ButterworthFilter::Type::LowPass, 48000.0f, 2000.0f, 5
     ) == Result::Success);
 
-    REQUIRE(blockFilter.configure(
+    REQUIRE(block_filter.configure(
         ButterworthFilter::Type::LowPass, 48000.0f, 2000.0f, 5
     ) == Result::Success);
 
@@ -273,31 +273,31 @@ TEST_CASE("ButterworthFilter block processing matches scalar processing", "[DSP]
         1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
     };
 
-    std::array<float, 8> scalarOutput{};
-    std::array<float, 8> blockOutput{};
+    std::array<float, 8> scalar_output{};
+    std::array<float, 8> block_output{};
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        scalarOutput[i] = scalarFilter.process(input[i]);
+        scalar_output[i] = scalar_filter.process(input[i]);
     }
 
-    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+    REQUIRE(block_filter.process(input, block_output) == Result::Success);
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+        REQUIRE(block_output[i] == Catch::Approx(scalar_output[i]));
     }
 }
 
 
 TEST_CASE("ButterworthFilter supports in-place block processing", "[DSP][ButterworthFilter]")
 {
-    ButterworthFilter scalarFilter;
-    ButterworthFilter inPlaceFilter;
+    ButterworthFilter scalar_filter;
+    ButterworthFilter in_place_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         ButterworthFilter::Type::HighPass, 48000.0f, 2000.0f, 4
     ) == Result::Success);
 
-    REQUIRE(inPlaceFilter.configure(
+    REQUIRE(in_place_filter.configure(
         ButterworthFilter::Type::HighPass, 48000.0f, 2000.0f, 4
     ) == Result::Success);
 
@@ -308,10 +308,10 @@ TEST_CASE("ButterworthFilter supports in-place block processing", "[DSP][Butterw
     std::array<float, 8> expected{};
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
-        expected[i] = scalarFilter.process(samples[i]);
+        expected[i] = scalar_filter.process(samples[i]);
     }
 
-    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+    REQUIRE(in_place_filter.process(samples, samples) == Result::Success);
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
         REQUIRE(samples[i] == Catch::Approx(expected[i]));

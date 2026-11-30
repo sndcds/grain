@@ -38,11 +38,20 @@ public:
 
     auto setResolution(int32_t resolution) -> int32_t;
 
-    [[nodiscard]] auto resolution() const -> int32_t { return resolution_; }
-    [[nodiscard]] auto samplePtr() const -> const float* { return samples_; }
-    [[nodiscard]] auto mutSamplePtr() const -> float* { return samples_; }
-    [[nodiscard]] auto samplePtrAtIndex(int32_t index) const -> const float*;
-    [[nodiscard]] auto mutSamplePtrAtIndex(int32_t index) const -> float*;
+    [[nodiscard]]
+    auto resolution() const -> int32_t { return resolution_; }
+
+    [[nodiscard]]
+    auto samplePtr() const -> const float* { return samples_; }
+
+    [[nodiscard]]
+    auto mutSamplePtr() const -> float* { return samples_; }
+
+    [[nodiscard]]
+    auto samplePtrAtIndex(int32_t index) const -> const float*;
+
+    [[nodiscard]]
+    auto mutSamplePtrAtIndex(int32_t index) const -> float*;
 
     void clear();
     void clear(float value);
@@ -53,7 +62,12 @@ public:
     void mul(const ValueLUT* lut);
 
     void hanningWindow();
-    void window(DSPWindow::WindowType window_type, float alpha, float beta, bool unity_gain);
+    void window(
+        DSPWindow::WindowType window_type,
+        float alpha,
+        float beta,
+        bool unity_gain
+    );
 
     void normalize();
     void alignZero();
@@ -61,9 +75,20 @@ public:
     void flip();
 
     void setValueAtIndex(int32_t index, float value);
-    void setValuesInIndexRange(int32_t start_index, int32_t end_index, float value);
+    void setValuesInIndexRange(
+        int32_t start_index,
+        int32_t end_index,
+        float value
+    );
     void setValuesInRange(float value, float t_left, float t_right);
-    void setEaseValuesInRange(EaseMode ease_mode, float t_left, float t_right, float value_left, float value_right);
+    void setEaseValuesInRange(
+        EaseMode ease_mode,
+        float t_left,
+        float t_right,
+        float value_left,
+        float value_right
+    );
+
     void setByBezier(const Bezier& bezier, int32_t bezier_resolution);
     void setByLevelCurve(const LevelCurve& level_curve);
     auto setByWeightedSamples(const WeightedSamples* weighted_samples) -> bool;
@@ -71,17 +96,38 @@ public:
 
     auto interpolateGaps(float* min = nullptr, float* max = nullptr) -> Result;
 
-    void vibrato(int32_t sample_rate, int32_t n, int32_t offset, float amount, float freq, float delay, float attack, float duration, float release);
+    void vibrato(
+        int32_t sample_rate,
+        int32_t n,
+        int32_t offset,
+        float amount,
+        float freq,
+        float delay,
+        float attack,
+        float duration,
+        float release
+    );
 
-    [[nodiscard]] auto countAbove(float value) const -> int32_t;
+    [[nodiscard]]
+    auto countAbove(float value) const -> int32_t;
 
-    [[nodiscard]] auto lookup(float t) const -> float;
-    [[nodiscard]] auto firstValue() const -> float;
-    [[nodiscard]] auto lastValue() const -> float;
-    [[nodiscard]] auto valueAtIndex(int32_t index) const -> float;
-    [[nodiscard]] auto valueAtRealIndex(float real_index) const -> float;
+    [[nodiscard]]
+    auto lookup(float t) const -> float;
 
-    [[nodiscard]] auto tToIndex(float t) const -> int32_t {
+    [[nodiscard]]
+    auto firstValue() const -> float;
+
+    [[nodiscard]]
+    auto lastValue() const -> float;
+
+    [[nodiscard]]
+    auto valueAtIndex(int32_t index) const -> float;
+
+    [[nodiscard]]
+    auto valueAtRealIndex(float real_index) const -> float;
+
+    [[nodiscard]]
+    auto tToIndex(float t) const -> int32_t {
         return static_cast<int32_t>(round(t * last_index_));
     };
 };

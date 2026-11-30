@@ -10,36 +10,36 @@
 namespace Grain::DSP {
 
 auto CombFilter::configure(
-    float sampleRate,
-    float delayTime,
+    float sample_rate,
+    float delay_time,
     float feedback
 ) noexcept -> Result
 {
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0f ||
-        !std::isfinite(delayTime) || delayTime <= 0.0f ||
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
+        !std::isfinite(delay_time) || delay_time <= 0.0f ||
         !std::isfinite(feedback) || std::abs(feedback) >= 1.0f) {
         return Result::InvalidArgument;
     }
 
-    const double sampleCount =
-        std::round(static_cast<double>(sampleRate) *
-                   static_cast<double>(delayTime));
+    const double sample_count =
+        std::round(static_cast<double>(sample_rate) *
+                   static_cast<double>(delay_time));
 
-    if (!std::isfinite(sampleCount) ||
-        sampleCount < 1.0 ||
-        sampleCount > static_cast<double>(
+    if (!std::isfinite(sample_count) ||
+        sample_count < 1.0 ||
+        sample_count > static_cast<double>(
             std::numeric_limits<uint32_t>::max())) {
         return Result::InvalidArgument;
     }
 
-    const uint32_t newDelaySamples = static_cast<uint32_t>(sampleCount);
+    const uint32_t new_delay_samples = static_cast<uint32_t>(sample_count);
 
     try {
-        std::vector<float> newDelayLine(newDelaySamples, 0.0f);
+        std::vector<float> new_delay_line(new_delay_samples, 0.0f);
 
-        delay_line_ = std::move(newDelayLine);
-        sample_rate_ = sampleRate;
-        delay_samples_ = newDelaySamples;
+        delay_line_ = std::move(new_delay_line);
+        sample_rate_ = sample_rate;
+        delay_samples_ = new_delay_samples;
         feedback_ = feedback;
         write_index_ = 0;
 
@@ -54,14 +54,13 @@ auto CombFilter::configure(
 }
 
 
-auto CombFilter::process(float input) noexcept -> float
-{
+auto CombFilter::process(float input) noexcept -> float {
     if (delay_line_.empty()) {
         return input;
     }
 
-    const float delayedSample = delay_line_[write_index_];
-    const float output = input + feedback_ * delayedSample;
+    const float delayed_sample = delay_line_[write_index_];
+    const float output = input + feedback_ * delayed_sample;
 
     delay_line_[write_index_] = output;
 
@@ -75,38 +74,36 @@ auto CombFilter::process(float input) noexcept -> float
 }
 
 
-void CombFilter::reset() noexcept
-{
+void CombFilter::reset() noexcept {
     std::fill(delay_line_.begin(), delay_line_.end(), 0.0f);
     write_index_ = 0;
 }
 
 
-auto CombFilter::setDelayTime(float delayTime) noexcept -> Result
-{
+auto CombFilter::setDelayTime(float delay_time) noexcept -> Result {
     if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0f ||
-        !std::isfinite(delayTime) || delayTime <= 0.0f) {
+        !std::isfinite(delay_time) || delay_time <= 0.0f) {
         return Result::InvalidArgument;
     }
 
-    const double sampleCount =
+    const double sample_count =
         std::round(static_cast<double>(sample_rate_) *
-                   static_cast<double>(delayTime));
+                   static_cast<double>(delay_time));
 
-    if (!std::isfinite(sampleCount) ||
-        sampleCount < 1.0 ||
-        sampleCount > static_cast<double>(
+    if (!std::isfinite(sample_count) ||
+        sample_count < 1.0 ||
+        sample_count > static_cast<double>(
             std::numeric_limits<uint32_t>::max())) {
         return Result::InvalidArgument;
     }
 
-    const uint32_t newDelaySamples = static_cast<uint32_t>(sampleCount);
+    const uint32_t new_delay_samples = static_cast<uint32_t>(sample_count);
 
     try {
-        std::vector<float> newDelayLine(newDelaySamples, 0.0f);
+        std::vector<float> new_delay_line(new_delay_samples, 0.0f);
 
-        delay_line_ = std::move(newDelayLine);
-        delay_samples_ = newDelaySamples;
+        delay_line_ = std::move(new_delay_line);
+        delay_samples_ = new_delay_samples;
         write_index_ = 0;
 
         return Result::Success;
@@ -120,8 +117,7 @@ auto CombFilter::setDelayTime(float delayTime) noexcept -> Result
 }
 
 
-auto CombFilter::setFeedback(float feedback) noexcept -> Result
-{
+auto CombFilter::setFeedback(float feedback) noexcept -> Result {
     if (!std::isfinite(feedback) || std::abs(feedback) >= 1.0f) {
         return Result::InvalidArgument;
     }
@@ -131,14 +127,12 @@ auto CombFilter::setFeedback(float feedback) noexcept -> Result
 }
 
 
-auto CombFilter::delaySamples() const noexcept -> uint32_t
-{
+auto CombFilter::delaySamples() const noexcept -> uint32_t {
     return delay_samples_;
 }
 
 
-auto CombFilter::delayTime() const noexcept -> float
-{
+auto CombFilter::delayTime() const noexcept -> float {
     if (sample_rate_ <= 0.0f) {
         return 0.0f;
     }
@@ -147,8 +141,7 @@ auto CombFilter::delayTime() const noexcept -> float
 }
 
 
-auto CombFilter::feedback() const noexcept -> float
-{
+auto CombFilter::feedback() const noexcept -> float {
     return feedback_;
 }
 

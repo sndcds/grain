@@ -17,32 +17,32 @@ namespace {
 
 auto measureGain(
     BandPassFilter& filter,
-    float sampleRate,
+    float sample_rate,
     float frequency
 ) -> float {
 
-    constexpr int32_t sampleCount = 48000;
-    constexpr int32_t skipCount = 12000;
+    constexpr int32_t sample_count = 48000;
+    constexpr int32_t skip_count = 12000;
 
     filter.reset();
 
-    float inputEnergy = 0.0f;
-    float outputEnergy = 0.0f;
+    float input_energy = 0.0f;
+    float output_energy = 0.0f;
 
-    const float angularFrequency =
-        2.0f * std::numbers::pi_v<float> * frequency / sampleRate;
+    const float angular_frequency =
+        2.0f * std::numbers::pi_v<float> * frequency / sample_rate;
 
-    for (int32_t index = 0; index < sampleCount; ++index) {
-        const float input = std::sin(angularFrequency * static_cast<float>(index));
+    for (int32_t index = 0; index < sample_count; ++index) {
+        const float input = std::sin(angular_frequency * static_cast<float>(index));
         const float output = filter.process(input);
 
-        if (index >= skipCount) {
-            inputEnergy += input * input;
-            outputEnergy += output * output;
+        if (index >= skip_count) {
+            input_energy += input * input;
+            output_energy += output * output;
         }
     }
 
-    return std::sqrt(outputEnergy / inputEnergy);
+    return std::sqrt(output_energy / input_energy);
 }
 
 } // namespace
@@ -145,36 +145,36 @@ TEST_CASE("BandPassFilter rejects invalid frequency range updates", "[DSP][BandP
 
 
 TEST_CASE("BandPassFilter supports block processing", "[DSP][BandPassFilter]") {
-    constexpr std::size_t sampleCount = 256;
+    constexpr std::size_t sample_count = 256;
 
-    BandPassFilter scalarFilter;
-    BandPassFilter blockFilter;
+    BandPassFilter scalar_filter;
+    BandPassFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(48000.0f, 500.0f, 2000.0f) == Result::Success);
-    REQUIRE(blockFilter.configure(48000.0f, 500.0f, 2000.0f) == Result::Success);
+    REQUIRE(scalar_filter.configure(48000.0f, 500.0f, 2000.0f) == Result::Success);
+    REQUIRE(block_filter.configure(48000.0f, 500.0f, 2000.0f) == Result::Success);
 
-    std::vector<float> input(sampleCount);
-    std::vector<float> scalarOutput(sampleCount);
-    std::vector<float> blockOutput(sampleCount);
+    std::vector<float> input(sample_count);
+    std::vector<float> scalar_output(sample_count);
+    std::vector<float> block_output(sample_count);
 
-    for (std::size_t index = 0; index < sampleCount; ++index) {
+    for (std::size_t index = 0; index < sample_count; ++index) {
         input[index] = std::sin(
             2.0f * std::numbers::pi_v<float> * 1000.0f *
             static_cast<float>(index) / 48000.0f
         );
 
-        scalarOutput[index] = scalarFilter.process(input[index]);
+        scalar_output[index] = scalar_filter.process(input[index]);
     }
 
     REQUIRE(
-        blockFilter.process(input, blockOutput) == Result::Success
+        block_filter.process(input, block_output) == Result::Success
     );
 
-    for (std::size_t index = 0; index < sampleCount; ++index) {
-        REQUIRE(blockOutput[index] == Catch::Approx(scalarOutput[index]).margin(1.0e-6f));
+    for (std::size_t index = 0; index < sample_count; ++index) {
+        REQUIRE(block_output[index] == Catch::Approx(scalar_output[index]).margin(1.0e-6f));
     }
 
-    REQUIRE(blockFilter.process(input, input) == Result::Success);
+    REQUIRE(block_filter.process(input, input) == Result::Success);
 }
 
 

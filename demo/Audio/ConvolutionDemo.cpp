@@ -115,7 +115,7 @@ int main(int argc, char* argv[]) {
     std::vector<float> convolution_result;
 
     Grain::ConvolutionConfiguration configuration;
-    configuration.partitionSize = 1024;
+    configuration.partition_size = 1024;
 
     for (int32_t channel = 0;
          channel < input.channelCount();

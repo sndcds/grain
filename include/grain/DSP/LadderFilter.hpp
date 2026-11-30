@@ -19,7 +19,7 @@ public:
      */
     [[nodiscard]]
     auto configure(
-        float sampleRate,
+        float sample_rate,
         float frequency,
         float resonance = 0.0f,
         float drive = 1.0f

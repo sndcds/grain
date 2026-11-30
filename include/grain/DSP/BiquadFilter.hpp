@@ -23,10 +23,10 @@ public:
     [[nodiscard]]
     auto configure(
         Type type,
-        float sampleRate,
+        float sample_rate,
         float frequency,
         float q = 0.70710678f,
-        float gainDB = 0.0f
+        float gain_db = 0.0f
     ) noexcept -> Result;
 
     using Filter::process;
@@ -43,7 +43,7 @@ public:
     auto setQ(float q) noexcept -> Result;
 
     [[nodiscard]]
-    auto setGainDB(float gainDB) noexcept -> Result;
+    auto setGainDB(float gain_db) noexcept -> Result;
 
 private:
     [[nodiscard]]

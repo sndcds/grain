@@ -7,7 +7,7 @@ namespace Grain::DSP {
 
 auto FirstOrderFilter::configure(
     Type type,
-    float sampleRate,
+    float sample_rate,
     float frequency
 ) noexcept -> Result
 {
@@ -15,30 +15,30 @@ auto FirstOrderFilter::configure(
         return Result::InvalidArgument;
     }
 
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0f) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f) {
         return Result::InvalidArgument;
     }
 
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
-        frequency >= sampleRate * 0.5f) {
+        frequency >= sample_rate * 0.5f) {
         return Result::InvalidArgument;
     }
 
-    const Type previousType = type_;
-    const float previousSampleRate = sample_rate_;
-    const float previousFrequency = frequency_;
+    const Type previous_type = type_;
+    const float previous_sample_rate = sample_rate_;
+    const float previous_frequency = frequency_;
 
     type_ = type;
-    sample_rate_ = sampleRate;
+    sample_rate_ = sample_rate;
     frequency_ = frequency;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        type_ = previousType;
-        sample_rate_ = previousSampleRate;
-        frequency_ = previousFrequency;
+        type_ = previous_type;
+        sample_rate_ = previous_sample_rate;
+        frequency_ = previous_frequency;
         return result;
     }
 
@@ -47,8 +47,8 @@ auto FirstOrderFilter::configure(
     return Result::Success;
 }
 
-auto FirstOrderFilter::updateCoefficients() noexcept -> Result
-{
+
+auto FirstOrderFilter::updateCoefficients() noexcept -> Result {
     if (!std::isfinite(sample_rate_) ||
         sample_rate_ <= 0.0f ||
         !std::isfinite(frequency_) ||
@@ -67,63 +67,63 @@ auto FirstOrderFilter::updateCoefficients() noexcept -> Result
 
     const float denominator = 1.0f + g;
 
-    const float newA1 = (g - 1.0f) / denominator;
+    const float new_a1 = (g - 1.0f) / denominator;
 
-    float newB0 = 0.0f;
-    float newB1 = 0.0f;
+    float new_b0 = 0.0f;
+    float new_b1 = 0.0f;
 
     switch (type_) {
         case Type::LowPass:
-            newB0 = g / denominator;
-            newB1 = newB0;
+            new_b0 = g / denominator;
+            new_b1 = new_b0;
             break;
 
         case Type::HighPass:
-            newB0 = 1.0f / denominator;
-            newB1 = -newB0;
+            new_b0 = 1.0f / denominator;
+            new_b1 = -new_b0;
             break;
 
         default:
             return Result::InvalidArgument;
     }
 
-    if (!std::isfinite(newA1) ||
-        !std::isfinite(newB0) ||
-        !std::isfinite(newB1)) {
+    if (!std::isfinite(new_a1) ||
+        !std::isfinite(new_b0) ||
+        !std::isfinite(new_b1)) {
         return Result::InvalidArgument;
     }
 
-    b0_ = newB0;
-    b1_ = newB1;
-    a1_ = newA1;
+    b0_ = new_b0;
+    b1_ = new_b1;
+    a1_ = new_a1;
 
     return Result::Success;
 }
 
-auto FirstOrderFilter::setFrequency(float frequency) noexcept -> Result
-{
+
+auto FirstOrderFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
         frequency >= sample_rate_ * 0.5f) {
         return Result::InvalidArgument;
     }
 
-    const float previousFrequency = frequency_;
+    const float previous_frequency = frequency_;
 
     frequency_ = frequency;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        frequency_ = previousFrequency;
+        frequency_ = previous_frequency;
         return result;
     }
 
     return Result::Success;
 }
 
-auto FirstOrderFilter::process(float input) noexcept -> float
-{
+
+auto FirstOrderFilter::process(float input) noexcept -> float {
     const float output = b0_ * input + b1_ * x1_ - a1_ * y1_;
 
     x1_ = input;
@@ -132,8 +132,8 @@ auto FirstOrderFilter::process(float input) noexcept -> float
     return output;
 }
 
-void FirstOrderFilter::reset() noexcept
-{
+
+void FirstOrderFilter::reset() noexcept {
     x1_ = 0.0f;
     y1_ = 0.0f;
 }

@@ -7,7 +7,7 @@
 using Grain::String;
 
 //------------------------------------------------------------------------------
-// Construction
+//  Construction
 //------------------------------------------------------------------------------
 
 TEST_CASE("String can be constructed", "[String]")
@@ -19,6 +19,7 @@ TEST_CASE("String can be constructed", "[String]")
     REQUIRE(string.byteLength() == 5);
 }
 
+
 TEST_CASE("String can be default constructed", "[String]")
 {
     String string;
@@ -28,12 +29,14 @@ TEST_CASE("String can be default constructed", "[String]")
     REQUIRE(string.byteLength() == 0);
 }
 
+
 TEST_CASE("String can be constructed from std::string_view", "[String]")
 {
     String string(std::string_view{"Hello"});
 
     REQUIRE(string == "Hello");
 }
+
 
 TEST_CASE("String can be constructed from std::string", "[String]")
 {
@@ -43,6 +46,7 @@ TEST_CASE("String can be constructed from std::string", "[String]")
     REQUIRE(string == "Hello");
 }
 
+
 TEST_CASE("String can be copied", "[String]")
 {
     String original("Hello");
@@ -51,6 +55,7 @@ TEST_CASE("String can be copied", "[String]")
     REQUIRE(copy == original);
 }
 
+
 TEST_CASE("String can be moved", "[String]")
 {
     String original("Hello");
@@ -58,6 +63,7 @@ TEST_CASE("String can be moved", "[String]")
 
     REQUIRE(moved == "Hello");
 }
+
 
 TEST_CASE("String can be assigned from another String", "[String]")
 {
@@ -69,6 +75,7 @@ TEST_CASE("String can be assigned from another String", "[String]")
     REQUIRE(string == "World");
 }
 
+
 TEST_CASE("String can be assigned from const char pointer", "[String]")
 {
     String string;
@@ -77,6 +84,7 @@ TEST_CASE("String can be assigned from const char pointer", "[String]")
 
     REQUIRE(string == "Hello");
 }
+
 
 TEST_CASE("String can be assigned from std::string_view", "[String]")
 {
@@ -88,7 +96,7 @@ TEST_CASE("String can be assigned from std::string_view", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Basic properties
+//  Basic properties
 //------------------------------------------------------------------------------
 
 TEST_CASE("String reports empty correctly", "[String]")
@@ -102,14 +110,16 @@ TEST_CASE("String reports empty correctly", "[String]")
     REQUIRE_FALSE(string.empty());
 }
 
+
 TEST_CASE("String isEmpty is an alias for empty", "[String]")
 {
     String empty;
-    String nonEmpty("Hello");
+    String non_empty("Hello");
 
     REQUIRE(empty.isEmpty());
-    REQUIRE_FALSE(nonEmpty.isEmpty());
+    REQUIRE_FALSE(non_empty.isEmpty());
 }
+
 
 TEST_CASE("String length counts UTF-8 code points", "[String]")
 {
@@ -122,6 +132,7 @@ TEST_CASE("String length counts UTF-8 code points", "[String]")
     REQUIRE(mixed.length() == 10);
 }
 
+
 TEST_CASE("String byteLength counts UTF-8 bytes", "[String]")
 {
     String ascii("Hello");
@@ -133,6 +144,7 @@ TEST_CASE("String byteLength counts UTF-8 bytes", "[String]")
     REQUIRE(mixed.byteLength() == 7);
 }
 
+
 TEST_CASE("String length and byteLength differ for multibyte UTF-8", "[String]")
 {
     String string("ÄÖÜ");
@@ -142,7 +154,7 @@ TEST_CASE("String length and byteLength differ for multibyte UTF-8", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// ASCII and UTF-8
+//  ASCII and UTF-8
 //------------------------------------------------------------------------------
 
 TEST_CASE("String identifies ASCII correctly", "[String]")
@@ -152,12 +164,14 @@ TEST_CASE("String identifies ASCII correctly", "[String]")
     REQUIRE(ascii.isAscii());
 }
 
+
 TEST_CASE("String identifies non-ASCII UTF-8 correctly", "[String]")
 {
     String utf8("Hällo");
 
     REQUIRE_FALSE(utf8.isAscii());
 }
+
 
 TEST_CASE("String validates ASCII UTF-8", "[String]")
 {
@@ -166,12 +180,14 @@ TEST_CASE("String validates ASCII UTF-8", "[String]")
     REQUIRE(string.isValidUtf8());
 }
 
+
 TEST_CASE("String validates UTF-8", "[String]")
 {
     String string("Hällö 世界");
 
     REQUIRE(string.isValidUtf8());
 }
+
 
 TEST_CASE("String detects invalid UTF-8", "[String]")
 {
@@ -181,19 +197,20 @@ TEST_CASE("String detects invalid UTF-8", "[String]")
     REQUIRE_FALSE(string.isValidUtf8());
 }
 
+
 TEST_CASE("String reports invalid UTF-8 byte index", "[String]")
 {
     const std::string invalid("Hello\xC3\x28", 7);
     String string(invalid);
 
-    String::size_type invalidIndex = String::npos;
+    String::size_type invalid_index = String::npos;
 
-    REQUIRE_FALSE(string.isValidUtf8(&invalidIndex));
-    REQUIRE(invalidIndex == 5);
+    REQUIRE_FALSE(string.isValidUtf8(&invalid_index));
+    REQUIRE(invalid_index == 5);
 }
 
 //------------------------------------------------------------------------------
-// Access
+//  Access
 //------------------------------------------------------------------------------
 
 TEST_CASE("String returns a null-terminated UTF-8 string", "[String]")
@@ -204,12 +221,14 @@ TEST_CASE("String returns a null-terminated UTF-8 string", "[String]")
     REQUIRE(std::string(string.c_str()) == "Hello");
 }
 
+
 TEST_CASE("String utf8 is an alias for c_str", "[String]")
 {
     String string("Hello");
 
     REQUIRE(std::string(string.utf8()) == "Hello");
 }
+
 
 TEST_CASE("String provides a string_view", "[String]")
 {
@@ -221,6 +240,7 @@ TEST_CASE("String provides a string_view", "[String]")
     REQUIRE(view.size() == 5);
 }
 
+
 TEST_CASE("String provides byte access", "[String]")
 {
     String string("Hello");
@@ -229,6 +249,7 @@ TEST_CASE("String provides byte access", "[String]")
     REQUIRE(string.byteAt(1) == 'e');
     REQUIRE(string.byteAt(4) == 'o');
 }
+
 
 TEST_CASE("String byte access is byte-based", "[String]")
 {
@@ -249,6 +270,7 @@ TEST_CASE("String byte access is byte-based", "[String]")
     REQUIRE(string.byteAt(3) == 'c');
 }
 
+
 TEST_CASE("String returns replacement character for invalid code point index",
           "[String]")
 {
@@ -256,6 +278,7 @@ TEST_CASE("String returns replacement character for invalid code point index",
 
     REQUIRE(string.codePointAt(100) == 0xFFFD);
 }
+
 
 TEST_CASE("String returns UTF-8 code points", "[String]")
 {
@@ -269,6 +292,7 @@ TEST_CASE("String returns UTF-8 code points", "[String]")
     REQUIRE(string.codePointAt(3) == U'😀');
 }
 
+
 TEST_CASE("String byteOffset returns UTF-8 byte positions", "[String]")
 {
     String string("Äbc");
@@ -278,12 +302,14 @@ TEST_CASE("String byteOffset returns UTF-8 byte positions", "[String]")
     REQUIRE(string.byteOffset(2) == 3);
 }
 
+
 TEST_CASE("String byteOffset returns byteLength at end", "[String]")
 {
     String string("Äbc");
 
     REQUIRE(string.byteOffset(3) == string.byteLength());
 }
+
 
 TEST_CASE("String byteOffset returns npos for invalid index", "[String]")
 {
@@ -293,7 +319,7 @@ TEST_CASE("String byteOffset returns npos for invalid index", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Modification
+//  Modification
 //------------------------------------------------------------------------------
 
 TEST_CASE("String can be cleared", "[String]")
@@ -307,6 +333,7 @@ TEST_CASE("String can be cleared", "[String]")
     REQUIRE(string.byteLength() == 0);
 }
 
+
 TEST_CASE("String can be assigned", "[String]")
 {
     String string("Hello");
@@ -316,6 +343,7 @@ TEST_CASE("String can be assigned", "[String]")
     REQUIRE(string == "World");
 }
 
+
 TEST_CASE("String can append UTF-8 text", "[String]")
 {
     String string("Hello");
@@ -324,6 +352,7 @@ TEST_CASE("String can append UTF-8 text", "[String]")
 
     REQUIRE(string == "Hello World");
 }
+
 
 TEST_CASE("String can append another String", "[String]")
 {
@@ -335,6 +364,7 @@ TEST_CASE("String can append another String", "[String]")
     REQUIRE(string == "Hello World");
 }
 
+
 TEST_CASE("String supports operator plus equals", "[String]")
 {
     String string("Hello");
@@ -345,6 +375,7 @@ TEST_CASE("String supports operator plus equals", "[String]")
     REQUIRE(string == "Hello World");
 }
 
+
 TEST_CASE("String can insert ASCII text", "[String]")
 {
     String string("Hllo");
@@ -353,6 +384,7 @@ TEST_CASE("String can insert ASCII text", "[String]")
 
     REQUIRE(string == "Hello");
 }
+
 
 TEST_CASE("String can insert UTF-8 text", "[String]")
 {
@@ -363,6 +395,7 @@ TEST_CASE("String can insert UTF-8 text", "[String]")
     REQUIRE(string == "Hällo");
 }
 
+
 TEST_CASE("String can erase code points", "[String]")
 {
     String string("Hello");
@@ -371,6 +404,7 @@ TEST_CASE("String can erase code points", "[String]")
 
     REQUIRE(string == "Hlo");
 }
+
 
 TEST_CASE("String can erase UTF-8 code points", "[String]")
 {
@@ -381,6 +415,7 @@ TEST_CASE("String can erase UTF-8 code points", "[String]")
     REQUIRE(string == "Hllo");
 }
 
+
 TEST_CASE("String can replace code points", "[String]")
 {
     String string("Hello");
@@ -389,6 +424,7 @@ TEST_CASE("String can replace code points", "[String]")
 
     REQUIRE(string == "Hio");
 }
+
 
 TEST_CASE("String can replace UTF-8 text", "[String]")
 {
@@ -400,7 +436,7 @@ TEST_CASE("String can replace UTF-8 text", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Substrings
+//  Substrings
 //------------------------------------------------------------------------------
 
 TEST_CASE("String can create substrings", "[String]")
@@ -411,6 +447,7 @@ TEST_CASE("String can create substrings", "[String]")
     REQUIRE(string.substr(6, 5) == "World");
 }
 
+
 TEST_CASE("String substr uses code-point indices", "[String]")
 {
     String string("Äbcdef");
@@ -420,6 +457,7 @@ TEST_CASE("String substr uses code-point indices", "[String]")
     REQUIRE(string.substr(2, 2) == "cd");
 }
 
+
 TEST_CASE("String substr without count returns remainder", "[String]")
 {
     String string("Hello World");
@@ -428,7 +466,7 @@ TEST_CASE("String substr without count returns remainder", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Searching
+//  Searching
 //------------------------------------------------------------------------------
 
 TEST_CASE("String can find ASCII text", "[String]")
@@ -440,12 +478,14 @@ TEST_CASE("String can find ASCII text", "[String]")
     REQUIRE(string.find("lo") == 3);
 }
 
+
 TEST_CASE("String find returns npos when not found", "[String]")
 {
     String string("Hello World");
 
     REQUIRE(string.find("xyz") == String::npos);
 }
+
 
 TEST_CASE("String find supports a starting code-point index", "[String]")
 {
@@ -456,6 +496,7 @@ TEST_CASE("String find supports a starting code-point index", "[String]")
     REQUIRE(string.find("one", 9) == String::npos);
 }
 
+
 TEST_CASE("String find returns code-point index for UTF-8", "[String]")
 {
     String string("Äbc Äde");
@@ -464,6 +505,7 @@ TEST_CASE("String find returns code-point index for UTF-8", "[String]")
     REQUIRE(string.find("bc") == 1);
     REQUIRE(string.find("Äde") == 4);
 }
+
 
 TEST_CASE("String can check whether it contains text", "[String]")
 {
@@ -475,6 +517,7 @@ TEST_CASE("String can check whether it contains text", "[String]")
     REQUIRE_FALSE(string.contains("xyz"));
 }
 
+
 TEST_CASE("String can check prefixes", "[String]")
 {
     String string("Hello World");
@@ -483,6 +526,7 @@ TEST_CASE("String can check prefixes", "[String]")
     REQUIRE(string.startsWith(""));
     REQUIRE_FALSE(string.startsWith("World"));
 }
+
 
 TEST_CASE("String can check suffixes", "[String]")
 {
@@ -494,7 +538,7 @@ TEST_CASE("String can check suffixes", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Whitespace
+//  Whitespace
 //------------------------------------------------------------------------------
 
 TEST_CASE("String counts leading ASCII whitespace", "[String]")
@@ -504,12 +548,14 @@ TEST_CASE("String counts leading ASCII whitespace", "[String]")
     REQUIRE(string.leadingWhitespace() == 2);
 }
 
+
 TEST_CASE("String counts trailing ASCII whitespace", "[String]")
 {
     String string("Hello  ");
 
     REQUIRE(string.trailingWhitespace() == 2);
 }
+
 
 TEST_CASE("String trims both sides", "[String]")
 {
@@ -520,6 +566,7 @@ TEST_CASE("String trims both sides", "[String]")
     REQUIRE(string == "Hello World");
 }
 
+
 TEST_CASE("String trims left whitespace", "[String]")
 {
     String string("  Hello World  ");
@@ -529,6 +576,7 @@ TEST_CASE("String trims left whitespace", "[String]")
     REQUIRE(string == "Hello World  ");
 }
 
+
 TEST_CASE("String trims right whitespace", "[String]")
 {
     String string("  Hello World  ");
@@ -537,6 +585,7 @@ TEST_CASE("String trims right whitespace", "[String]")
 
     REQUIRE(string == "  Hello World");
 }
+
 
 TEST_CASE("String handles an all-whitespace string", "[String]")
 {
@@ -548,7 +597,7 @@ TEST_CASE("String handles an all-whitespace string", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Comparison
+//  Comparison
 //------------------------------------------------------------------------------
 
 TEST_CASE("String compares equal strings", "[String]")
@@ -561,6 +610,7 @@ TEST_CASE("String compares equal strings", "[String]")
     REQUIRE_FALSE(lhs != rhs);
 }
 
+
 TEST_CASE("String compares different strings", "[String]")
 {
     String lhs("Hello");
@@ -569,6 +619,7 @@ TEST_CASE("String compares different strings", "[String]")
     REQUIRE(lhs.compare(rhs) < 0);
     REQUIRE(rhs.compare(lhs) > 0);
 }
+
 
 TEST_CASE("String can compare with std::string_view", "[String]")
 {
@@ -582,6 +633,7 @@ TEST_CASE("String can compare with std::string_view", "[String]")
     REQUIRE("World" != string);
 }
 
+
 TEST_CASE("String supports case-insensitive comparison", "[String]")
 {
     String string("Hello World");
@@ -592,7 +644,7 @@ TEST_CASE("String supports case-insensitive comparison", "[String]")
 }
 
 //------------------------------------------------------------------------------
-// Operators
+//  Operators
 //------------------------------------------------------------------------------
 
 TEST_CASE("String supports operator plus", "[String]")
@@ -604,6 +656,7 @@ TEST_CASE("String supports operator plus", "[String]")
     REQUIRE(hello + " World" == "Hello World");
     REQUIRE("Hello " + world == "Hello World");
 }
+
 
 TEST_CASE("String supports stream output", "[String]")
 {

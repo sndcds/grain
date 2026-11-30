@@ -11,9 +11,9 @@ public:
 
     [[nodiscard]]
     auto configure(
-        float sampleRate,
-        float lowFrequency,
-        float highFrequency
+        float sample_rate,
+        float low_frequency,
+        float high_frequency
     ) noexcept -> Result;
 
     using Filter::process;
@@ -24,7 +24,7 @@ public:
     void reset() noexcept override;
 
     [[nodiscard]]
-    auto setFrequencyRange(float lowFrequency, float highFrequency) noexcept -> Result;
+    auto setFrequencyRange(float low_frequency, float high_frequency) noexcept -> Result;
 
     [[nodiscard]]
     auto lowFrequency() const noexcept -> float;

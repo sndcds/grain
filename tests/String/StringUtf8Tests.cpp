@@ -4,7 +4,8 @@
 
 using Grain::StringUtf8;
 
-TEST_CASE("StringUtf8 ASCII detection", "[StringUtf8]") {
+TEST_CASE("StringUtf8 ASCII detection", "[StringUtf8]")
+{
     CHECK(StringUtf8::isAscii(""));
     CHECK(StringUtf8::isAscii("hello"));
     CHECK(StringUtf8::isAscii("Hello 123"));
@@ -14,7 +15,9 @@ TEST_CASE("StringUtf8 ASCII detection", "[StringUtf8]") {
     CHECK_FALSE(StringUtf8::isAscii("😀"));
 }
 
-TEST_CASE("StringUtf8 validation", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 validation", "[StringUtf8]")
+{
     CHECK(StringUtf8::isValid(""));
     CHECK(StringUtf8::isValid("hello"));
     CHECK(StringUtf8::isValid("Ä"));
@@ -23,7 +26,9 @@ TEST_CASE("StringUtf8 validation", "[StringUtf8]") {
     CHECK(StringUtf8::isValid("Ä€😀"));
 }
 
-TEST_CASE("StringUtf8 reports invalid byte", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 reports invalid byte", "[StringUtf8]")
+{
     constexpr std::string_view value{"\xc3\x28"};
 
     StringUtf8::size_type invalid_byte_index =
@@ -35,6 +40,7 @@ TEST_CASE("StringUtf8 reports invalid byte", "[StringUtf8]") {
 
     CHECK(invalid_byte_index == 0);
 }
+
 
 TEST_CASE("StringUtf8 length", "[StringUtf8]") {
     CHECK(StringUtf8::length("") == 0);
@@ -48,7 +54,9 @@ TEST_CASE("StringUtf8 length", "[StringUtf8]") {
     CHECK(StringUtf8::length("Ä€😀") == 3);
 }
 
-TEST_CASE("StringUtf8 decode ASCII", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 decode ASCII", "[StringUtf8]")
+{
     char32_t code_point{};
     StringUtf8::size_type sequence_length{};
 
@@ -62,7 +70,9 @@ TEST_CASE("StringUtf8 decode ASCII", "[StringUtf8]") {
     CHECK(sequence_length == 1);
 }
 
-TEST_CASE("StringUtf8 decode multi-byte sequences", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 decode multi-byte sequences", "[StringUtf8]")
+{
     char32_t code_point{};
     StringUtf8::size_type sequence_length{};
 
@@ -100,7 +110,9 @@ TEST_CASE("StringUtf8 decode multi-byte sequences", "[StringUtf8]") {
     }
 }
 
-TEST_CASE("StringUtf8 codePointAt", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 codePointAt", "[StringUtf8]")
+{
     constexpr std::string_view value = "Ä€😀";
 
     CHECK(StringUtf8::codePointAt(value, 0) == U'Ä');
@@ -112,7 +124,9 @@ TEST_CASE("StringUtf8 codePointAt", "[StringUtf8]") {
         StringUtf8::replacementCharacter);
 }
 
-TEST_CASE("StringUtf8 byteOffset", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 byteOffset", "[StringUtf8]")
+{
     constexpr std::string_view value = "Ä€😀";
 
     CHECK(StringUtf8::byteOffset(value, 0) == 0);
@@ -125,7 +139,9 @@ TEST_CASE("StringUtf8 byteOffset", "[StringUtf8]") {
         StringUtf8::npos);
 }
 
-TEST_CASE("StringUtf8 codePointIndex", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 codePointIndex", "[StringUtf8]")
+{
     constexpr std::string_view value = "Ä€😀";
 
     SECTION("valid UTF-8 boundaries") {
@@ -168,7 +184,9 @@ TEST_CASE("StringUtf8 codePointIndex", "[StringUtf8]") {
     }
 }
 
-TEST_CASE("StringUtf8 sequenceLength", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 sequenceLength", "[StringUtf8]")
+{
     CHECK(StringUtf8::sequenceLength(0x00) == 1);
     CHECK(StringUtf8::sequenceLength(0x7f) == 1);
 
@@ -185,7 +203,9 @@ TEST_CASE("StringUtf8 sequenceLength", "[StringUtf8]") {
     CHECK(StringUtf8::sequenceLength(0xff) == 0);
 }
 
-TEST_CASE("StringUtf8 continuation bytes", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 continuation bytes", "[StringUtf8]")
+{
     CHECK(StringUtf8::isContinuationByte(0x80));
     CHECK(StringUtf8::isContinuationByte(0x8f));
     CHECK(StringUtf8::isContinuationByte(0xbf));
@@ -195,7 +215,9 @@ TEST_CASE("StringUtf8 continuation bytes", "[StringUtf8]") {
     CHECK_FALSE(StringUtf8::isContinuationByte(0xc0));
 }
 
-TEST_CASE("StringUtf8 rejects invalid encodings", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 rejects invalid encodings", "[StringUtf8]")
+{
     constexpr std::string_view invalid_sequences[] = {
         "\xc0\x80",           // overlong NUL
         "\xe0\x80\x80",       // overlong
@@ -214,7 +236,9 @@ TEST_CASE("StringUtf8 rejects invalid encodings", "[StringUtf8]") {
     }
 }
 
-TEST_CASE("StringUtf8 decode rejects invalid sequences", "[StringUtf8]") {
+
+TEST_CASE("StringUtf8 decode rejects invalid sequences", "[StringUtf8]")
+{
     char32_t code_point{};
     StringUtf8::size_type sequence_length{};
 

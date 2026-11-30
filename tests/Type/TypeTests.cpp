@@ -24,7 +24,9 @@ bool approximatelyEqual(
 
 } // namespace
 
-TEST_CASE("FixValue default construction", "[FixValue][construction]") {
+
+TEST_CASE("FixValue default construction", "[FixValue][construction]")
+{
     const FixValue value;
 
     CHECK(value.isZero());
@@ -33,7 +35,9 @@ TEST_CASE("FixValue default construction", "[FixValue][construction]") {
     CHECK_FALSE(static_cast<bool>(value));
 }
 
-TEST_CASE("FixValue integer construction", "[FixValue][construction]") {
+
+TEST_CASE("FixValue integer construction", "[FixValue][construction]")
+{
     SECTION("positive integer") {
         const FixValue value(42);
 
@@ -56,7 +60,9 @@ TEST_CASE("FixValue integer construction", "[FixValue][construction]") {
     }
 }
 
-TEST_CASE("FixValue floating-point construction", "[FixValue][construction]") {
+
+TEST_CASE("FixValue floating-point construction", "[FixValue][construction]")
+{
     SECTION("positive fraction") {
         const FixValue value(3.14159);
 
@@ -82,7 +88,9 @@ TEST_CASE("FixValue floating-point construction", "[FixValue][construction]") {
     }
 }
 
-TEST_CASE("FixValue raw representation", "[FixValue][raw]") {
+
+TEST_CASE("FixValue raw representation", "[FixValue][raw]")
+{
     SECTION("construct from raw value") {
         const FixValue value = FixValue::fromRaw(1'500'000'000LL);
 
@@ -99,7 +107,9 @@ TEST_CASE("FixValue raw representation", "[FixValue][raw]") {
     }
 }
 
-TEST_CASE("FixValue conversions", "[FixValue][conversion]") {
+
+TEST_CASE("FixValue conversions", "[FixValue][conversion]")
+{
     SECTION("convert to double") {
         const FixValue value(12.5);
 
@@ -119,7 +129,9 @@ TEST_CASE("FixValue conversions", "[FixValue][conversion]") {
     }
 }
 
-TEST_CASE("FixValue arithmetic", "[FixValue][arithmetic]") {
+
+TEST_CASE("FixValue arithmetic", "[FixValue][arithmetic]")
+{
     const FixValue a(10);
     const FixValue b(3);
 
@@ -160,7 +172,9 @@ TEST_CASE("FixValue arithmetic", "[FixValue][arithmetic]") {
     }
 }
 
-TEST_CASE("FixValue compound assignment", "[FixValue][arithmetic]") {
+
+TEST_CASE("FixValue compound assignment", "[FixValue][arithmetic]")
+{
     FixValue value(10);
 
     value += FixValue(3);
@@ -176,7 +190,9 @@ TEST_CASE("FixValue compound assignment", "[FixValue][arithmetic]") {
     CHECK(value.asDouble() == 11.0);
 }
 
-TEST_CASE("FixValue unary operators", "[FixValue][arithmetic]") {
+
+TEST_CASE("FixValue unary operators", "[FixValue][arithmetic]")
+{
     SECTION("negation") {
         const FixValue value(12.5);
 
@@ -191,7 +207,9 @@ TEST_CASE("FixValue unary operators", "[FixValue][arithmetic]") {
     }
 }
 
-TEST_CASE("FixValue comparisons", "[FixValue][comparison]") {
+
+TEST_CASE("FixValue comparisons", "[FixValue][comparison]")
+{
     const FixValue a(10);
     const FixValue b(20);
     const FixValue c(10);
@@ -204,7 +222,9 @@ TEST_CASE("FixValue comparisons", "[FixValue][comparison]") {
     CHECK(a != b);
 }
 
-TEST_CASE("FixValue integer detection", "[FixValue][classification]") {
+
+TEST_CASE("FixValue integer detection", "[FixValue][classification]")
+{
     CHECK(FixValue(10).isInt());
     CHECK(FixValue(-10).isInt());
     CHECK(FixValue(0).isInt());
@@ -213,21 +233,27 @@ TEST_CASE("FixValue integer detection", "[FixValue][classification]") {
     CHECK_FALSE(FixValue(-0.25).isInt());
 }
 
-TEST_CASE("FixValue floor", "[FixValue][rounding]") {
+
+TEST_CASE("FixValue floor", "[FixValue][rounding]")
+{
     CHECK(FixValue(3.7).floor().asDouble() == 3.0);
     CHECK(FixValue(3.0).floor().asDouble() == 3.0);
     CHECK(FixValue(-3.7).floor().asDouble() == -4.0);
     CHECK(FixValue(-3.0).floor().asDouble() == -3.0);
 }
 
-TEST_CASE("FixValue ceil", "[FixValue][rounding]") {
+
+TEST_CASE("FixValue ceil", "[FixValue][rounding]")
+{
     CHECK(FixValue(3.7).ceil().asDouble() == 4.0);
     CHECK(FixValue(3.0).ceil().asDouble() == 3.0);
     CHECK(FixValue(-3.7).ceil().asDouble() == -3.0);
     CHECK(FixValue(-3.0).ceil().asDouble() == -3.0);
 }
 
-TEST_CASE("FixValue round", "[FixValue][rounding]") {
+
+TEST_CASE("FixValue round", "[FixValue][rounding]")
+{
     CHECK(FixValue(3.2).round().asDouble() == 3.0);
     CHECK(FixValue(3.5).round().asDouble() == 4.0);
     CHECK(FixValue(3.8).round().asDouble() == 4.0);
@@ -237,14 +263,18 @@ TEST_CASE("FixValue round", "[FixValue][rounding]") {
     CHECK(FixValue(-3.8).round().asDouble() == -4.0);
 }
 
-TEST_CASE("FixValue square root", "[FixValue][math]") {
+
+TEST_CASE("FixValue square root", "[FixValue][math]")
+{
     CHECK(FixValue(0).sqrt().isZero());
     CHECK(FixValue(4).sqrt().asDouble() == 2.0);
     CHECK(FixValue(9).sqrt().asDouble() == 3.0);
     CHECK(approximatelyEqual(FixValue(2).sqrt().asDouble(), 1.414213562));
 }
 
-TEST_CASE("FixValue clamp", "[FixValue][math]") {
+
+TEST_CASE("FixValue clamp", "[FixValue][math]")
+{
     const FixValue minimum(0);
     const FixValue maximum(10);
 
@@ -261,7 +291,9 @@ TEST_CASE("FixValue clamp", "[FixValue][math]") {
     CHECK(above.asDouble() == 10.0);
 }
 
-TEST_CASE("FixValue string parsing", "[FixValue][string]") {
+
+TEST_CASE("FixValue string parsing", "[FixValue][string]")
+{
     SECTION("valid values") {
         CHECK(FixValue::parse("123").value().asDouble() == 123.0);
         CHECK(FixValue::parse("-123").value().asDouble() == -123.0);
@@ -277,7 +309,9 @@ TEST_CASE("FixValue string parsing", "[FixValue][string]") {
     }
 }
 
-TEST_CASE("FixValue string formatting", "[FixValue][string]") {
+
+TEST_CASE("FixValue string formatting", "[FixValue][string]")
+{
     CHECK(FixValue(0).toString() == "0");
     CHECK(FixValue(42).toString() == "42");
     CHECK(FixValue(12.5).toString() == "12.5");
@@ -285,7 +319,9 @@ TEST_CASE("FixValue string formatting", "[FixValue][string]") {
     CHECK(FixValue(1.125).toString() == "1.125");
 }
 
-TEST_CASE("FixValue precision", "[FixValue][precision]") {
+
+TEST_CASE("FixValue precision", "[FixValue][precision]")
+{
     FixValue value(3.141592653);
 
     value.setPrecision(2);

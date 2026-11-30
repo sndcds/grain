@@ -15,15 +15,15 @@ public:
     /**
      * Configures a feedforward comb filter.
      *
-     * delayTime is specified in seconds.
+     * delay_time is specified in seconds.
      * gain must be finite.
      *
      * The delay line is allocated during configuration, never during processing.
      */
     [[nodiscard]]
     auto configure(
-        float sampleRate,
-        float delayTime,
+        float sample_rate,
+        float delay_time,
         float gain
     ) noexcept -> Result;
 
@@ -35,7 +35,7 @@ public:
     void reset() noexcept override;
 
     [[nodiscard]]
-    auto setDelayTime(float delayTime) noexcept -> Result;
+    auto setDelayTime(float delay_time) noexcept -> Result;
 
     [[nodiscard]]
     auto setGain(float gain) noexcept -> Result;

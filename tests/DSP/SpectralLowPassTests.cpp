@@ -16,11 +16,11 @@ namespace Grain::DSPTests {
 
 TEST_CASE("SpectralLowPass preserves bins below cutoff", "[DSP][SpectralLowPass]")
 {
-    constexpr std::size_t fftSize = 64;
-    constexpr float sampleRate = 48000.0f;
+    constexpr std::size_t fft_size = 64;
+    constexpr float sample_rate = 48000.0f;
 
     std::unique_ptr<Grain::Partials> partials;
-    REQUIRE(Grain::Partials::create(fftSize, partials) == Grain::Result::Success);
+    REQUIRE(Grain::Partials::create(fft_size, partials) == Grain::Result::Success);
 
     auto spectrum = partials->mutSpectrum();
 
@@ -31,104 +31,107 @@ TEST_CASE("SpectralLowPass preserves bins below cutoff", "[DSP][SpectralLowPass]
         };
     }
 
-    DSP::SpectralLowPass lowPass(1500.0f);
+    DSP::SpectralLowPass low_pass(1500.0f);
 
     const DSP::SpectralContext context {
-        .sampleRate = sampleRate,
-        .fftSize = fftSize,
-        .hopSize = 16
+        .sample_rate = sample_rate,
+        .fft_size = fft_size,
+        .hop_size = 16
     };
 
-    REQUIRE(lowPass.process(*partials, context) == Grain::Result::Success);
+    REQUIRE(low_pass.process(*partials, context) == Grain::Result::Success);
 
-    const auto resultSpectrum = partials->spectrum();
+    const auto result_spectrum = partials->spectrum();
 
-    for (std::size_t bin = 0; bin < resultSpectrum.size(); ++bin) {
+    for (std::size_t bin = 0; bin < result_spectrum.size(); ++bin) {
         const float frequency =
-            static_cast<float>(bin) * sampleRate / static_cast<float>(fftSize);
+            static_cast<float>(bin) * sample_rate / static_cast<float>(fft_size);
 
         if (frequency <= 1500.0f) {
-            REQUIRE(resultSpectrum[bin].real() == Catch::Approx(static_cast<float>(bin + 1)));
-            REQUIRE(resultSpectrum[bin].imag() == Catch::Approx(static_cast<float>(bin + 1)));
+            REQUIRE(result_spectrum[bin].real() == Catch::Approx(static_cast<float>(bin + 1)));
+            REQUIRE(result_spectrum[bin].imag() == Catch::Approx(static_cast<float>(bin + 1)));
         }
         else {
-            REQUIRE(resultSpectrum[bin].real() == Catch::Approx(0.0f));
-            REQUIRE(resultSpectrum[bin].imag() == Catch::Approx(0.0f));
+            REQUIRE(result_spectrum[bin].real() == Catch::Approx(0.0f));
+            REQUIRE(result_spectrum[bin].imag() == Catch::Approx(0.0f));
         }
     }
 }
 
+
 TEST_CASE("SpectralLowPass accepts valid cutoff frequencies", "[DSP][SpectralLowPass]")
 {
-    DSP::SpectralLowPass lowPass;
+    DSP::SpectralLowPass low_pass;
 
-    REQUIRE(lowPass.setCutoffFrequency(1000.0f) == Grain::Result::Success);
-    REQUIRE(lowPass.cutoffFrequency() == Catch::Approx(1000.0f));
+    REQUIRE(low_pass.setCutoffFrequency(1000.0f) == Grain::Result::Success);
+    REQUIRE(low_pass.cutoffFrequency() == Catch::Approx(1000.0f));
 
-    REQUIRE(lowPass.setCutoffFrequency(0.0f) == Grain::Result::Success);
-    REQUIRE(lowPass.cutoffFrequency() == Catch::Approx(0.0f));
+    REQUIRE(low_pass.setCutoffFrequency(0.0f) == Grain::Result::Success);
+    REQUIRE(low_pass.cutoffFrequency() == Catch::Approx(0.0f));
 }
+
 
 TEST_CASE("SpectralLowPass rejects invalid cutoff frequencies", "[DSP][SpectralLowPass]")
 {
-    DSP::SpectralLowPass lowPass;
+    DSP::SpectralLowPass low_pass;
 
-    REQUIRE(lowPass.setCutoffFrequency(-1.0f) == Grain::Result::InvalidArgument);
+    REQUIRE(low_pass.setCutoffFrequency(-1.0f) == Grain::Result::InvalidArgument);
 
     REQUIRE(
-        lowPass.setCutoffFrequency(std::numeric_limits<float>::quiet_NaN())
+        low_pass.setCutoffFrequency(std::numeric_limits<float>::quiet_NaN())
         == Grain::Result::InvalidArgument
     );
 
     REQUIRE(
-        lowPass.setCutoffFrequency(std::numeric_limits<float>::infinity())
+        low_pass.setCutoffFrequency(std::numeric_limits<float>::infinity())
         == Grain::Result::InvalidArgument
     );
 }
 
+
 TEST_CASE("SpectralLowPass rejects mismatched processing context", "[DSP][SpectralLowPass]")
 {
-    constexpr std::size_t fftSize = 64;
+    constexpr std::size_t fft_size = 64;
 
     std::unique_ptr<Grain::Partials> partials;
-    REQUIRE(Grain::Partials::create(fftSize, partials) == Grain::Result::Success);
+    REQUIRE(Grain::Partials::create(fft_size, partials) == Grain::Result::Success);
 
-    DSP::SpectralLowPass lowPass(1000.0f);
+    DSP::SpectralLowPass low_pass(1000.0f);
 
     DSP::SpectralContext context {
-        .sampleRate = 48000.0f,
-        .fftSize = 128,
-        .hopSize = 32
+        .sample_rate = 48000.0f,
+        .fft_size = 128,
+        .hop_size = 32
     };
 
-    REQUIRE(lowPass.process(*partials, context) == Grain::Result::InvalidArgument);
+    REQUIRE(low_pass.process(*partials, context) == Grain::Result::InvalidArgument);
 
-    context.fftSize = fftSize;
-    context.sampleRate = 0.0f;
+    context.fft_size = fft_size;
+    context.sample_rate = 0.0f;
 
-    REQUIRE(lowPass.process(*partials, context) == Grain::Result::InvalidArgument);
+    REQUIRE(low_pass.process(*partials, context) == Grain::Result::InvalidArgument);
 }
 
 
 TEST_CASE("SpectralProcessor applies SpectralLowPass", "[DSP][SpectralProcessor]")
 {
-    constexpr int32_t sampleCount = 48000;
-    constexpr float sampleRate = 48000.0f;
+    constexpr int32_t sample_count = 48000;
+    constexpr float sample_rate = 48000.0f;
 
     Grain::Signal input;
     Grain::Signal output;
 
     REQUIRE(input.configure(
         1,
-        sampleRate,
-        sampleCount,
+        sample_rate,
+        sample_count,
         Grain::SignalSampleType::Float32
     ) == 0);
 
-    std::vector<float> samples(static_cast<std::size_t>(sampleCount));
+    std::vector<float> samples(static_cast<std::size_t>(sample_count));
 
-    for (int32_t i = 0; i < sampleCount; ++i) {
-        const float time = static_cast<float>(i) / sampleRate;
+    for (int32_t i = 0; i < sample_count; ++i) {
+        const float time = static_cast<float>(i) / sample_rate;
 
         samples[static_cast<std::size_t>(i)] =
             0.4f * std::sin(2.0f * 3.14159265358979323846f * 440.0f * time) +
@@ -138,8 +141,8 @@ TEST_CASE("SpectralProcessor applies SpectralLowPass", "[DSP][SpectralProcessor]
     REQUIRE(input.writeChannel(0, 0, samples) == Grain::Result::Success);
 
     Grain::DSP::SpectralProcessorConfiguration configuration;
-    configuration.fftSize = 2048;
-    configuration.hopSize = 512;
+    configuration.fft_size = 2048;
+    configuration.hop_size = 512;
 
     std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
 
@@ -148,75 +151,75 @@ TEST_CASE("SpectralProcessor applies SpectralLowPass", "[DSP][SpectralProcessor]
         == Grain::Result::Success
     );
 
-    Grain::DSP::SpectralLowPass lowPass(1000.0f);
+    Grain::DSP::SpectralLowPass low_pass(1000.0f);
 
     REQUIRE(
-        processor->process(input, output, lowPass)
+        processor->process(input, output, low_pass)
         == Grain::Result::Success
     );
 
-    std::vector<float> result(static_cast<std::size_t>(sampleCount));
+    std::vector<float> result(static_cast<std::size_t>(sample_count));
 
     REQUIRE(output.readChannel(0, 0, result) == Grain::Result::Success);
 
-    double inputEnergy = 0.0;
-    double outputEnergy = 0.0;
+    double input_energy = 0.0;
+    double output_energy = 0.0;
 
     for (std::size_t i = 0; i < result.size(); ++i) {
-        inputEnergy += static_cast<double>(samples[i]) * samples[i];
-        outputEnergy += static_cast<double>(result[i]) * result[i];
+        input_energy += static_cast<double>(samples[i]) * samples[i];
+        output_energy += static_cast<double>(result[i]) * result[i];
     }
 
-    REQUIRE(outputEnergy < inputEnergy * 0.6);
-    REQUIRE(outputEnergy > inputEnergy * 0.01);
+    REQUIRE(output_energy < input_energy * 0.6);
+    REQUIRE(output_energy > input_energy * 0.01);
 }
 
 
 TEST_CASE("SpectralLowPass applies a cosine transition", "[DSP][SpectralLowPass]")
 {
-    constexpr std::size_t fftSize = 64;
-    constexpr float sampleRate = 48000.0f;
+    constexpr std::size_t fft_size = 64;
+    constexpr float sample_rate = 48000.0f;
 
     std::unique_ptr<Grain::Partials> partials;
-    REQUIRE(Grain::Partials::create(fftSize, partials) == Grain::Result::Success);
+    REQUIRE(Grain::Partials::create(fft_size, partials) == Grain::Result::Success);
 
     auto spectrum = partials->mutSpectrum();
 
     std::fill(spectrum.begin(), spectrum.end(), std::complex<float>{1.0f, 0.0f});
 
-    DSP::SpectralLowPass lowPass(6000.0f, 3000.0f);
+    DSP::SpectralLowPass low_pass(6000.0f, 3000.0f);
 
     const DSP::SpectralContext context {
-        .sampleRate = sampleRate,
-        .fftSize = fftSize,
-        .hopSize = 16
+        .sample_rate = sample_rate,
+        .fft_size = fft_size,
+        .hop_size = 16
     };
 
-    REQUIRE(lowPass.process(*partials, context) == Grain::Result::Success);
+    REQUIRE(low_pass.process(*partials, context) == Grain::Result::Success);
 
-    const auto resultSpectrum = partials->spectrum();
+    const auto result_spectrum = partials->spectrum();
 
-    REQUIRE(resultSpectrum[6].real() == Catch::Approx(1.0f));
-    REQUIRE(resultSpectrum[7].real() == Catch::Approx(0.853553f).margin(1.0e-5f));
-    REQUIRE(resultSpectrum[8].real() == Catch::Approx(0.5f).margin(1.0e-5f));
-    REQUIRE(resultSpectrum[9].real() == Catch::Approx(0.146447f).margin(1.0e-5f));
-    REQUIRE(resultSpectrum[10].real() == Catch::Approx(0.0f).margin(1.0e-5f));
+    REQUIRE(result_spectrum[6].real() == Catch::Approx(1.0f));
+    REQUIRE(result_spectrum[7].real() == Catch::Approx(0.853553f).margin(1.0e-5f));
+    REQUIRE(result_spectrum[8].real() == Catch::Approx(0.5f).margin(1.0e-5f));
+    REQUIRE(result_spectrum[9].real() == Catch::Approx(0.146447f).margin(1.0e-5f));
+    REQUIRE(result_spectrum[10].real() == Catch::Approx(0.0f).margin(1.0e-5f));
 }
 
 
 TEST_CASE("SpectralLowPass configures transition width", "[DSP][SpectralLowPass]")
 {
-    DSP::SpectralLowPass lowPass;
+    DSP::SpectralLowPass low_pass;
 
-    REQUIRE(lowPass.setTransitionWidth(2000.0f) == Grain::Result::Success);
-    REQUIRE(lowPass.transitionWidth() == Catch::Approx(2000.0f));
+    REQUIRE(low_pass.setTransitionWidth(2000.0f) == Grain::Result::Success);
+    REQUIRE(low_pass.transitionWidth() == Catch::Approx(2000.0f));
 
-    REQUIRE(lowPass.setTransitionWidth(0.0f) == Grain::Result::Success);
-    REQUIRE(lowPass.transitionWidth() == Catch::Approx(0.0f));
+    REQUIRE(low_pass.setTransitionWidth(0.0f) == Grain::Result::Success);
+    REQUIRE(low_pass.transitionWidth() == Catch::Approx(0.0f));
 
-    REQUIRE(lowPass.setTransitionWidth(-1.0f) == Grain::Result::InvalidArgument);
+    REQUIRE(low_pass.setTransitionWidth(-1.0f) == Grain::Result::InvalidArgument);
     REQUIRE(
-        lowPass.setTransitionWidth(std::numeric_limits<float>::quiet_NaN())
+        low_pass.setTransitionWidth(std::numeric_limits<float>::quiet_NaN())
         == Grain::Result::InvalidArgument
     );
 }

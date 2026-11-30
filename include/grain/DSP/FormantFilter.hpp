@@ -11,20 +11,20 @@ namespace Grain::DSP {
 
 struct Formant {
     float frequency = 0.0f;
-    float bandwidthCents = 100.0f;
-    float gainDB = 0.0f;
+    float bandwidth_cents = 100.0f;
+    float gain_db = 0.0f;
 };
 
 
 class FormantFilter final : public Filter {
 public:
-    static constexpr std::size_t MaxFormantCount = 5;
+    static constexpr std::size_t kMaxFormantCount = 5;
 
     FormantFilter() noexcept = default;
 
     [[nodiscard]]
     auto configure(
-        float sampleRate,
+        float sample_rate,
         std::span<const Formant> formants
     ) noexcept -> Result;
 
@@ -39,8 +39,8 @@ public:
     auto formantCount() const noexcept -> std::size_t;
 
 private:
-    std::array<BandPassFilter, MaxFormantCount> filters_;
-    std::array<float, MaxFormantCount> gains_{};
+    std::array<BandPassFilter, kMaxFormantCount> filters_;
+    std::array<float, kMaxFormantCount> gains_{};
 
     float sample_rate_ = 0.0f;
     std::size_t formant_count_ = 0;

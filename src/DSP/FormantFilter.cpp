@@ -9,65 +9,65 @@
 namespace Grain::DSP {
 
 auto FormantFilter::configure(
-    float sampleRate,
+    float sample_rate,
     std::span<const Formant> formants
 ) noexcept -> Result {
 
-    if (!std::isfinite(sampleRate) ||
-        sampleRate <= 0.0f ||
+    if (!std::isfinite(sample_rate) ||
+        sample_rate <= 0.0f ||
         formants.empty() ||
-        formants.size() > MaxFormantCount) {
+        formants.size() > kMaxFormantCount) {
         return Result::InvalidArgument;
     }
 
-    std::array<BandPassFilter, MaxFormantCount> newFilters;
-    std::array<float, MaxFormantCount> newGains{};
+    std::array<BandPassFilter, kMaxFormantCount> new_filters;
+    std::array<float, kMaxFormantCount> new_gains{};
 
     for (std::size_t index = 0; index < formants.size(); ++index) {
         const Formant& formant = formants[index];
 
         if (!std::isfinite(formant.frequency) ||
-            !std::isfinite(formant.bandwidthCents) ||
-            !std::isfinite(formant.gainDB) ||
+            !std::isfinite(formant.bandwidth_cents) ||
+            !std::isfinite(formant.gain_db) ||
             formant.frequency <= 0.0f ||
-            formant.bandwidthCents <= 0.0f ||
-            std::abs(formant.gainDB) > 120.0f) {
+            formant.bandwidth_cents <= 0.0f ||
+            std::abs(formant.gain_db) > 120.0f) {
             return Result::InvalidArgument;
         }
 
-        const float exponent = formant.bandwidthCents / 2400.0f;
-        const float frequencyRatio = std::exp2(exponent);
+        const float exponent = formant.bandwidth_cents / 2400.0f;
+        const float frequency_ratio = std::exp2(exponent);
 
-        const float lowFrequency = formant.frequency / frequencyRatio;
-        const float highFrequency = formant.frequency * frequencyRatio;
+        const float low_frequency = formant.frequency / frequency_ratio;
+        const float high_frequency = formant.frequency * frequency_ratio;
 
-        if (!std::isfinite(lowFrequency) ||
-            !std::isfinite(highFrequency) ||
-            lowFrequency <= 0.0f ||
-            highFrequency >= sampleRate * 0.5f) {
+        if (!std::isfinite(low_frequency) ||
+            !std::isfinite(high_frequency) ||
+            low_frequency <= 0.0f ||
+            high_frequency >= sample_rate * 0.5f) {
             return Result::InvalidArgument;
         }
 
-        const Result result = newFilters[index].configure(
-            sampleRate,
-            lowFrequency,
-            highFrequency
+        const Result result = new_filters[index].configure(
+            sample_rate,
+            low_frequency,
+            high_frequency
         );
 
         if (result != Result::Success) {
             return result;
         }
 
-        newGains[index] = std::pow(10.0f, formant.gainDB / 20.0f);
+        new_gains[index] = std::pow(10.0f, formant.gain_db / 20.0f);
 
-        if (!std::isfinite(newGains[index])) {
+        if (!std::isfinite(new_gains[index])) {
             return Result::InvalidArgument;
         }
     }
 
-    filters_ = std::move(newFilters);
-    gains_ = newGains;
-    sample_rate_ = sampleRate;
+    filters_ = std::move(new_filters);
+    gains_ = new_gains;
+    sample_rate_ = sample_rate;
     formant_count_ = formants.size();
 
     return Result::Success;

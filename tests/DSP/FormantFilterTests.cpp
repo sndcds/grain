@@ -42,17 +42,17 @@ TEST_CASE("FormantFilter processes an impulse", "[DSP][FormantFilter]")
         output[index] = filter.process(input);
     }
 
-    bool hasNonZeroOutput = false;
+    bool has_non_zero_output = false;
 
     for (const float sample : output) {
         REQUIRE(std::isfinite(sample));
 
         if (std::abs(sample) > 1.0e-8f) {
-            hasNonZeroOutput = true;
+            has_non_zero_output = true;
         }
     }
 
-    REQUIRE(hasNonZeroOutput);
+    REQUIRE(has_non_zero_output);
 }
 
 
@@ -67,60 +67,60 @@ TEST_CASE("FormantFilter reset reproduces its initial response", "[DSP][FormantF
 
     REQUIRE(filter.configure(48000.0f, formants) == Grain::Result::Success);
 
-    std::array<float, 128> firstOutput{};
+    std::array<float, 128> first_output{};
 
-    for (std::size_t index = 0; index < firstOutput.size(); ++index) {
+    for (std::size_t index = 0; index < first_output.size(); ++index) {
         const float input = index == 0 ? 1.0f : 0.0f;
-        firstOutput[index] = filter.process(input);
+        first_output[index] = filter.process(input);
     }
 
     filter.reset();
 
-    for (std::size_t index = 0; index < firstOutput.size(); ++index) {
+    for (std::size_t index = 0; index < first_output.size(); ++index) {
         const float input = index == 0 ? 1.0f : 0.0f;
         const float output = filter.process(input);
 
-        REQUIRE(output == firstOutput[index]);
+        REQUIRE(output == first_output[index]);
     }
 }
 
 
 TEST_CASE("FormantFilter supports block processing", "[DSP][FormantFilter]")
 {
-    Grain::DSP::FormantFilter scalarFilter;
-    Grain::DSP::FormantFilter blockFilter;
-    Grain::DSP::FormantFilter inPlaceFilter;
+    Grain::DSP::FormantFilter scalar_filter;
+    Grain::DSP::FormantFilter block_filter;
+    Grain::DSP::FormantFilter in_place_filter;
 
     const std::array<Grain::DSP::Formant, 2> formants = {{
         {500.0f, 200.0f, 0.0f},
         {1500.0f, 250.0f, -3.0f}
     }};
 
-    REQUIRE(scalarFilter.configure(48000.0f, formants) == Grain::Result::Success);
-    REQUIRE(blockFilter.configure(48000.0f, formants) == Grain::Result::Success);
-    REQUIRE(inPlaceFilter.configure(48000.0f, formants) == Grain::Result::Success);
+    REQUIRE(scalar_filter.configure(48000.0f, formants) == Grain::Result::Success);
+    REQUIRE(block_filter.configure(48000.0f, formants) == Grain::Result::Success);
+    REQUIRE(in_place_filter.configure(48000.0f, formants) == Grain::Result::Success);
 
     std::array<float, 128> input{};
-    std::array<float, 128> scalarOutput{};
-    std::array<float, 128> blockOutput{};
-    std::array<float, 128> inPlaceInput{};
+    std::array<float, 128> scalar_output{};
+    std::array<float, 128> block_output{};
+    std::array<float, 128> in_place_input{};
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         input[index] = std::sin(static_cast<float>(index) * 0.1f);
-        inPlaceInput[index] = input[index];
-        scalarOutput[index] = scalarFilter.process(input[index]);
+        in_place_input[index] = input[index];
+        scalar_output[index] = scalar_filter.process(input[index]);
     }
 
-    REQUIRE(blockFilter.process(input, blockOutput) == Grain::Result::Success);
+    REQUIRE(block_filter.process(input, block_output) == Grain::Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
-        REQUIRE(blockOutput[index] == scalarOutput[index]);
+        REQUIRE(block_output[index] == scalar_output[index]);
     }
 
-    REQUIRE(inPlaceFilter.process(inPlaceInput, inPlaceInput) == Grain::Result::Success);
+    REQUIRE(in_place_filter.process(in_place_input, in_place_input) == Grain::Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
-        REQUIRE(inPlaceInput[index] == scalarOutput[index]);
+        REQUIRE(in_place_input[index] == scalar_output[index]);
     }
 }
 
@@ -136,11 +136,11 @@ TEST_CASE("FormantFilter rejects invalid configuration transactionally", "[DSP][
     REQUIRE(filter.configure(48000.0f, validFormants) == Grain::Result::Success);
     REQUIRE(filter.formantCount() == 1);
 
-    const std::array<Grain::DSP::Formant, 1> invalidFormants = {{
+    const std::array<Grain::DSP::Formant, 1> invalid_formants = {{
         {500.0f, -100.0f, 0.0f}
     }};
 
-    REQUIRE(filter.configure(48000.0f, invalidFormants) == Grain::Result::InvalidArgument);
+    REQUIRE(filter.configure(48000.0f, invalid_formants) == Grain::Result::InvalidArgument);
     REQUIRE(filter.formantCount() == 1);
 
     REQUIRE(filter.configure(48000.0f, {}) == Grain::Result::InvalidArgument);

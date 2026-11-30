@@ -38,7 +38,7 @@ public:
             return Grain::Result::InvalidArgument;
         }
 
-        const std::size_t nyquistBin = context.fftSize / 2;
+        const std::size_t nyquistBin = context.fft_size / 2;
 
         auto spectrum = partials.mutSpectrum();
 
@@ -120,21 +120,21 @@ public:
             !std::isfinite(depth_) ||
             !std::isfinite(modulationFrequency_) ||
             modulationFrequency_ <= 0.0f ||
-            !std::isfinite(context.sampleRate) ||
-            context.sampleRate <= 0.0f
+            !std::isfinite(context.sample_rate) ||
+            context.sample_rate <= 0.0f
         ) {
             return Grain::Result::InvalidArgument;
         }
 
-        const std::size_t nyquistBin = context.fftSize / 2;
+        const std::size_t nyquistBin = context.fft_size / 2;
 
         auto spectrum = partials.mutSpectrum();
 
         // Leave DC and Nyquist unchanged.
         for (std::size_t bin = 1; bin < nyquistBin; ++bin) {
             const float frequency =
-                static_cast<float>(bin) * context.sampleRate /
-                static_cast<float>(context.fftSize);
+                static_cast<float>(bin) * context.sample_rate /
+                static_cast<float>(context.fft_size);
 
             const float phaseOffset =
                 depth_ * std::sin(
@@ -255,10 +255,10 @@ auto processAndSave(
 ) -> bool
 {
     Grain::DSP::SpectralProcessorConfiguration configuration;
-    configuration.fftSize = FFTSize;
-    configuration.hopSize = HopSize;
-    configuration.windowType = Grain::DSPWindow::WindowType::Hanning;
-    configuration.fftBackend = Grain::FFTBackendType::Automatic;
+    configuration.fft_size = FFTSize;
+    configuration.hop_size = HopSize;
+    configuration.window_type = Grain::DSPWindow::WindowType::Hanning;
+    configuration.fft_backend = Grain::FFTBackendType::Automatic;
 
     std::unique_ptr<Grain::DSP::SpectralProcessor> processor;
 

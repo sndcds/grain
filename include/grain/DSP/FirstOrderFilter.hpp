@@ -19,7 +19,7 @@ public:
     [[nodiscard]]
     auto configure(
         Type type,
-        float sampleRate,
+        float sample_rate,
         float frequency
     ) noexcept -> Result;
 

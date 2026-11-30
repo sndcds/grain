@@ -12,72 +12,72 @@ namespace Grain {
 
 auto Convolution::process(
     std::span<const float> input,
-    std::span<const float> impulseResponse,
+    std::span<const float> impulse_response,
     std::vector<float>& output,
     const ConvolutionConfiguration& configuration
 ) noexcept -> Result {
 
     output.clear();
 
-    if (input.empty() || impulseResponse.empty() ||
-        configuration.partitionSize == 0) {
+    if (input.empty() || impulse_response.empty() ||
+        configuration.partition_size == 0) {
         return Result::InvalidArgument;
     }
 
-    const std::size_t partitionSize = configuration.partitionSize;
+    const std::size_t partition_size = configuration.partition_size;
 
-    if (partitionSize > std::numeric_limits<std::size_t>::max() / 2) {
+    if (partition_size > std::numeric_limits<std::size_t>::max() / 2) {
         return Result::InvalidArgument;
     }
 
     if (input.size() >
-        std::numeric_limits<std::size_t>::max() - impulseResponse.size() + 1) {
+        std::numeric_limits<std::size_t>::max() - impulse_response.size() + 1) {
         return Result::InvalidArgument;
     }
 
-    const std::size_t outputSize =
-        input.size() + impulseResponse.size() - 1;
+    const std::size_t output_size =
+        input.size() + impulse_response.size() - 1;
 
-    const std::size_t fftSize = partitionSize * 2;
-    const std::size_t inputPartitionCount =
-        1 + (input.size() - 1) / partitionSize;
-    const std::size_t irPartitionCount =
-        1 + (impulseResponse.size() - 1) / partitionSize;
-    const std::size_t outputPartitionCount =
-        1 + (outputSize - 1) / partitionSize;
+    const std::size_t fft_size = partition_size * 2;
+    const std::size_t input_partition_count =
+        1 + ((input.size() - 1) / partition_size);
+    const std::size_t ir_partition_count =
+        1 + ((impulse_response.size() - 1) / partition_size);
+    const std::size_t output_partition_count =
+        1 + ((output_size - 1) / partition_size);
 
     try {
         //----------------------------------------------------------------------
         //  Create FFT
         //----------------------------------------------------------------------
 
-        FFTConfiguration fftConfiguration;
-        fftConfiguration.size = fftSize;
-        fftConfiguration.backend = configuration.backend;
+        FFTConfiguration fft_configuration;
+        fft_configuration.size = fft_size;
+        fft_configuration.backend = configuration.backend;
 
         std::unique_ptr<FFT> fft;
 
-        const Result fftResult = FFT::create(fftConfiguration, fft);
+        const Result fft_result = FFT::create(fft_configuration, fft);
 
-        if (fftResult != Result::Success) {
-            return fftResult;
+        if (fft_result != Result::Success) {
+            return fft_result;
         }
 
-        const std::size_t binCount = fft->binCount();
+        const std::size_t bin_count = fft->binCount();
 
 
         //----------------------------------------------------------------------
         //  Validate allocation sizes
         //----------------------------------------------------------------------
 
-        const std::vector<std::complex<float>> spectrumStorage;
+        const std::vector<std::complex<float>> spectrum_storage;
 
-        if (inputPartitionCount > spectrumStorage.max_size() / binCount ||
-            irPartitionCount > spectrumStorage.max_size() / binCount) {
+        if (input_partition_count > spectrum_storage.max_size() / bin_count ||
+            ir_partition_count > spectrum_storage.max_size() / bin_count) {
             return Result::InvalidArgument;
             }
 
-        if (outputSize > output.max_size()) {
+        if (output_size > output.max_size()) {
             return Result::InvalidArgument;
         }
 
@@ -86,20 +86,20 @@ auto Convolution::process(
         //  Allocate working memory
         //----------------------------------------------------------------------
 
-        std::vector<std::complex<float>> inputSpectra(
-            inputPartitionCount * binCount
+        std::vector<std::complex<float>> input_spectra(
+            input_partition_count * bin_count
         );
 
-        std::vector<std::complex<float>> irSpectra(
-            irPartitionCount * binCount
+        std::vector<std::complex<float>> ir_spectra(
+            ir_partition_count * bin_count
         );
 
-        std::vector<float> timeBuffer(fftSize, 0.0f);
-        std::vector<float> inverseBuffer(fftSize, 0.0f);
+        std::vector<float> time_buffer(fft_size, 0.0f);
+        std::vector<float> inverse_buffer(fft_size, 0.0f);
 
-        std::vector<std::complex<float>> spectrumBuffer(binCount);
+        std::vector<std::complex<float>> spectrum_buffer(bin_count);
 
-        output.assign(outputSize, 0.0f);
+        output.assign(output_size, 0.0f);
 
 
         //----------------------------------------------------------------------
@@ -107,29 +107,29 @@ auto Convolution::process(
         //----------------------------------------------------------------------
 
         for (std::size_t partition = 0;
-             partition < inputPartitionCount;
+             partition < input_partition_count;
              ++partition) {
 
-            std::fill(timeBuffer.begin(), timeBuffer.end(), 0.0f);
+            std::fill(time_buffer.begin(), time_buffer.end(), 0.0f);
 
-            const std::size_t offset = partition * partitionSize;
+            const std::size_t offset = partition * partition_size;
             const std::size_t count = std::min(
-                partitionSize,
+                partition_size,
                 input.size() - offset
             );
 
             std::copy_n(
                 input.begin() + static_cast<std::ptrdiff_t>(offset),
                 count,
-                timeBuffer.begin()
+                time_buffer.begin()
             );
 
             const std::span<std::complex<float>> spectrum(
-                inputSpectra.data() + partition * binCount,
-                binCount
+                input_spectra.data() + partition * bin_count,
+                bin_count
             );
 
-            const Result result = fft->forward(timeBuffer, spectrum);
+            const Result result = fft->forward(time_buffer, spectrum);
 
             if (result != Result::Success) {
                 output.clear();
@@ -142,29 +142,29 @@ auto Convolution::process(
         //----------------------------------------------------------------------
 
         for (std::size_t partition = 0;
-             partition < irPartitionCount;
+             partition < ir_partition_count;
              ++partition) {
 
-            std::fill(timeBuffer.begin(), timeBuffer.end(), 0.0f);
+            std::fill(time_buffer.begin(), time_buffer.end(), 0.0f);
 
-            const std::size_t offset = partition * partitionSize;
+            const std::size_t offset = partition * partition_size;
             const std::size_t count = std::min(
-                partitionSize,
-                impulseResponse.size() - offset
+                partition_size,
+                impulse_response.size() - offset
             );
 
             std::copy_n(
-                impulseResponse.begin() + static_cast<std::ptrdiff_t>(offset),
+                impulse_response.begin() + static_cast<std::ptrdiff_t>(offset),
                 count,
-                timeBuffer.begin()
+                time_buffer.begin()
             );
 
             const std::span<std::complex<float>> spectrum(
-                irSpectra.data() + partition * binCount,
-                binCount
+                ir_spectra.data() + partition * bin_count,
+                bin_count
             );
 
-            const Result result = fft->forward(timeBuffer, spectrum);
+            const Result result = fft->forward(time_buffer, spectrum);
 
             if (result != Result::Success) {
                 output.clear();
@@ -176,44 +176,44 @@ auto Convolution::process(
         //  Partitioned convolution
         //----------------------------------------------------------------------
 
-        for (std::size_t outputPartition = 0;
-             outputPartition < outputPartitionCount;
-             ++outputPartition) {
+        for (std::size_t output_partition = 0;
+             output_partition < output_partition_count;
+             ++output_partition) {
 
             std::fill(
-                spectrumBuffer.begin(),
-                spectrumBuffer.end(),
+                spectrum_buffer.begin(),
+                spectrum_buffer.end(),
                 std::complex<float>{0.0f, 0.0f}
             );
 
-            const std::size_t firstIRPartition =
-                outputPartition >= inputPartitionCount
-                    ? outputPartition - inputPartitionCount + 1
+            const std::size_t first_ir_partition =
+                output_partition >= input_partition_count
+                    ? output_partition - input_partition_count + 1
                     : 0;
 
-            const std::size_t lastIRPartition =
-                std::min(outputPartition, irPartitionCount - 1);
+            const std::size_t last_ir_partition =
+                std::min(output_partition, ir_partition_count - 1);
 
             //------------------------------------------------------------------
             //  Accumulate frequency-domain products
             //------------------------------------------------------------------
 
-            for (std::size_t irPartition = firstIRPartition;
-                 irPartition <= lastIRPartition;
-                 ++irPartition) {
+            for (std::size_t ir_partition = first_ir_partition;
+                 ir_partition <= last_ir_partition;
+                 ++ir_partition) {
 
-                const std::size_t inputPartition =
-                    outputPartition - irPartition;
+                const std::size_t input_partition =
+                    output_partition - ir_partition;
 
-                const std::complex<float>* inputSpectrum =
-                    inputSpectra.data() + inputPartition * binCount;
+                const std::complex<float>* input_spectrum =
+                    input_spectra.data() + (input_partition * bin_count);
 
-                const std::complex<float>* irSpectrum =
-                    irSpectra.data() + irPartition * binCount;
+                const std::complex<float>* ir_spectrum =
+                    ir_spectra.data() + (ir_partition * bin_count);
 
-                for (std::size_t bin = 0; bin < binCount; ++bin) {
-                    spectrumBuffer[bin] +=
-                        inputSpectrum[bin] * irSpectrum[bin];
+                for (std::size_t bin = 0; bin < bin_count; ++bin) {
+                    spectrum_buffer[bin] +=
+                        input_spectrum[bin] * ir_spectrum[bin];
                 }
             }
 
@@ -222,8 +222,8 @@ auto Convolution::process(
             //------------------------------------------------------------------
 
             const Result result = fft->inverse(
-                spectrumBuffer,
-                inverseBuffer
+                spectrum_buffer,
+                inverse_buffer
             );
 
             if (result != Result::Success) {
@@ -235,16 +235,16 @@ auto Convolution::process(
             //  Overlap-add
             //----------------------------------------------------------------------
 
-            const std::size_t outputOffset =
-                outputPartition * partitionSize;
+            const std::size_t output_offset =
+                output_partition * partition_size;
 
             const std::size_t count = std::min(
-                fftSize,
-                outputSize - outputOffset
+                fft_size,
+                output_size - output_offset
             );
 
             for (std::size_t i = 0; i < count; ++i) {
-                output[outputOffset + i] += inverseBuffer[i];
+                output[output_offset + i] += inverse_buffer[i];
             }
         }
 

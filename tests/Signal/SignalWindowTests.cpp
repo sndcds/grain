@@ -43,17 +43,17 @@ TEST_CASE("SignalWindow applies a Hanning window to a selected range", "[Signal]
     REQUIRE(output.sampleRate() == 48000);
     REQUIRE(output.sampleType() == SignalSampleType::Float32);
 
-    std::array<float, 4> outputSamples {};
-    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+    std::array<float, 4> output_samples {};
+    REQUIRE(output.readChannel(0, 0, output_samples) == Result::Success);
 
-    REQUIRE(outputSamples[0] == Catch::Approx(0.0f).margin(0.0001f));
-    REQUIRE(outputSamples[1] == Catch::Approx(3.0f).margin(0.0001f));
-    REQUIRE(outputSamples[2] == Catch::Approx(3.75f).margin(0.0001f));
-    REQUIRE(outputSamples[3] == Catch::Approx(0.0f).margin(0.0001f));
+    REQUIRE(output_samples[0] == Catch::Approx(0.0f).margin(0.0001f));
+    REQUIRE(output_samples[1] == Catch::Approx(3.0f).margin(0.0001f));
+    REQUIRE(output_samples[2] == Catch::Approx(3.75f).margin(0.0001f));
+    REQUIRE(output_samples[3] == Catch::Approx(0.0f).margin(0.0001f));
 
-    std::array<float, 8> originalSamples {};
-    REQUIRE(input.readChannel(1, 0, originalSamples) == Result::Success);
-    REQUIRE(originalSamples == channel1);
+    std::array<float, 8> original_samples {};
+    REQUIRE(input.readChannel(1, 0, original_samples) == Result::Success);
+    REQUIRE(original_samples == channel1);
 }
 
 
@@ -94,8 +94,8 @@ TEST_CASE("SignalWindow preserves existing output on failure", "[Signal][SignalW
     Signal output;
     REQUIRE(output.configure(1, 44100, 2, SignalSampleType::Float32) == 0);
 
-    constexpr std::array<float, 2> originalOutput { 7.0f, 9.0f };
-    REQUIRE(output.writeChannel(0, 0, originalOutput) == Result::Success);
+    constexpr std::array<float, 2> original_output { 7.0f, 9.0f };
+    REQUIRE(output.writeChannel(0, 0, original_output) == Result::Success);
 
     const Result result = SignalWindow::apply(
         input,
@@ -109,9 +109,9 @@ TEST_CASE("SignalWindow preserves existing output on failure", "[Signal][SignalW
     REQUIRE(output.sampleRate() == 44100);
     REQUIRE(output.sampleCount() == 2);
 
-    std::array<float, 2> actualOutput {};
-    REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
-    REQUIRE(actualOutput == originalOutput);
+    std::array<float, 2> actual_output {};
+    REQUIRE(output.readChannel(0, 0, actual_output) == Result::Success);
+    REQUIRE(actual_output == original_output);
 }
 
 
@@ -121,16 +121,16 @@ TEST_CASE("SignalWindow supports unity gain", "[Signal][SignalWindow]")
     Signal input;
     REQUIRE(input.configure(1, 48000, 8, SignalSampleType::Float32) == 0);
 
-    constexpr std::array<float, 8> inputSamples {
+    constexpr std::array<float, 8> input_samples {
         1.0f, 1.0f, 1.0f, 1.0f,
         1.0f, 1.0f, 1.0f, 1.0f
     };
 
-    REQUIRE(input.writeChannel(0, 0, inputSamples) == Result::Success);
+    REQUIRE(input.writeChannel(0, 0, input_samples) == Result::Success);
 
     SignalWindowConfiguration configuration;
-    configuration.windowType = DSPWindow::WindowType::Hanning;
-    configuration.unityGain = true;
+    configuration.window_type = DSPWindow::WindowType::Hanning;
+    configuration.unity_gain = true;
 
     Signal output;
 
@@ -139,16 +139,16 @@ TEST_CASE("SignalWindow supports unity gain", "[Signal][SignalWindow]")
         Result::Success
     );
 
-    std::array<float, 8> outputSamples {};
-    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+    std::array<float, 8> output_samples {};
+    REQUIRE(output.readChannel(0, 0, output_samples) == Result::Success);
 
     float sum = 0.0f;
 
-    for (const float sample : outputSamples) {
+    for (const float sample : output_samples) {
         sum += sample;
     }
 
-    REQUIRE(sum / static_cast<float>(outputSamples.size()) ==
+    REQUIRE(sum / static_cast<float>(output_samples.size()) ==
         Catch::Approx(1.0f).margin(0.0001f));
 }
 
@@ -159,15 +159,15 @@ TEST_CASE("SignalWindow converts Int16 input to Float32 output", "[Signal][Signa
     Signal input;
     REQUIRE(input.configure(1, 44100, 4, SignalSampleType::Int16) == 0);
 
-    constexpr std::array<int16_t, 4> inputSamples {
+    constexpr std::array<int16_t, 4> input_samples {
         8192, 16384, 24576, 32767
     };
 
-    for (std::size_t index = 0; index < inputSamples.size(); ++index) {
+    for (std::size_t index = 0; index < input_samples.size(); ++index) {
         input.writeInt16(
             0,
             static_cast<int64_t>(index),
-            inputSamples[index]
+            input_samples[index]
         );
     }
 
@@ -181,13 +181,13 @@ TEST_CASE("SignalWindow converts Int16 input to Float32 output", "[Signal][Signa
     REQUIRE(output.sampleType() == SignalSampleType::Float32);
     REQUIRE(output.sampleRate() == 44100);
 
-    std::array<float, 4> outputSamples {};
-    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+    std::array<float, 4> output_samples {};
+    REQUIRE(output.readChannel(0, 0, output_samples) == Result::Success);
 
-    REQUIRE(outputSamples[0] == Catch::Approx(0.0f).margin(0.0001f));
-    REQUIRE(outputSamples[1] == Catch::Approx(0.375f).margin(0.0001f));
-    REQUIRE(outputSamples[2] == Catch::Approx(0.5625f).margin(0.0001f));
-    REQUIRE(outputSamples[3] == Catch::Approx(0.0f).margin(0.0001f));
+    REQUIRE(output_samples[0] == Catch::Approx(0.0f).margin(0.0001f));
+    REQUIRE(output_samples[1] == Catch::Approx(0.375f).margin(0.0001f));
+    REQUIRE(output_samples[2] == Catch::Approx(0.5625f).margin(0.0001f));
+    REQUIRE(output_samples[3] == Catch::Approx(0.0f).margin(0.0001f));
 }
 
 

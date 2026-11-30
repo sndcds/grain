@@ -93,12 +93,12 @@ TEST_CASE("Partials spectrum access", "[DSP][Partials]")
 
     SECTION("sets magnitude while preserving phase")
     {
-        constexpr float initialPhase = 0.75f;
+        constexpr float initial_phase = 0.75f;
 
         REQUIRE(
             partials->setBin(
                 2,
-                std::polar(2.0f, initialPhase)
+                std::polar(2.0f, initial_phase)
             )
             == Result::Success
         );
@@ -106,7 +106,7 @@ TEST_CASE("Partials spectrum access", "[DSP][Partials]")
         REQUIRE(partials->setMagnitude(2, 5.0f) == Result::Success);
 
         REQUIRE_THAT(partials->magnitude(2), WithinAbs(5.0f, kTolerance));
-        REQUIRE_THAT(partials->phase(2), WithinAbs(initialPhase, kTolerance));
+        REQUIRE_THAT(partials->phase(2), WithinAbs(initial_phase, kTolerance));
     }
 
     SECTION("sets phase while preserving magnitude")
@@ -178,10 +178,10 @@ TEST_CASE("Partials spectrum conversion", "[DSP][Partials]")
 
     SECTION("rejects incorrect spectrum sizes")
     {
-        const std::array<std::complex<float>, 4> shortSpectrum{};
+        const std::array<std::complex<float>, 4> short_spectrum{};
 
         REQUIRE(
-            partials->setFromSpectrum(shortSpectrum)
+            partials->setFromSpectrum(short_spectrum)
             == Result::InvalidArgument
         );
 
@@ -220,19 +220,19 @@ TEST_CASE("Partials validates bin access", "[DSP][Partials]")
 
 TEST_CASE("Partials integrates with FFT forward transform", "[DSP][Partials]")
 {
-    constexpr std::size_t fftSize = 64;
+    constexpr std::size_t fft_size = 64;
 
     FFTConfiguration configuration;
-    configuration.size = fftSize;
+    configuration.size = fft_size;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<FFT> fft;
     std::unique_ptr<Partials> partials;
 
     REQUIRE(FFT::create(configuration, fft) == Result::Success);
-    REQUIRE(Partials::create(fftSize, partials) == Result::Success);
+    REQUIRE(Partials::create(fft_size, partials) == Result::Success);
 
-    std::array<float, fftSize> samples{};
+    std::array<float, fft_size> samples{};
     samples[0] = 1.0f;
 
     REQUIRE(
@@ -335,11 +335,11 @@ TEST_CASE("Partials spectrum multiplication", "[DSP][Partials]")
 
     SECTION("rejects different FFT sizes")
     {
-        std::unique_ptr<Partials> differentSize;
+        std::unique_ptr<Partials> different_size;
 
-        REQUIRE(Partials::create(16, differentSize) == Result::Success);
+        REQUIRE(Partials::create(16, different_size) == Result::Success);
 
-        REQUIRE(first->multiply(*differentSize) == Result::InvalidArgument);
+        REQUIRE(first->multiply(*different_size) == Result::InvalidArgument);
     }
 
     SECTION("supports multiplication with itself")
@@ -416,12 +416,12 @@ TEST_CASE("Partials spectrum interpolation", "[DSP][Partials]")
 
     SECTION("rejects different FFT sizes")
     {
-        std::unique_ptr<Partials> differentSize;
+        std::unique_ptr<Partials> different_size;
 
-        REQUIRE(Partials::create(16, differentSize) == Result::Success);
+        REQUIRE(Partials::create(16, different_size) == Result::Success);
 
         REQUIRE(
-            first->interpolate(*differentSize, 0.5f)
+            first->interpolate(*different_size, 0.5f)
             == Result::InvalidArgument
         );
     }

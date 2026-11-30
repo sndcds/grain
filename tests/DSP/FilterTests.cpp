@@ -34,6 +34,7 @@ private:
     std::size_t processed_samples_ = 0;
 };
 
+
 TEST_CASE("Filter processes individual samples", "[DSP][Filter]")
 {
     TestFilter filter;
@@ -46,6 +47,7 @@ TEST_CASE("Filter processes individual samples", "[DSP][Filter]")
 
     CHECK(filter.processedSamples() == 0);
 }
+
 
 TEST_CASE("Filter processes a block of samples", "[DSP][Filter]")
 {
@@ -63,6 +65,7 @@ TEST_CASE("Filter processes a block of samples", "[DSP][Filter]")
     CHECK(filter.processedSamples() == 4);
 }
 
+
 TEST_CASE("Filter supports in-place block processing", "[DSP][Filter]")
 {
     TestFilter filter;
@@ -76,6 +79,7 @@ TEST_CASE("Filter supports in-place block processing", "[DSP][Filter]")
     CHECK(samples[2] == 6.0f);
     CHECK(samples[3] == 8.0f);
 }
+
 
 TEST_CASE("Filter rejects mismatched block sizes", "[DSP][Filter]")
 {

@@ -6,48 +6,48 @@
 namespace Grain::DSP {
 
 auto BandPassFilter::configure(
-    float sampleRate,
-    float lowFrequency,
-    float highFrequency
+    float sample_rate,
+    float low_frequency,
+    float high_frequency
 ) noexcept -> Result {
 
-    if (!std::isfinite(sampleRate) ||
-        !std::isfinite(lowFrequency) ||
-        !std::isfinite(highFrequency) ||
-        sampleRate <= 0.0f ||
-        lowFrequency <= 0.0f ||
-        highFrequency <= lowFrequency ||
-        highFrequency >= sampleRate * 0.5f) {
+    if (!std::isfinite(sample_rate) ||
+        !std::isfinite(low_frequency) ||
+        !std::isfinite(high_frequency) ||
+        sample_rate <= 0.0f ||
+        low_frequency <= 0.0f ||
+        high_frequency <= low_frequency ||
+        high_frequency >= sample_rate * 0.5f) {
         return Result::InvalidArgument;
     }
 
-    const float newCenterFrequency =
-        std::sqrt(lowFrequency) * std::sqrt(highFrequency);
+    const float new_center_frequency =
+        std::sqrt(low_frequency) * std::sqrt(high_frequency);
 
-    const float bandwidth = highFrequency - lowFrequency;
-    const float newQ = newCenterFrequency / bandwidth;
+    const float bandwidth = high_frequency - low_frequency;
+    const float new_q = new_center_frequency / bandwidth;
 
-    if (!std::isfinite(newCenterFrequency) ||
-        !std::isfinite(newQ) ||
-        newQ < 0.001f
+    if (!std::isfinite(new_center_frequency) ||
+        !std::isfinite(new_q) ||
+        new_q < 0.001f
     ) {
         return Result::InvalidArgument;
     }
 
     const Result result = filter_.configure(
         BiquadFilter::Type::BandPass,
-        sampleRate,
-        newCenterFrequency,
-        newQ
+        sample_rate,
+        new_center_frequency,
+        new_q
     );
 
     if (result != Result::Success) {
         return result;
     }
 
-    sample_rate_ = sampleRate;
-    low_frequency_ = lowFrequency;
-    high_frequency_ = highFrequency;
+    sample_rate_ = sample_rate;
+    low_frequency_ = low_frequency;
+    high_frequency_ = high_frequency;
 
     return Result::Success;
 }
@@ -63,48 +63,47 @@ void BandPassFilter::reset() noexcept {
 }
 
 
-
 auto BandPassFilter::setFrequencyRange(
-    float lowFrequency,
-    float highFrequency
+    float low_frequency,
+    float high_frequency
 ) noexcept -> Result {
 
     if (sample_rate_ <= 0.0f ||
-        !std::isfinite(lowFrequency) ||
-        !std::isfinite(highFrequency) ||
-        lowFrequency <= 0.0f ||
-        highFrequency <= lowFrequency ||
-        highFrequency >= sample_rate_ * 0.5f) {
+        !std::isfinite(low_frequency) ||
+        !std::isfinite(high_frequency) ||
+        low_frequency <= 0.0f ||
+        high_frequency <= low_frequency ||
+        high_frequency >= sample_rate_ * 0.5f) {
         return Result::InvalidArgument;
         }
 
-    const float newCenterFrequency =
-        std::sqrt(lowFrequency) * std::sqrt(highFrequency);
+    const float new_center_frequency =
+        std::sqrt(low_frequency) * std::sqrt(high_frequency);
 
-    const float bandwidth = highFrequency - lowFrequency;
-    const float newQ = newCenterFrequency / bandwidth;
+    const float bandwidth = high_frequency - low_frequency;
+    const float new_q = new_center_frequency / bandwidth;
 
-    if (!std::isfinite(newCenterFrequency) ||
-        !std::isfinite(newQ) ||
-        newQ < 0.001f) {
+    if (!std::isfinite(new_center_frequency) ||
+        !std::isfinite(new_q) ||
+        new_q < 0.001f) {
         return Result::InvalidArgument;
         }
 
     const Result frequencyResult =
-        filter_.setFrequency(newCenterFrequency);
+        filter_.setFrequency(new_center_frequency);
 
     if (frequencyResult != Result::Success) {
         return frequencyResult;
     }
 
-    const Result qResult = filter_.setQ(newQ);
+    const Result qResult = filter_.setQ(new_q);
 
     if (qResult != Result::Success) {
         return qResult;
     }
 
-    low_frequency_ = lowFrequency;
-    high_frequency_ = highFrequency;
+    low_frequency_ = low_frequency;
+    high_frequency_ = high_frequency;
 
     return Result::Success;
 }

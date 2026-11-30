@@ -32,7 +32,7 @@ class Partials {
 public:
     [[nodiscard]]
     static auto create(
-        std::size_t fftSize,
+        std::size_t fft_size,
         std::unique_ptr<Partials>& output
     ) noexcept -> Result;
 
@@ -60,10 +60,10 @@ public:
     auto nyquist() const noexcept -> float;
 
     [[nodiscard]]
-    auto magnitude(std::size_t binIndex) const noexcept -> float;
+    auto magnitude(std::size_t bin_index) const noexcept -> float;
 
     [[nodiscard]]
-    auto phase(std::size_t binIndex) const noexcept -> float;
+    auto phase(std::size_t bin_index) const noexcept -> float;
 
     [[nodiscard]]
     auto spectrum() const noexcept -> std::span<const std::complex<float>>;
@@ -72,17 +72,17 @@ public:
     auto mutSpectrum() noexcept -> std::span<std::complex<float>>;
 
     auto setBin(
-        std::size_t binIndex,
+        std::size_t bin_index,
         std::complex<float> value
     ) noexcept -> Result;
 
     auto setMagnitude(
-        std::size_t binIndex,
+        std::size_t bin_index,
         float magnitude
     ) noexcept -> Result;
 
     auto setPhase(
-        std::size_t binIndex,
+        std::size_t bin_index,
         float phase
     ) noexcept -> Result;
 
@@ -123,7 +123,7 @@ public:
     ) noexcept -> Result;
 
 private:
-    explicit Partials(std::size_t fftSize);
+    explicit Partials(std::size_t fft_size);
 
     std::size_t fft_size_ = 0;
     std::vector<std::complex<float>> bins_;

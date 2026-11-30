@@ -14,15 +14,15 @@ public:
     /**
      * Configures a feedback comb filter.
      *
-     * delayTime is specified in seconds.
+     * delay_time is specified in seconds.
      * feedback must be finite and have an absolute value smaller than 1.
      *
      * The delay line is allocated during configuration, never during processing.
      */
     [[nodiscard]]
     auto configure(
-        float sampleRate,
-        float delayTime,
+        float sample_rate,
+        float delay_time,
         float feedback
     ) noexcept -> Result;
 
@@ -34,7 +34,7 @@ public:
     void reset() noexcept override;
 
     [[nodiscard]]
-    auto setDelayTime(float delayTime) noexcept -> Result;
+    auto setDelayTime(float delay_time) noexcept -> Result;
 
     [[nodiscard]]
     auto setFeedback(float feedback) noexcept -> Result;

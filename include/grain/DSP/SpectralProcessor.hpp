@@ -17,23 +17,23 @@ namespace Grain::DSP {
  */
 struct SpectralProcessorConfiguration {
     /// Number of samples processed by each FFT frame.
-    std::size_t fftSize = 2048;
+    std::size_t fft_size = 2048;
 
     /// Distance between consecutive FFT frames.
-    std::size_t hopSize = 512;
+    std::size_t hop_size = 512;
 
     /// FFT backend.
-    FFTBackendType fftBackend = FFTBackendType::Automatic;
+    FFTBackendType fft_backend = FFTBackendType::Automatic;
 
     /// Analysis and synthesis window.
-    DSPWindow::WindowType windowType = DSPWindow::WindowType::Hanning;
+    DSPWindow::WindowType window_type = DSPWindow::WindowType::Hanning;
 
     /// Window parameters.
     float alpha = 0.0f;
     float beta = 0.0f;
 
     /// Normalize the window to unity gain.
-    bool unityGain = false;
+    bool unity_gain = false;
 };
 
 /**

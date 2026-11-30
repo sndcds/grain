@@ -29,7 +29,7 @@ TEST_CASE("BiquadFilter low-pass attenuates high frequencies", "[DSP][BiquadFilt
     REQUIRE(filter.configure(BiquadFilter::Type::LowPass, 48000.0f, 1000.0f) ==
             Result::Success);
 
-    float outputEnergy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -38,10 +38,10 @@ TEST_CASE("BiquadFilter low-pass attenuates high frequencies", "[DSP][BiquadFilt
         );
 
         const float output = filter.process(input);
-        outputEnergy += output * output;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy < 100.0f);
+    REQUIRE(output_energy < 100.0f);
 }
 
 
@@ -52,7 +52,7 @@ TEST_CASE("BiquadFilter high-pass attenuates low frequencies", "[DSP][BiquadFilt
     REQUIRE(filter.configure(BiquadFilter::Type::HighPass, 48000.0f, 1000.0f) ==
             Result::Success);
 
-    float outputEnergy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -61,10 +61,10 @@ TEST_CASE("BiquadFilter high-pass attenuates low frequencies", "[DSP][BiquadFilt
         );
 
         const float output = filter.process(input);
-        outputEnergy += output * output;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy < 100.0f);
+    REQUIRE(output_energy < 100.0f);
 }
 
 
@@ -75,8 +75,8 @@ TEST_CASE("BiquadFilter notch attenuates its center frequency", "[DSP][BiquadFil
     REQUIRE(filter.configure(BiquadFilter::Type::Notch, 48000.0f, 1000.0f) ==
             Result::Success);
 
-    float inputEnergy = 0.0f;
-    float outputEnergy = 0.0f;
+    float input_energy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -86,11 +86,11 @@ TEST_CASE("BiquadFilter notch attenuates its center frequency", "[DSP][BiquadFil
 
         const float output = filter.process(input);
 
-        inputEnergy += input * input;
-        outputEnergy += output * output;
+        input_energy += input * input;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy < inputEnergy * 0.001f);
+    REQUIRE(output_energy < input_energy * 0.001f);
 }
 
 
@@ -169,8 +169,8 @@ TEST_CASE("BiquadFilter band-pass passes its center frequency", "[DSP][BiquadFil
     REQUIRE(filter.configure(BiquadFilter::Type::BandPass, 48000.0f, 1000.0f) ==
             Result::Success);
 
-    float inputEnergy = 0.0f;
-    float outputEnergy = 0.0f;
+    float input_energy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -180,12 +180,13 @@ TEST_CASE("BiquadFilter band-pass passes its center frequency", "[DSP][BiquadFil
 
         const float output = filter.process(input);
 
-        inputEnergy += input * input;
-        outputEnergy += output * output;
+        input_energy += input * input;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy > inputEnergy * 0.45f);
+    REQUIRE(output_energy > input_energy * 0.45f);
 }
+
 
 TEST_CASE("BiquadFilter peak filter applies gain", "[DSP][BiquadFilter]")
 {
@@ -195,7 +196,7 @@ TEST_CASE("BiquadFilter peak filter applies gain", "[DSP][BiquadFilter]")
         BiquadFilter::Type::Peak, 48000.0f, 1000.0f, 1.0f, 6.0f
     ) == Result::Success);
 
-    float outputEnergy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -204,11 +205,12 @@ TEST_CASE("BiquadFilter peak filter applies gain", "[DSP][BiquadFilter]")
         );
 
         const float output = filter.process(input);
-        outputEnergy += output * output;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy > 30000.0f);
+    REQUIRE(output_energy > 30000.0f);
 }
+
 
 TEST_CASE("BiquadFilter low shelf applies low-frequency gain", "[DSP][BiquadFilter]")
 {
@@ -218,7 +220,7 @@ TEST_CASE("BiquadFilter low shelf applies low-frequency gain", "[DSP][BiquadFilt
         BiquadFilter::Type::LowShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
     ) == Result::Success);
 
-    float outputEnergy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -227,10 +229,10 @@ TEST_CASE("BiquadFilter low shelf applies low-frequency gain", "[DSP][BiquadFilt
         );
 
         const float output = filter.process(input);
-        outputEnergy += output * output;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy > 30000.0f);
+    REQUIRE(output_energy > 30000.0f);
 }
 
 
@@ -242,7 +244,7 @@ TEST_CASE("BiquadFilter high shelf applies high-frequency gain", "[DSP][BiquadFi
         BiquadFilter::Type::HighShelf, 48000.0f, 1000.0f, 0.70710678f, 6.0f
     ) == Result::Success);
 
-    float outputEnergy = 0.0f;
+    float output_energy = 0.0f;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
@@ -251,10 +253,10 @@ TEST_CASE("BiquadFilter high shelf applies high-frequency gain", "[DSP][BiquadFi
         );
 
         const float output = filter.process(input);
-        outputEnergy += output * output;
+        output_energy += output * output;
     }
 
-    REQUIRE(outputEnergy > 30000.0f);
+    REQUIRE(output_energy > 30000.0f);
 }
 
 
@@ -308,14 +310,14 @@ TEST_CASE("BiquadFilter preserves its configuration after failed reconfiguration
 
 TEST_CASE("BiquadFilter block processing matches scalar processing", "[DSP][BiquadFilter]")
 {
-    BiquadFilter scalarFilter;
-    BiquadFilter blockFilter;
+    BiquadFilter scalar_filter;
+    BiquadFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         BiquadFilter::Type::LowPass, 48000.0f, 2000.0f, 0.8f
     ) == Result::Success);
 
-    REQUIRE(blockFilter.configure(
+    REQUIRE(block_filter.configure(
         BiquadFilter::Type::LowPass, 48000.0f, 2000.0f, 0.8f
     ) == Result::Success);
 
@@ -323,31 +325,31 @@ TEST_CASE("BiquadFilter block processing matches scalar processing", "[DSP][Biqu
         1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
     };
 
-    std::array<float, 8> scalarOutput{};
-    std::array<float, 8> blockOutput{};
+    std::array<float, 8> scalar_output{};
+    std::array<float, 8> block_output{};
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        scalarOutput[i] = scalarFilter.process(input[i]);
+        scalar_output[i] = scalar_filter.process(input[i]);
     }
 
-    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+    REQUIRE(block_filter.process(input, block_output) == Result::Success);
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+        REQUIRE(block_output[i] == Catch::Approx(scalar_output[i]));
     }
 }
 
 
 TEST_CASE("BiquadFilter supports in-place block processing", "[DSP][BiquadFilter]")
 {
-    BiquadFilter scalarFilter;
-    BiquadFilter inPlaceFilter;
+    BiquadFilter scalar_filter;
+    BiquadFilter in_place_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         BiquadFilter::Type::LowPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
-    REQUIRE(inPlaceFilter.configure(
+    REQUIRE(in_place_filter.configure(
         BiquadFilter::Type::LowPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
@@ -358,10 +360,10 @@ TEST_CASE("BiquadFilter supports in-place block processing", "[DSP][BiquadFilter
     std::array<float, 6> expected{};
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
-        expected[i] = scalarFilter.process(samples[i]);
+        expected[i] = scalar_filter.process(samples[i]);
     }
 
-    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+    REQUIRE(in_place_filter.process(samples, samples) == Result::Success);
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
         REQUIRE(samples[i] == Catch::Approx(expected[i]));

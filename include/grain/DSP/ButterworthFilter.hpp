@@ -16,14 +16,14 @@ public:
         HighPass
     };
 
-    static constexpr uint32_t MaxOrder = 16;
+    static constexpr uint32_t kMaxOrder = 16;
 
     ButterworthFilter() noexcept = default;
 
     [[nodiscard]]
     auto configure(
         Type type,
-        float sampleRate,
+        float sample_rate,
         float frequency,
         uint32_t order = 4
     ) noexcept -> Result;
@@ -57,7 +57,7 @@ private:
 
     FirstOrderFilter first_order_filter_;
 
-    std::array<BiquadFilter, MaxOrder / 2> biquad_filters_;
+    std::array<BiquadFilter, kMaxOrder / 2> biquad_filters_;
 };
 
 } // namespace Grain::DSP

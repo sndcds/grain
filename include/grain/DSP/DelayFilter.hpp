@@ -15,11 +15,11 @@ public:
     /**
      * Configures a delay filter.
      *
-     * delayTime is specified in seconds.
+     * delay_time is specified in seconds.
      * The delay line is allocated during configuration, never during processing.
      */
     [[nodiscard]]
-    auto configure(float sampleRate, float delayTime) noexcept -> Result;
+    auto configure(float sample_rate, float delay_time) noexcept -> Result;
 
     using Filter::process;
 
@@ -29,7 +29,7 @@ public:
     void reset() noexcept override;
 
     [[nodiscard]]
-    auto setDelayTime(float delayTime) noexcept -> Result;
+    auto setDelayTime(float delay_time) noexcept -> Result;
 
     [[nodiscard]]
     auto delaySamples() const noexcept -> uint32_t;

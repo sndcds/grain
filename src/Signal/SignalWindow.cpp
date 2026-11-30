@@ -51,10 +51,10 @@ auto SignalWindow::apply(
 
         result = DSPWindow::window(
             windowSize,
-            configuration.windowType,
+            configuration.window_type,
             configuration.alpha,
             configuration.beta,
-            configuration.unityGain,
+            configuration.unity_gain,
             coefficients.data()
         );
 

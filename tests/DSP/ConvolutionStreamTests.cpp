@@ -17,12 +17,12 @@ namespace {
 
 auto runStreamingConvolution(
     const std::vector<float>& input,
-    const std::vector<float>& impulseResponse,
-    std::size_t partitionSize
+    const std::vector<float>& impulse_response,
+    std::size_t partition_size
 ) -> std::vector<float> {
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = partitionSize;
+    configuration.partition_size = partition_size;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
@@ -34,83 +34,83 @@ auto runStreamingConvolution(
     REQUIRE(stream != nullptr);
 
     REQUIRE(
-        stream->setImpulseResponse(impulseResponse) == Result::Success
+        stream->setImpulseResponse(impulse_response) == Result::Success
     );
 
-    constexpr std::array<std::size_t, 4> inputBlockSizes = {
+    constexpr std::array<std::size_t, 4> input_block_sizes = {
         1, 13, 4, 29
     };
 
-    std::array<float, 7> outputBuffer {};
+    std::array<float, 7> output_buffer {};
     std::vector<float> result;
 
-    std::size_t inputOffset = 0;
-    std::size_t blockIndex = 0;
+    std::size_t input_offset = 0;
+    std::size_t block_index = 0;
 
     // Feed the input in blocks of varying sizes.
-    while (inputOffset < input.size()) {
-        const std::size_t blockSize = std::min(
-            inputBlockSizes[blockIndex % inputBlockSizes.size()],
-            input.size() - inputOffset
+    while (input_offset < input.size()) {
+        const std::size_t block_size = std::min(
+            input_block_sizes[block_index % input_block_sizes.size()],
+            input.size() - input_offset
         );
 
-        const std::size_t blockEnd = inputOffset + blockSize;
+        const std::size_t block_end = input_offset + block_size;
 
-        while (inputOffset < blockEnd) {
-            std::size_t inputConsumed = 0;
-            std::size_t outputProduced = 0;
+        while (input_offset < block_end) {
+            std::size_t input_consumed = 0;
+            std::size_t output_produced = 0;
 
-            const Result processResult = stream->process(
+            const Result process_result = stream->process(
                 std::span<const float>(
-                    input.data() + inputOffset,
-                    blockEnd - inputOffset
+                    input.data() + input_offset,
+                    block_end - input_offset
                 ),
-                outputBuffer,
-                inputConsumed,
-                outputProduced
+                output_buffer,
+                input_consumed,
+                output_produced
             );
 
-            REQUIRE(processResult == Result::Success);
+            REQUIRE(process_result == Result::Success);
 
-            inputOffset += inputConsumed;
+            input_offset += input_consumed;
 
             result.insert(
                 result.end(),
-                outputBuffer.begin(),
-                outputBuffer.begin() +
-                    static_cast<std::ptrdiff_t>(outputProduced)
+                output_buffer.begin(),
+                output_buffer.begin() +
+                    static_cast<std::ptrdiff_t>(output_produced)
             );
 
-            REQUIRE((inputConsumed > 0 || outputProduced > 0));
+            REQUIRE((input_consumed > 0 || output_produced > 0));
         }
 
-        ++blockIndex;
+        ++block_index;
     }
 
     // Drain output that may still be pending after the final input block.
     while (true) {
-        std::size_t inputConsumed = 0;
-        std::size_t outputProduced = 0;
+        std::size_t input_consumed = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(
             stream->process(
                 {},
-                outputBuffer,
-                inputConsumed,
-                outputProduced
+                output_buffer,
+                input_consumed,
+                output_produced
             ) == Result::Success
         );
 
-        REQUIRE(inputConsumed == 0);
+        REQUIRE(input_consumed == 0);
 
         result.insert(
             result.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() +
-                static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() +
+                static_cast<std::ptrdiff_t>(output_produced)
         );
 
-        if (outputProduced == 0) {
+        if (output_produced == 0) {
             break;
         }
     }
@@ -119,21 +119,21 @@ auto runStreamingConvolution(
     bool finished = false;
 
     while (!finished) {
-        std::size_t outputProduced = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(
             stream->finish(
-                outputBuffer,
-                outputProduced,
+                output_buffer,
+                output_produced,
                 finished
             ) == Result::Success
         );
 
         result.insert(
             result.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() +
-                static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() +
+                static_cast<std::ptrdiff_t>(output_produced)
         );
     }
 
@@ -143,12 +143,12 @@ auto runStreamingConvolution(
 
 auto verifyStreamingConvolution(
     const std::vector<float>& input,
-    const std::vector<float>& impulseResponse,
-    std::size_t partitionSize
+    const std::vector<float>& impulse_response,
+    std::size_t partition_size
 ) -> void {
 
     ConvolutionConfiguration configuration;
-    configuration.partitionSize = partitionSize;
+    configuration.partition_size = partition_size;
     configuration.backend = FFTBackendType::Portable;
 
     std::vector<float> expected;
@@ -156,7 +156,7 @@ auto verifyStreamingConvolution(
     REQUIRE(
         Convolution::process(
             input,
-            impulseResponse,
+            impulse_response,
             expected,
             configuration
         ) == Result::Success
@@ -164,8 +164,8 @@ auto verifyStreamingConvolution(
 
     const std::vector<float> actual = runStreamingConvolution(
         input,
-        impulseResponse,
-        partitionSize
+        impulse_response,
+        partition_size
     );
 
     REQUIRE(actual.size() == expected.size());
@@ -190,11 +190,11 @@ TEST_CASE("ConvolutionStream basic functionality", "[DSP][ConvolutionStream]")
             1.0f, 2.0f, 3.0f, 4.0f
         };
 
-        const std::vector<float> impulseResponse = {
+        const std::vector<float> impulse_response = {
             1.0f, 0.5f, 0.25f
         };
 
-        verifyStreamingConvolution(input, impulseResponse, 2);
+        verifyStreamingConvolution(input, impulse_response, 2);
     }
 
     SECTION("supports a single-sample impulse response")
@@ -203,11 +203,11 @@ TEST_CASE("ConvolutionStream basic functionality", "[DSP][ConvolutionStream]")
             0.25f, -0.5f, 0.75f, 1.0f, -0.25f
         };
 
-        const std::vector<float> impulseResponse = {
+        const std::vector<float> impulse_response = {
             2.0f
         };
 
-        verifyStreamingConvolution(input, impulseResponse, 4);
+        verifyStreamingConvolution(input, impulse_response, 4);
     }
 
     SECTION("supports an impulse response longer than the input")
@@ -216,12 +216,12 @@ TEST_CASE("ConvolutionStream basic functionality", "[DSP][ConvolutionStream]")
             1.0f, 0.0f, -0.5f
         };
 
-        const std::vector<float> impulseResponse = {
+        const std::vector<float> impulse_response = {
             0.5f, 0.25f, 0.125f, 0.0625f,
             0.03125f, 0.015625f, 0.0078125f
         };
 
-        verifyStreamingConvolution(input, impulseResponse, 2);
+        verifyStreamingConvolution(input, impulse_response, 2);
     }
 }
 
@@ -233,26 +233,26 @@ TEST_CASE("ConvolutionStream supports varying partition sizes",
     std::uniform_real_distribution<float> distribution(-1.0f, 1.0f);
 
     std::vector<float> input(2048);
-    std::vector<float> impulseResponse(513);
+    std::vector<float> impulse_response(513);
 
     for (float& sample : input) {
         sample = distribution(generator);
     }
 
-    for (float& sample : impulseResponse) {
+    for (float& sample : impulse_response) {
         sample = distribution(generator);
     }
 
-    constexpr std::array<std::size_t, 4> partitionSizes = {
+    constexpr std::array<std::size_t, 4> partition_sizes = {
         1, 2, 7, 128
     };
 
-    for (const std::size_t partitionSize : partitionSizes) {
-        DYNAMIC_SECTION("Partition size: " << partitionSize) {
+    for (const std::size_t partition_size : partition_sizes) {
+        DYNAMIC_SECTION("Partition size: " << partition_size) {
             verifyStreamingConvolution(
                 input,
-                impulseResponse,
-                partitionSize
+                impulse_response,
+                partition_size
             );
         }
     }
@@ -266,23 +266,23 @@ TEST_CASE("ConvolutionStream preserves delayed impulse alignment",
         1.0f, 0.0f, 0.0f, 0.0f
     };
 
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         0.0f, 0.0f, 0.5f, 0.0f, 0.25f
     };
 
-    verifyStreamingConvolution(input, impulseResponse, 2);
+    verifyStreamingConvolution(input, impulse_response, 2);
 }
 
 
 TEST_CASE("ConvolutionStream handles an empty input",
           "[DSP][ConvolutionStream]")
 {
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         1.0f, 0.5f, 0.25f
     };
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = 4;
+    configuration.partition_size = 4;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
@@ -292,18 +292,18 @@ TEST_CASE("ConvolutionStream handles an empty input",
     );
 
     REQUIRE(
-        stream->setImpulseResponse(impulseResponse) == Result::Success
+        stream->setImpulseResponse(impulse_response) == Result::Success
     );
 
     std::array<float, 8> output {};
-    std::size_t outputProduced = 0;
+    std::size_t output_produced = 0;
     bool finished = false;
 
     REQUIRE(
-        stream->finish(output, outputProduced, finished) == Result::Success
+        stream->finish(output, output_produced, finished) == Result::Success
     );
 
-    REQUIRE(outputProduced == 0);
+    REQUIRE(output_produced == 0);
     REQUIRE(finished);
 }
 
@@ -312,49 +312,49 @@ TEST_CASE("ConvolutionStream reset clears processing history", "[DSP][Convolutio
     const std::vector<float> input = {
         1.0F, 0.5F, -0.25F, 0.75F, 0.2F, -0.4F, 0.8F, 0.1F
     };
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         0.5F, 0.25F, -0.1F
     };
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = 2;
+    configuration.partition_size = 2;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
     REQUIRE(ConvolutionStream::create(configuration, stream) == Result::Success);
     REQUIRE(stream != nullptr);
-    REQUIRE(stream->setImpulseResponse(impulseResponse) == Result::Success);
+    REQUIRE(stream->setImpulseResponse(impulse_response) == Result::Success);
 
     const auto processInput = [&]() {
         std::vector<float> result;
-        std::vector<float> outputBuffer(64);
+        std::vector<float> output_buffer(64);
 
-        std::size_t inputConsumed = 0;
-        std::size_t outputProduced = 0;
+        std::size_t input_consumed = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(stream->process(
             input,
-            outputBuffer,
-            inputConsumed,
-            outputProduced
+            output_buffer,
+            input_consumed,
+            output_produced
         ) == Result::Success);
 
-        REQUIRE(inputConsumed == input.size());
+        REQUIRE(input_consumed == input.size());
 
         result.insert(
             result.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
 
         bool finished = false;
         while (!finished) {
-            REQUIRE(stream->finish(outputBuffer, outputProduced, finished) == Result::Success);
+            REQUIRE(stream->finish(output_buffer, output_produced, finished) == Result::Success);
 
             result.insert(
                 result.end(),
-                outputBuffer.begin(),
-                outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+                output_buffer.begin(),
+                output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
             );
         }
 
@@ -362,22 +362,22 @@ TEST_CASE("ConvolutionStream reset clears processing history", "[DSP][Convolutio
     };
 
     std::vector<float> expected;
-    REQUIRE(Convolution::process(input, impulseResponse, expected) == Result::Success);
+    REQUIRE(Convolution::process(input, impulse_response, expected) == Result::Success);
 
-    const std::vector<float> firstResult = processInput();
+    const std::vector<float> first_result = processInput();
 
-    REQUIRE(firstResult.size() == expected.size());
+    REQUIRE(first_result.size() == expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
-        REQUIRE(firstResult[i] == Catch::Approx(expected[i]).margin(1.0e-4F));
+        REQUIRE(first_result[i] == Catch::Approx(expected[i]).margin(1.0e-4F));
     }
 
     stream->reset();
 
-    const std::vector<float> secondResult = processInput();
+    const std::vector<float> second_result = processInput();
 
-    REQUIRE(secondResult.size() == expected.size());
+    REQUIRE(second_result.size() == expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
-        REQUIRE(secondResult[i] == Catch::Approx(expected[i]).margin(1.0e-4F));
+        REQUIRE(second_result[i] == Catch::Approx(expected[i]).margin(1.0e-4F));
     }
 }
 
@@ -392,73 +392,73 @@ TEST_CASE("ConvolutionStream handles output buffers smaller than a partition",
         0.6f, 0.7f, -0.8f, 0.9f
     };
 
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         0.5f, 0.25f, -0.125f, 0.0625f,
         0.03125f, -0.015625f, 0.01f, 0.02f,
         -0.03f, 0.04f, 0.05f
     };
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = 8;
+    configuration.partition_size = 8;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
 
     REQUIRE(ConvolutionStream::create(configuration, stream) == Result::Success);
-    REQUIRE(stream->setImpulseResponse(impulseResponse) == Result::Success);
+    REQUIRE(stream->setImpulseResponse(impulse_response) == Result::Success);
 
     // Deliberately smaller than the partition size.
-    std::array<float, 3> outputBuffer {};
+    std::array<float, 3> output_buffer {};
     std::vector<float> actual;
 
-    std::size_t inputOffset = 0;
+    std::size_t input_offset = 0;
 
-    while (inputOffset < input.size()) {
-        std::size_t inputConsumed = 0;
-        std::size_t outputProduced = 0;
+    while (input_offset < input.size()) {
+        std::size_t input_consumed = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(stream->process(
             std::span<const float>(
-                input.data() + inputOffset,
-                input.size() - inputOffset
+                input.data() + input_offset,
+                input.size() - input_offset
             ),
-            outputBuffer,
-            inputConsumed,
-            outputProduced
+            output_buffer,
+            input_consumed,
+            output_produced
         ) == Result::Success);
 
-        inputOffset += inputConsumed;
+        input_offset += input_consumed;
 
         actual.insert(
             actual.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
 
-        REQUIRE((inputConsumed > 0 || outputProduced > 0));
+        REQUIRE((input_consumed > 0 || output_produced > 0));
     }
 
     // Drain output pending after all input has been consumed.
     while (true) {
-        std::size_t inputConsumed = 0;
-        std::size_t outputProduced = 0;
+        std::size_t input_consumed = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(stream->process(
             {},
-            outputBuffer,
-            inputConsumed,
-            outputProduced
+            output_buffer,
+            input_consumed,
+            output_produced
         ) == Result::Success);
 
-        REQUIRE(inputConsumed == 0);
+        REQUIRE(input_consumed == 0);
 
         actual.insert(
             actual.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
 
-        if (outputProduced == 0) {
+        if (output_produced == 0) {
             break;
         }
     }
@@ -466,18 +466,18 @@ TEST_CASE("ConvolutionStream handles output buffers smaller than a partition",
     bool finished = false;
 
     while (!finished) {
-        std::size_t outputProduced = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(stream->finish(
-            outputBuffer,
-            outputProduced,
+            output_buffer,
+            output_produced,
             finished
         ) == Result::Success);
 
         actual.insert(
             actual.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
     }
 
@@ -485,7 +485,7 @@ TEST_CASE("ConvolutionStream handles output buffers smaller than a partition",
 
     REQUIRE(Convolution::process(
         input,
-        impulseResponse,
+        impulse_response,
         expected,
         ConvolutionConfiguration{8, FFTBackendType::Portable}
     ) == Result::Success);
@@ -503,97 +503,97 @@ TEST_CASE("ConvolutionStream handles repeated finish calls",
           "[DSP][ConvolutionStream]")
 {
     const std::vector<float> input = {1.0f, 0.5f, -0.25f};
-    const std::vector<float> impulseResponse = {1.0f, 0.5f, 0.25f};
+    const std::vector<float> impulse_response = {1.0f, 0.5f, 0.25f};
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = 2;
+    configuration.partition_size = 2;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
 
     REQUIRE(ConvolutionStream::create(configuration, stream) == Result::Success);
-    REQUIRE(stream->setImpulseResponse(impulseResponse) == Result::Success);
+    REQUIRE(stream->setImpulseResponse(impulse_response) == Result::Success);
 
-    std::array<float, 2> outputBuffer {};
+    std::array<float, 2> output_buffer {};
     std::vector<float> actual;
 
     // Feed all input, allowing process() to consume it in multiple calls.
-    std::size_t inputOffset = 0;
+    std::size_t input_offset = 0;
 
-    while (inputOffset < input.size()) {
-        std::size_t inputConsumed = 0;
-        std::size_t outputProduced = 0;
+    while (input_offset < input.size()) {
+        std::size_t input_consumed = 0;
+        std::size_t output_produced = 0;
 
         REQUIRE(stream->process(
             std::span<const float>(
-                input.data() + inputOffset,
-                input.size() - inputOffset
+                input.data() + input_offset,
+                input.size() - input_offset
             ),
-            outputBuffer,
-            inputConsumed,
-            outputProduced
+            output_buffer,
+            input_consumed,
+            output_produced
         ) == Result::Success);
 
-        inputOffset += inputConsumed;
+        input_offset += input_consumed;
 
         actual.insert(
             actual.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
 
-        REQUIRE((inputConsumed > 0 || outputProduced > 0));
+        REQUIRE((input_consumed > 0 || output_produced > 0));
     }
 
-    REQUIRE(inputOffset == input.size());
+    REQUIRE(input_offset == input.size());
 
     // Once finish() begins, process() must reject further input.
     bool finished = false;
-    std::size_t outputProduced = 0;
+    std::size_t output_produced = 0;
 
     REQUIRE(stream->finish(
-        outputBuffer, outputProduced, finished
+        output_buffer, output_produced, finished
     ) == Result::Success);
 
     actual.insert(
         actual.end(),
-        outputBuffer.begin(),
-        outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+        output_buffer.begin(),
+        output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
     );
 
-    std::size_t inputConsumed = 0;
+    std::size_t input_consumed = 0;
 
     REQUIRE(stream->process(
-        input, outputBuffer, inputConsumed, outputProduced
+        input, output_buffer, input_consumed, output_produced
     ) == Result::InvalidArgument);
 
     // Continue finishing until all convolution tail samples are delivered.
     while (!finished) {
         REQUIRE(stream->finish(
-            outputBuffer, outputProduced, finished
+            output_buffer, output_produced, finished
         ) == Result::Success);
 
         actual.insert(
             actual.end(),
-            outputBuffer.begin(),
-            outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+            output_buffer.begin(),
+            output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
         );
     }
 
     // Calling finish() again after completion must be harmless.
     REQUIRE(stream->finish(
-        outputBuffer, outputProduced, finished
+        output_buffer, output_produced, finished
     ) == Result::Success);
 
     REQUIRE(finished);
-    REQUIRE(outputProduced == 0);
+    REQUIRE(output_produced == 0);
 
     // Compare against the offline convolution reference.
     std::vector<float> expected;
 
     REQUIRE(Convolution::process(
         input,
-        impulseResponse,
+        impulse_response,
         expected,
         ConvolutionConfiguration{2, FFTBackendType::Portable}
     ) == Result::Success);
@@ -615,70 +615,70 @@ TEST_CASE("ConvolutionStream resets state when replacing impulse response",
         -0.5f, 0.25f, 0.125f, -0.75f
     };
 
-    const std::vector<float> firstImpulseResponse = {
+    const std::vector<float> first_impulse_response = {
         1.0f, 0.5f, 0.25f, -0.125f
     };
 
-    const std::vector<float> secondImpulseResponse = {
+    const std::vector<float> second_impulse_response = {
         0.25f, -0.5f, 0.75f
     };
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = 4;
+    configuration.partition_size = 4;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
 
     REQUIRE(ConvolutionStream::create(configuration, stream) == Result::Success);
 
-    std::array<float, 5> outputBuffer {};
+    std::array<float, 5> output_buffer {};
 
-    const auto processSignal = [&](std::span<const float> impulseResponse) {
-        REQUIRE(stream->setImpulseResponse(impulseResponse) == Result::Success);
+    const auto processSignal = [&](std::span<const float> impulse_response) {
+        REQUIRE(stream->setImpulseResponse(impulse_response) == Result::Success);
 
         std::vector<float> actual;
-        std::size_t inputOffset = 0;
+        std::size_t input_offset = 0;
 
-        while (inputOffset < input.size()) {
-            std::size_t inputConsumed = 0;
-            std::size_t outputProduced = 0;
+        while (input_offset < input.size()) {
+            std::size_t input_consumed = 0;
+            std::size_t output_produced = 0;
 
             REQUIRE(stream->process(
                 std::span<const float>(
-                    input.data() + inputOffset,
-                    input.size() - inputOffset
+                    input.data() + input_offset,
+                    input.size() - input_offset
                 ),
-                outputBuffer,
-                inputConsumed,
-                outputProduced
+                output_buffer,
+                input_consumed,
+                output_produced
             ) == Result::Success);
 
-            inputOffset += inputConsumed;
+            input_offset += input_consumed;
 
             actual.insert(
                 actual.end(),
-                outputBuffer.begin(),
-                outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+                output_buffer.begin(),
+                output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
             );
 
-            REQUIRE((inputConsumed > 0 || outputProduced > 0));
+            REQUIRE((input_consumed > 0 || output_produced > 0));
         }
 
         bool finished = false;
 
         while (!finished) {
-            std::size_t outputProduced = 0;
+            std::size_t output_produced = 0;
 
             REQUIRE(stream->finish(
-                outputBuffer,
-                outputProduced,
+                output_buffer,
+                output_produced,
                 finished
             ) == Result::Success);
 
             actual.insert(
                 actual.end(),
-                outputBuffer.begin(),
-                outputBuffer.begin() + static_cast<std::ptrdiff_t>(outputProduced)
+                output_buffer.begin(),
+                output_buffer.begin() + static_cast<std::ptrdiff_t>(output_produced)
             );
         }
 
@@ -686,40 +686,40 @@ TEST_CASE("ConvolutionStream resets state when replacing impulse response",
     };
 
     // First convolution.
-    const std::vector<float> firstActual = processSignal(firstImpulseResponse);
+    const std::vector<float> first_actual = processSignal(first_impulse_response);
 
     // Replacing the impulse response must reset all previous stream state.
-    const std::vector<float> secondActual = processSignal(secondImpulseResponse);
+    const std::vector<float> second_actual = processSignal(second_impulse_response);
 
     // Verify both results against independent offline references.
-    std::vector<float> firstExpected;
-    std::vector<float> secondExpected;
+    std::vector<float> first_expected;
+    std::vector<float> second_expected;
 
     REQUIRE(Convolution::process(
         input,
-        firstImpulseResponse,
-        firstExpected,
+        first_impulse_response,
+        first_expected,
         ConvolutionConfiguration{4, FFTBackendType::Portable}
     ) == Result::Success);
 
     REQUIRE(Convolution::process(
         input,
-        secondImpulseResponse,
-        secondExpected,
+        second_impulse_response,
+        second_expected,
         ConvolutionConfiguration{4, FFTBackendType::Portable}
     ) == Result::Success);
 
-    REQUIRE(firstActual.size() == firstExpected.size());
-    REQUIRE(secondActual.size() == secondExpected.size());
+    REQUIRE(first_actual.size() == first_expected.size());
+    REQUIRE(second_actual.size() == second_expected.size());
 
-    for (std::size_t i = 0; i < firstExpected.size(); ++i) {
+    for (std::size_t i = 0; i < first_expected.size(); ++i) {
         INFO("First convolution sample index: " << i);
-        REQUIRE(firstActual[i] == Catch::Approx(firstExpected[i]).margin(1.0e-4f));
+        REQUIRE(first_actual[i] == Catch::Approx(first_expected[i]).margin(1.0e-4f));
     }
 
-    for (std::size_t i = 0; i < secondExpected.size(); ++i) {
+    for (std::size_t i = 0; i < second_expected.size(); ++i) {
         INFO("Second convolution sample index: " << i);
-        REQUIRE(secondActual[i] == Catch::Approx(secondExpected[i]).margin(1.0e-4f));
+        REQUIRE(second_actual[i] == Catch::Approx(second_expected[i]).margin(1.0e-4f));
     }
 }
 

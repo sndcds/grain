@@ -43,23 +43,36 @@ public:
     WeightedSamples(WeightedSamples&&) = delete;
     auto operator = (WeightedSamples&&) -> WeightedSamples& = delete;
 
-    [[nodiscard]] auto resolution() const -> int32_t { return resolution_; }
-    [[nodiscard]] auto maxResolution() const -> int32_t { return max_resolution_; }
+    [[nodiscard]]
+    auto resolution() const -> int32_t { return resolution_; }
 
-    [[nodiscard]] auto lastError() const -> Error { return last_err_; }
+    [[nodiscard]]
+    auto maxResolution() const -> int32_t { return max_resolution_; }
 
-    [[nodiscard]] auto mutSamplesPtr() -> float* { return samples_; }
-    [[nodiscard]] auto samplesPtr() const -> const float* { return samples_; }
-    [[nodiscard]] auto weightsPtr() const -> const float* { return weights_; }
+    [[nodiscard]]
+    auto lastError() const -> Error { return last_err_; }
 
-    [[nodiscard]] auto sampleAtIndex(int32_t index) const -> float;
-    [[nodiscard]] auto weightAtIndex(int32_t index) const -> float;
+    [[nodiscard]]
+    auto mutSamplesPtr() -> float* { return samples_; }
+
+    [[nodiscard]]
+    auto samplesPtr() const -> const float* { return samples_; }
+
+    [[nodiscard]]
+    auto weightsPtr() const -> const float* { return weights_; }
+
+    [[nodiscard]]
+    auto sampleAtIndex(int32_t index) const -> float;
+
+    [[nodiscard]]
+    auto weightAtIndex(int32_t index) const -> float;
 
     void minMaxY(float* out_min_y, float* out_max_y) const;
 
     void clear();
 
-    [[nodiscard]] auto setResolution(int32_t resolution) -> Error;
+    [[nodiscard]]
+    auto setResolution(int32_t resolution) -> Error;
 
     void setSample(int32_t index, float value);
     void setWeight(int32_t index, float weight);
@@ -70,7 +83,8 @@ public:
 
     void finish();
 
-    [[nodiscard]] auto lookup(float t) const -> float;
+    [[nodiscard]]
+    auto lookup(float t) const -> float;
 };
 
 } // namespace Grain

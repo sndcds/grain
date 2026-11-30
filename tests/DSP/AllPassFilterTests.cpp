@@ -11,37 +11,37 @@
 
 namespace Grain::DSP::AllPassFilterTests {
 
-constexpr float SampleRate = 48000.0f;
+constexpr float kSampleRate = 48000.0f;
 
 
 auto measureGain(
     AllPassFilter& filter,
     float frequency,
-    float sampleRate
+    float sample_rate
 ) -> float
 {
     filter.reset();
 
-    constexpr int32_t sampleCount = 48000;
-    constexpr int32_t skipCount = 12000;
+    constexpr int32_t sample_count = 48000;
+    constexpr int32_t skip_count = 12000;
 
     const float omega =
-        2.0f * std::numbers::pi_v<float> * frequency / sampleRate;
+        2.0f * std::numbers::pi_v<float> * frequency / sample_rate;
 
-    float inputEnergy = 0.0f;
-    float outputEnergy = 0.0f;
+    float input_energy = 0.0f;
+    float output_energy = 0.0f;
 
-    for (int32_t index = 0; index < sampleCount; ++index) {
+    for (int32_t index = 0; index < sample_count; ++index) {
         const float input = std::sin(omega * static_cast<float>(index));
         const float output = filter.process(input);
 
-        if (index >= skipCount) {
-            inputEnergy += input * input;
-            outputEnergy += output * output;
+        if (index >= skip_count) {
+            input_energy += input * input;
+            output_energy += output * output;
         }
     }
 
-    return std::sqrt(outputEnergy / inputEnergy);
+    return std::sqrt(output_energy / input_energy);
 }
 
 
@@ -50,7 +50,7 @@ TEST_CASE("AllPassFilter configures successfully", "[DSP][AllPassFilter]")
     AllPassFilter filter;
 
     REQUIRE(
-        filter.configure(SampleRate, 1000.0f) ==
+        filter.configure(kSampleRate, 1000.0f) ==
         Result::Success
     );
 
@@ -58,7 +58,7 @@ TEST_CASE("AllPassFilter configures successfully", "[DSP][AllPassFilter]")
     REQUIRE(filter.q() == Catch::Approx(0.70710678f));
 
     REQUIRE(
-        filter.configure(SampleRate, 5000.0f, 2.0f) ==
+        filter.configure(kSampleRate, 5000.0f, 2.0f) ==
         Result::Success
     );
 
@@ -71,7 +71,7 @@ TEST_CASE("AllPassFilter preserves magnitude response", "[DSP][AllPassFilter]")
 {
     AllPassFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 2000.0f, 0.70710678f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 2000.0f, 0.70710678f) == Result::Success);
 
     constexpr std::array<float, 8> frequencies {
         50.0f,
@@ -85,45 +85,44 @@ TEST_CASE("AllPassFilter preserves magnitude response", "[DSP][AllPassFilter]")
     };
 
     for (const float frequency : frequencies) {
-        const float gain = measureGain(filter, frequency, SampleRate);
+        const float gain = measureGain(filter, frequency, kSampleRate);
 
         REQUIRE(gain == Catch::Approx(1.0f).margin(0.002f));
     }
 }
 
 
-
 TEST_CASE("AllPassFilter changes phase around its center frequency", "[DSP][AllPassFilter]")
 {
     AllPassFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 2000.0f, 0.70710678f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 2000.0f, 0.70710678f) == Result::Success);
 
-    constexpr int32_t sampleCount = 48000;
-    constexpr int32_t skipCount = 12000;
+    constexpr int32_t sample_count = 48000;
+    constexpr int32_t skip_count = 12000;
 
     const float omega =
-        2.0f * std::numbers::pi_v<float> * 2000.0f / SampleRate;
+        2.0f * std::numbers::pi_v<float> * 2000.0f / kSampleRate;
 
     float correlation = 0.0f;
-    float inputEnergy = 0.0f;
-    float outputEnergy = 0.0f;
+    float input_energy = 0.0f;
+    float output_energy = 0.0f;
 
-    for (int32_t index = 0; index < sampleCount; ++index) {
+    for (int32_t index = 0; index < sample_count; ++index) {
         const float input = std::sin(omega * static_cast<float>(index));
         const float output = filter.process(input);
 
-        if (index >= skipCount) {
+        if (index >= skip_count) {
             correlation += input * output;
-            inputEnergy += input * input;
-            outputEnergy += output * output;
+            input_energy += input * input;
+            output_energy += output * output;
         }
     }
 
-    const float normalizedCorrelation =
-        correlation / std::sqrt(inputEnergy * outputEnergy);
+    const float normalized_correlation =
+        correlation / std::sqrt(input_energy * output_energy);
 
-    REQUIRE(normalizedCorrelation < -0.99f);
+    REQUIRE(normalized_correlation < -0.99f);
 }
 
 
@@ -131,7 +130,7 @@ TEST_CASE("AllPassFilter reset clears its state", "[DSP][AllPassFilter]")
 {
     AllPassFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 1000.0f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f) == Result::Success);
 
     for (int32_t index = 0; index < 100; ++index) {
         static_cast<void>(filter.process(1.0f));
@@ -147,7 +146,7 @@ TEST_CASE("AllPassFilter updates parameters", "[DSP][AllPassFilter]")
 {
     AllPassFilter filter;
 
-    REQUIRE(filter.configure(SampleRate, 1000.0f, 0.7f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f, 0.7f) == Result::Success);
 
     REQUIRE(filter.setFrequency(4000.0f) == Result::Success);
     REQUIRE(filter.frequency() == Catch::Approx(4000.0f));
@@ -162,16 +161,16 @@ TEST_CASE("AllPassFilter rejects invalid configuration", "[DSP][AllPassFilter]")
     AllPassFilter filter;
 
     REQUIRE(filter.configure(0.0f, 1000.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 0.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, SampleRate * 0.5f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 1000.0f, 0.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 1000.0f, -1.0f) == Result::InvalidArgument);
-    REQUIRE(filter.configure(SampleRate, 1000.0f, NAN) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 0.0f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, kSampleRate * 0.5f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f, 0.0f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f, -1.0f) == Result::InvalidArgument);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f, NAN) == Result::InvalidArgument);
 
-    REQUIRE(filter.configure(SampleRate, 1000.0f) == Result::Success);
+    REQUIRE(filter.configure(kSampleRate, 1000.0f) == Result::Success);
 
     REQUIRE(filter.setFrequency(0.0f) == Result::InvalidArgument);
-    REQUIRE(filter.setFrequency(SampleRate * 0.5f) == Result::InvalidArgument);
+    REQUIRE(filter.setFrequency(kSampleRate * 0.5f) == Result::InvalidArgument);
     REQUIRE(filter.setQ(0.0f) == Result::InvalidArgument);
     REQUIRE(filter.setQ(NAN) == Result::InvalidArgument);
 
@@ -182,11 +181,11 @@ TEST_CASE("AllPassFilter rejects invalid configuration", "[DSP][AllPassFilter]")
 
 TEST_CASE("AllPassFilter supports block processing", "[DSP][AllPassFilter]")
 {
-    AllPassFilter scalarFilter;
-    AllPassFilter blockFilter;
+    AllPassFilter scalar_filter;
+    AllPassFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(SampleRate, 1200.0f, 0.8f) == Result::Success);
-    REQUIRE(blockFilter.configure(SampleRate, 1200.0f, 0.8f) == Result::Success);
+    REQUIRE(scalar_filter.configure(kSampleRate, 1200.0f, 0.8f) == Result::Success);
+    REQUIRE(block_filter.configure(kSampleRate, 1200.0f, 0.8f) == Result::Success);
 
     constexpr std::array<float, 8> input {
         1.0f, 0.5f, -0.25f, 0.75f,
@@ -197,26 +196,26 @@ TEST_CASE("AllPassFilter supports block processing", "[DSP][AllPassFilter]")
     std::array<float, 8> actual {};
 
     for (std::size_t index = 0; index < input.size(); ++index) {
-        expected[index] = scalarFilter.process(input[index]);
+        expected[index] = scalar_filter.process(input[index]);
     }
 
-    REQUIRE(blockFilter.process(input, actual) == Result::Success);
+    REQUIRE(block_filter.process(input, actual) == Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         REQUIRE(actual[index] == Catch::Approx(expected[index]).margin(0.000001f));
     }
 
-    AllPassFilter inPlaceFilter;
-    REQUIRE(inPlaceFilter.configure(SampleRate, 1200.0f, 0.8f) == Result::Success);
+    AllPassFilter in_place_filter;
+    REQUIRE(in_place_filter.configure(kSampleRate, 1200.0f, 0.8f) == Result::Success);
 
     auto inPlace = input;
-    REQUIRE(inPlaceFilter.process(inPlace, inPlace) == Result::Success);
+    REQUIRE(in_place_filter.process(inPlace, inPlace) == Result::Success);
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         REQUIRE(inPlace[index] == Catch::Approx(expected[index]).margin(0.000001f));
     }
 
-    REQUIRE(blockFilter.process(
+    REQUIRE(block_filter.process(
         std::span<const float>(input.data(), 4),
         std::span<float>(actual.data(), 3)
     ) == Result::InvalidArgument);

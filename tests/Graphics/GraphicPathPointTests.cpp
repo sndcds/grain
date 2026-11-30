@@ -8,12 +8,12 @@ using namespace Grain;
 
 namespace {
 
-constexpr double epsilon = 1e-9;
+constexpr double kEpsilon = 1e-9;
 
 void requirePoint(
     const Vec2d& actual,
     const Vec2d& expected,
-    double tolerance = epsilon
+    double tolerance = kEpsilon
 )
 {
     REQUIRE_THAT(
@@ -188,17 +188,17 @@ TEST_CASE("GraphicPathPoint translation moves all positions equally", "[GraphicP
         15.0, 25.0
     };
 
-    const Vec2d anchorBefore = point.anchor;
-    const Vec2d leftBefore = point.left;
-    const Vec2d rightBefore = point.right;
+    const Vec2d anchor_before = point.anchor;
+    const Vec2d left_before = point.left;
+    const Vec2d right_before = point.right;
 
     const Vec2d offset{7.0, -3.0};
 
     point.translate(offset);
 
-    requirePoint(point.anchor, anchorBefore + offset);
-    requirePoint(point.left, leftBefore + offset);
-    requirePoint(point.right, rightBefore + offset);
+    requirePoint(point.anchor, anchor_before + offset);
+    requirePoint(point.left, left_before + offset);
+    requirePoint(point.right, right_before + offset);
 }
 
 
@@ -237,11 +237,11 @@ TEST_CASE("GraphicPathPoint rotate preserves anchor", "[GraphicPathPoint]")
         10.0, 30.0
     };
 
-    const Vec2d anchorBefore = point.anchor;
+    const Vec2d anchor_before = point.anchor;
 
     point.rotate(37.0);
 
-    requirePoint(point.anchor, anchorBefore);
+    requirePoint(point.anchor, anchor_before);
 }
 
 
@@ -253,19 +253,19 @@ TEST_CASE("GraphicPathPoint rotate preserves handle distances", "[GraphicPathPoi
         10.0, 30.0
     };
 
-    const double leftDistance = point.anchor.distance(point.left);
-    const double rightDistance = point.anchor.distance(point.right);
+    const double left_distance = point.anchor.distance(point.left);
+    const double right_distance = point.anchor.distance(point.right);
 
     point.rotate(123.0);
 
     REQUIRE_THAT(
         point.anchor.distance(point.left),
-        Catch::Matchers::WithinAbs(leftDistance, epsilon)
+        Catch::Matchers::WithinAbs(left_distance, kEpsilon)
     );
 
     REQUIRE_THAT(
         point.anchor.distance(point.right),
-        Catch::Matchers::WithinAbs(rightDistance, epsilon)
+        Catch::Matchers::WithinAbs(right_distance, kEpsilon)
     );
 }
 

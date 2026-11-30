@@ -7,7 +7,7 @@ namespace Grain::DSP {
 
 auto ButterworthFilter::configure(
     Type type,
-    float sampleRate,
+    float sample_rate,
     float frequency,
     uint32_t order
 ) noexcept -> Result
@@ -16,64 +16,63 @@ auto ButterworthFilter::configure(
         return Result::InvalidArgument;
     }
 
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0f) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f) {
         return Result::InvalidArgument;
     }
 
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
-        frequency >= sampleRate * 0.5f) {
+        frequency >= sample_rate * 0.5f) {
         return Result::InvalidArgument;
     }
 
-    if (order == 0 || order > MaxOrder) {
+    if (order == 0 || order > kMaxOrder) {
         return Result::InvalidArgument;
     }
 
-    const Type previousType = type_;
-    const float previousSampleRate = sample_rate_;
-    const float previousFrequency = frequency_;
-    const uint32_t previousOrder = order_;
+    const Type previous_type = type_;
+    const float previous_sample_rate = sample_rate_;
+    const float previous_frequency = frequency_;
+    const uint32_t previous_order = order_;
 
     type_ = type;
-    sample_rate_ = sampleRate;
+    sample_rate_ = sample_rate;
     frequency_ = frequency;
     order_ = order;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        type_ = previousType;
-        sample_rate_ = previousSampleRate;
-        frequency_ = previousFrequency;
-        order_ = previousOrder;
+        type_ = previous_type;
+        sample_rate_ = previous_sample_rate;
+        frequency_ = previous_frequency;
+        order_ = previous_order;
         return result;
     }
 
     return Result::Success;
 }
 
-auto ButterworthFilter::updateCoefficients() noexcept -> Result
-{
-    std::array<BiquadFilter, MaxOrder / 2> newBiquadFilters;
-    FirstOrderFilter newFirstOrderFilter;
+auto ButterworthFilter::updateCoefficients() noexcept -> Result {
+    std::array<BiquadFilter, kMaxOrder / 2> newBiquadFilters;
+    FirstOrderFilter new_first_order_filter;
 
-    const bool newHasFirstOrder = (order_ % 2) != 0;
-    const uint32_t newBiquadCount = order_ / 2;
+    const bool new_has_first_order = (order_ % 2) != 0;
+    const uint32_t new_biquad_count = order_ / 2;
 
-    const BiquadFilter::Type biquadType =
+    const BiquadFilter::Type biquad_type =
         type_ == Type::LowPass
             ? BiquadFilter::Type::LowPass
             : BiquadFilter::Type::HighPass;
 
-    if (newHasFirstOrder) {
-        const FirstOrderFilter::Type firstOrderType =
+    if (new_has_first_order) {
+        const FirstOrderFilter::Type first_order_type =
             type_ == Type::LowPass
                 ? FirstOrderFilter::Type::LowPass
                 : FirstOrderFilter::Type::HighPass;
 
-        const Result result = newFirstOrderFilter.configure(
-            firstOrderType,
+        const Result result = new_first_order_filter.configure(
+            first_order_type,
             sample_rate_,
             frequency_
         );
@@ -85,12 +84,12 @@ auto ButterworthFilter::updateCoefficients() noexcept -> Result
 
     constexpr float pi = 3.14159265358979323846f;
 
-    for (uint32_t i = 0; i < newBiquadCount; ++i) {
-        const float sectionIndex =
-            2.0f * static_cast<float>(i) + (newHasFirstOrder ? 2.0f : 1.0f);
+    for (uint32_t i = 0; i < new_biquad_count; ++i) {
+        const float section_index =
+            2.0f * static_cast<float>(i) + (new_has_first_order ? 2.0f : 1.0f);
 
         const float angle =
-            sectionIndex * pi / (2.0f * static_cast<float>(order_));
+            section_index * pi / (2.0f * static_cast<float>(order_));
 
         const float q = 1.0f / (2.0f * std::cos(angle));
 
@@ -99,7 +98,7 @@ auto ButterworthFilter::updateCoefficients() noexcept -> Result
         }
 
         const Result result = newBiquadFilters[i].configure(
-            biquadType,
+            biquad_type,
             sample_rate_,
             frequency_,
             q
@@ -110,17 +109,16 @@ auto ButterworthFilter::updateCoefficients() noexcept -> Result
         }
     }
 
-    first_order_filter_ = newFirstOrderFilter;
+    first_order_filter_ = new_first_order_filter;
     biquad_filters_ = newBiquadFilters;
 
-    has_first_order_ = newHasFirstOrder;
-    biquad_count_ = newBiquadCount;
+    has_first_order_ = new_has_first_order;
+    biquad_count_ = new_biquad_count;
 
     return Result::Success;
 }
 
-auto ButterworthFilter::process(float input) noexcept -> float
-{
+auto ButterworthFilter::process(float input) noexcept -> float {
     float output = input;
 
     if (has_first_order_) {
@@ -134,8 +132,7 @@ auto ButterworthFilter::process(float input) noexcept -> float
     return output;
 }
 
-void ButterworthFilter::reset() noexcept
-{
+void ButterworthFilter::reset() noexcept {
     first_order_filter_.reset();
 
     for (uint32_t i = 0; i < biquad_count_; ++i) {
@@ -143,8 +140,7 @@ void ButterworthFilter::reset() noexcept
     }
 }
 
-auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result
-{
+auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
         frequency >= sample_rate_ * 0.5f ||
@@ -152,10 +148,10 @@ auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result
         return Result::InvalidArgument;
     }
 
-    const float previousFrequency = frequency_;
+    const float previous_frequency = frequency_;
 
-    uint32_t updatedBiquads = 0;
-    bool updatedFirstOrder = false;
+    uint32_t updated_biquads = 0;
+    bool updated_first_order = false;
 
     if (has_first_order_) {
         const Result result = first_order_filter_.setFrequency(frequency);
@@ -164,29 +160,29 @@ auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result
             return result;
         }
 
-        updatedFirstOrder = true;
+        updated_first_order = true;
     }
 
     for (uint32_t i = 0; i < biquad_count_; ++i) {
         const Result result = biquad_filters_[i].setFrequency(frequency);
 
         if (result != Result::Success) {
-            if (updatedFirstOrder) {
+            if (updated_first_order) {
                 static_cast<void>(
-                    first_order_filter_.setFrequency(previousFrequency)
+                    first_order_filter_.setFrequency(previous_frequency)
                 );
             }
 
-            for (uint32_t j = 0; j < updatedBiquads; ++j) {
+            for (uint32_t j = 0; j < updated_biquads; ++j) {
                 static_cast<void>(
-                    biquad_filters_[j].setFrequency(previousFrequency)
+                    biquad_filters_[j].setFrequency(previous_frequency)
                 );
             }
 
             return result;
         }
 
-        ++updatedBiquads;
+        ++updated_biquads;
     }
 
     frequency_ = frequency;
@@ -194,8 +190,7 @@ auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result
     return Result::Success;
 }
 
-auto ButterworthFilter::order() const noexcept -> uint32_t
-{
+auto ButterworthFilter::order() const noexcept -> uint32_t {
     return order_;
 }
 

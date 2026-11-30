@@ -10,10 +10,10 @@
 namespace Grain {
 
 struct SignalWindowConfiguration {
-    DSPWindow::WindowType windowType = DSPWindow::WindowType::Hanning;
+    DSPWindow::WindowType window_type = DSPWindow::WindowType::Hanning;
     float alpha = 0.0f;
     float beta = 2.0f;
-    bool unityGain = false;
+    bool unity_gain = false;
 };
 
 class SignalWindow {

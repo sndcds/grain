@@ -15,7 +15,7 @@ namespace Grain {
  */
 struct ConvolutionStreamConfiguration {
     /// Number of samples processed per FFT partition.
-    std::size_t partitionSize = 1024;
+    std::size_t partition_size = 1024;
 
     /// FFT backend used for convolution.
     FFTBackendType backend = FFTBackendType::Automatic;
@@ -61,10 +61,10 @@ public:
     ~ConvolutionStream();
 
     ConvolutionStream(const ConvolutionStream&) = delete;
-    auto operator=(const ConvolutionStream&) -> ConvolutionStream& = delete;
+    auto operator = (const ConvolutionStream&) -> ConvolutionStream& = delete;
 
     ConvolutionStream(ConvolutionStream&&) noexcept;
-    auto operator=(ConvolutionStream&&) noexcept -> ConvolutionStream&;
+    auto operator = (ConvolutionStream&&) noexcept -> ConvolutionStream&;
 
     /**
      * Sets the impulse response.
@@ -78,7 +78,7 @@ public:
      * audio processing callback.
      */
     auto setImpulseResponse(
-        std::span<const float> impulseResponse
+        std::span<const float> impulse_response
     ) noexcept -> Result;
 
     /**

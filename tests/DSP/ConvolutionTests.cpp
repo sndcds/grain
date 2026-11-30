@@ -16,17 +16,17 @@ namespace {
 
 auto directConvolution(
     const std::vector<float>& input,
-    const std::vector<float>& impulseResponse
+    const std::vector<float>& impulse_response
 ) -> std::vector<float> {
 
     std::vector<float> output(
-        input.size() + impulseResponse.size() - 1,
+        input.size() + impulse_response.size() - 1,
         0.0f
     );
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        for (std::size_t j = 0; j < impulseResponse.size(); ++j) {
-            output[i + j] += input[i] * impulseResponse[j];
+        for (std::size_t j = 0; j < impulse_response.size(); ++j) {
+            output[i + j] += input[i] * impulse_response[j];
         }
     }
 
@@ -35,12 +35,12 @@ auto directConvolution(
 
 auto verifyConvolution(
     const std::vector<float>& input,
-    const std::vector<float>& impulseResponse,
-    std::size_t partitionSize
+    const std::vector<float>& impulse_response,
+    std::size_t partition_size
 ) -> void {
 
     ConvolutionConfiguration configuration;
-    configuration.partitionSize = partitionSize;
+    configuration.partition_size = partition_size;
     configuration.backend = FFTBackendType::Portable;
 
     std::vector<float> actual;
@@ -48,14 +48,14 @@ auto verifyConvolution(
     REQUIRE(
         Convolution::process(
             input,
-            impulseResponse,
+            impulse_response,
             actual,
             configuration
         ) == Result::Success
     );
 
     const std::vector<float> expected =
-        directConvolution(input, impulseResponse);
+        directConvolution(input, impulse_response);
 
     REQUIRE(actual.size() == expected.size());
 
@@ -73,33 +73,33 @@ TEST_CASE("Convolution basic functionality", "[DSP][Convolution]")
     SECTION("convolves two short signals")
     {
         const std::vector<float> input = {1.0f, 2.0f, 3.0f};
-        const std::vector<float> impulseResponse = {1.0f, 1.0f, 1.0f};
+        const std::vector<float> impulse_response = {1.0f, 1.0f, 1.0f};
 
-        verifyConvolution(input, impulseResponse, 2);
+        verifyConvolution(input, impulse_response, 2);
     }
 
     SECTION("supports an impulse response with one sample")
     {
         const std::vector<float> input = {1.0f, 2.0f, 3.0f};
-        const std::vector<float> impulseResponse = {2.0f};
+        const std::vector<float> impulse_response = {2.0f};
 
-        verifyConvolution(input, impulseResponse, 2);
+        verifyConvolution(input, impulse_response, 2);
     }
 
     SECTION("supports a single-sample input")
     {
         const std::vector<float> input = {2.0f};
-        const std::vector<float> impulseResponse = {1.0f, 2.0f, 3.0f};
+        const std::vector<float> impulse_response = {1.0f, 2.0f, 3.0f};
 
-        verifyConvolution(input, impulseResponse, 2);
+        verifyConvolution(input, impulse_response, 2);
     }
 
     SECTION("supports negative samples")
     {
         const std::vector<float> input = {1.0f, -2.0f, 3.0f};
-        const std::vector<float> impulseResponse = {-1.0f, 0.5f};
+        const std::vector<float> impulse_response = {-1.0f, 0.5f};
 
-        verifyConvolution(input, impulseResponse, 2);
+        verifyConvolution(input, impulse_response, 2);
     }
 }
 
@@ -112,18 +112,18 @@ TEST_CASE("Convolution partition sizes", "[DSP][Convolution]")
         0.625f, -0.375f, 0.875f
     };
 
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         0.5f, 0.25f, -0.125f, 0.75f,
         -0.5f, 0.125f, 0.25f
     };
 
-    constexpr std::array<std::size_t, 5> partitionSizes = {
+    constexpr std::array<std::size_t, 5> partition_sizes = {
         1, 2, 3, 4, 8
     };
 
-    for (const std::size_t partitionSize : partitionSizes) {
-        DYNAMIC_SECTION("Partition size: " << partitionSize) {
-            verifyConvolution(input, impulseResponse, partitionSize);
+    for (const std::size_t partition_size : partition_sizes) {
+        DYNAMIC_SECTION("Partition size: " << partition_size) {
+            verifyConvolution(input, impulse_response, partition_size);
         }
     }
 }
@@ -132,10 +132,10 @@ TEST_CASE("Convolution partition sizes", "[DSP][Convolution]")
 TEST_CASE("Convolution validates arguments", "[DSP][Convolution]")
 {
     const std::vector<float> input = {1.0f, 2.0f};
-    const std::vector<float> impulseResponse = {1.0f, 1.0f};
+    const std::vector<float> impulse_response = {1.0f, 1.0f};
 
     ConvolutionConfiguration configuration;
-    configuration.partitionSize = 2;
+    configuration.partition_size = 2;
     configuration.backend = FFTBackendType::Portable;
 
     std::vector<float> output = {99.0f};
@@ -145,7 +145,7 @@ TEST_CASE("Convolution validates arguments", "[DSP][Convolution]")
         REQUIRE(
             Convolution::process(
                 {},
-                impulseResponse,
+                impulse_response,
                 output,
                 configuration
             ) == Result::InvalidArgument
@@ -170,12 +170,12 @@ TEST_CASE("Convolution validates arguments", "[DSP][Convolution]")
 
     SECTION("rejects a zero partition size")
     {
-        configuration.partitionSize = 0;
+        configuration.partition_size = 0;
 
         REQUIRE(
             Convolution::process(
                 input,
-                impulseResponse,
+                impulse_response,
                 output,
                 configuration
             ) == Result::InvalidArgument
@@ -189,18 +189,18 @@ TEST_CASE("Convolution validates arguments", "[DSP][Convolution]")
 TEST_CASE("Convolution longer signals", "[DSP][Convolution]")
 {
     std::vector<float> input(4096);
-    std::vector<float> impulseResponse(1024);
+    std::vector<float> impulse_response(1024);
 
     for (std::size_t i = 0; i < input.size(); ++i) {
         input[i] = std::sin(static_cast<float>(i) * 0.13f);
     }
 
-    for (std::size_t i = 0; i < impulseResponse.size(); ++i) {
-        impulseResponse[i] =
+    for (std::size_t i = 0; i < impulse_response.size(); ++i) {
+        impulse_response[i] =
             std::exp(-static_cast<float>(i) * 0.01f);
     }
 
-    verifyConvolution(input, impulseResponse, 256);
+    verifyConvolution(input, impulse_response, 256);
 }
 
 
@@ -210,17 +210,17 @@ TEST_CASE("Convolution deterministic random signals", "[DSP][Convolution]")
     std::uniform_real_distribution<float> distribution(-1.0f, 1.0f);
 
     std::vector<float> input(2048);
-    std::vector<float> impulseResponse(513);
+    std::vector<float> impulse_response(513);
 
     for (float& sample : input) {
         sample = distribution(generator);
     }
 
-    for (float& sample : impulseResponse) {
+    for (float& sample : impulse_response) {
         sample = distribution(generator);
     }
 
-    verifyConvolution(input, impulseResponse, 128);
+    verifyConvolution(input, impulse_response, 128);
 }
 
 
@@ -230,7 +230,7 @@ TEST_CASE("Convolution preserves impulse response alignment", "[DSP][Convolution
         1.0f, 0.0f, 0.0f, 0.0f
     };
 
-    const std::vector<float> impulseResponse = {
+    const std::vector<float> impulse_response = {
         0.0f, 0.0f, 0.5f, 0.0f, 0.25f
     };
 
@@ -241,13 +241,13 @@ TEST_CASE("Convolution preserves impulse response alignment", "[DSP][Convolution
     std::vector<float> actual;
 
     ConvolutionConfiguration configuration;
-    configuration.partitionSize = 2;
+    configuration.partition_size = 2;
     configuration.backend = FFTBackendType::Portable;
 
     REQUIRE(
         Convolution::process(
             input,
-            impulseResponse,
+            impulse_response,
             actual,
             configuration
         ) == Result::Success

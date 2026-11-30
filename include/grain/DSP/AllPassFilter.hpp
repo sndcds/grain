@@ -12,13 +12,13 @@ public:
     /**
      * Configures a second-order all-pass filter.
      *
-     * sampleRate must be positive.
+     * sample_rate must be positive.
      * frequency must be strictly between zero and Nyquist.
      * q must be positive.
      */
     [[nodiscard]]
     auto configure(
-        float sampleRate,
+        float sample_rate,
         float frequency,
         float q = 0.70710678f
     ) noexcept -> Result;

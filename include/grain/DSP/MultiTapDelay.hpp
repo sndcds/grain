@@ -11,18 +11,22 @@
 namespace Grain::DSP {
 
 struct DelayTap {
-    float delayTime = 0.0f;
+    float delay_time = 0.0f;
     float gain = 1.0f;
 };
 
 class MultiTapDelay final : public Filter {
 public:
-    static constexpr std::size_t MaxTapCount = 16;
+    static constexpr std::size_t kMaxTapCount = 16;
 
     MultiTapDelay() noexcept = default;
 
     [[nodiscard]]
-    auto configure(float sampleRate, const DelayTap* taps, std::size_t tapCount) noexcept -> Result;
+    auto configure(
+        float sample_rate,
+        const DelayTap* taps,
+        std::size_t tap_count
+    ) noexcept -> Result;
 
     using Filter::process;
 
@@ -45,12 +49,12 @@ public:
 
 private:
     struct TapState {
-        uint32_t delaySamples = 0;
+        uint32_t delay_samples = 0;
         float gain = 0.0f;
     };
 
     std::vector<float> delay_line_;
-    std::array<TapState, MaxTapCount> taps_{};
+    std::array<TapState, kMaxTapCount> taps_{};
 
     uint32_t write_index_ = 0;
     uint32_t max_delay_samples_ = 0;

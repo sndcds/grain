@@ -13,6 +13,7 @@ namespace Grain::DSPTests {
 using Grain::DSP::FirstOrderFilter;
 using Grain::Result;
 
+
 TEST_CASE("FirstOrderFilter configures a low-pass filter", "[DSP][FirstOrderFilter]")
 {
     FirstOrderFilter filter;
@@ -53,34 +54,34 @@ TEST_CASE("FirstOrderFilter low-pass has -3 dB gain at cutoff", "[DSP][FirstOrde
 {
     FirstOrderFilter filter;
 
-    constexpr float sampleRate = 48000.0f;
+    constexpr float sample_rate = 48000.0f;
     constexpr float frequency = 1000.0f;
     constexpr float pi = 3.14159265358979323846f;
 
     REQUIRE(filter.configure(
         FirstOrderFilter::Type::LowPass,
-        sampleRate,
+        sample_rate,
         frequency
     ) == Result::Success);
 
-    double inputEnergy = 0.0;
-    double outputEnergy = 0.0;
+    double input_energy = 0.0;
+    double output_energy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
-            2.0f * pi * frequency * static_cast<float>(i) / sampleRate
+            2.0f * pi * frequency * static_cast<float>(i) / sample_rate
         );
 
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            inputEnergy += static_cast<double>(input) * input;
-            outputEnergy += static_cast<double>(output) * output;
+            input_energy += static_cast<double>(input) * input;
+            output_energy += static_cast<double>(output) * output;
         }
     }
 
     const float gain = static_cast<float>(
-        std::sqrt(outputEnergy / inputEnergy)
+        std::sqrt(output_energy / input_energy)
     );
 
     REQUIRE(gain == Catch::Approx(0.70710678f).margin(0.01f));
@@ -91,34 +92,34 @@ TEST_CASE("FirstOrderFilter high-pass has -3 dB gain at cutoff", "[DSP][FirstOrd
 {
     FirstOrderFilter filter;
 
-    constexpr float sampleRate = 48000.0f;
+    constexpr float sample_rate = 48000.0f;
     constexpr float frequency = 1000.0f;
     constexpr float pi = 3.14159265358979323846f;
 
     REQUIRE(filter.configure(
         FirstOrderFilter::Type::HighPass,
-        sampleRate,
+        sample_rate,
         frequency
     ) == Result::Success);
 
-    double inputEnergy = 0.0;
-    double outputEnergy = 0.0;
+    double input_energy = 0.0;
+    double output_energy = 0.0;
 
     for (int i = 0; i < 48000; ++i) {
         const float input = std::sin(
-            2.0f * pi * frequency * static_cast<float>(i) / sampleRate
+            2.0f * pi * frequency * static_cast<float>(i) / sample_rate
         );
 
         const float output = filter.process(input);
 
         if (i >= 24000) {
-            inputEnergy += static_cast<double>(input) * input;
-            outputEnergy += static_cast<double>(output) * output;
+            input_energy += static_cast<double>(input) * input;
+            output_energy += static_cast<double>(output) * output;
         }
     }
 
     const float gain = static_cast<float>(
-        std::sqrt(outputEnergy / inputEnergy)
+        std::sqrt(output_energy / input_energy)
     );
 
     REQUIRE(gain == Catch::Approx(0.70710678f).margin(0.01f));
@@ -207,14 +208,14 @@ TEST_CASE("FirstOrderFilter rejects invalid frequency changes", "[DSP][FirstOrde
 
 TEST_CASE("FirstOrderFilter block processing matches scalar processing", "[DSP][FirstOrderFilter]")
 {
-    FirstOrderFilter scalarFilter;
-    FirstOrderFilter blockFilter;
+    FirstOrderFilter scalar_filter;
+    FirstOrderFilter block_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         FirstOrderFilter::Type::LowPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
-    REQUIRE(blockFilter.configure(
+    REQUIRE(block_filter.configure(
         FirstOrderFilter::Type::LowPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
@@ -222,31 +223,31 @@ TEST_CASE("FirstOrderFilter block processing matches scalar processing", "[DSP][
         1.0f, 0.5f, -0.5f, 0.25f, 0.0f, -1.0f, 0.75f, 0.0f
     };
 
-    std::array<float, 8> scalarOutput{};
-    std::array<float, 8> blockOutput{};
+    std::array<float, 8> scalar_output{};
+    std::array<float, 8> block_output{};
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        scalarOutput[i] = scalarFilter.process(input[i]);
+        scalar_output[i] = scalar_filter.process(input[i]);
     }
 
-    REQUIRE(blockFilter.process(input, blockOutput) == Result::Success);
+    REQUIRE(block_filter.process(input, block_output) == Result::Success);
 
     for (std::size_t i = 0; i < input.size(); ++i) {
-        REQUIRE(blockOutput[i] == Catch::Approx(scalarOutput[i]));
+        REQUIRE(block_output[i] == Catch::Approx(scalar_output[i]));
     }
 }
 
 
 TEST_CASE("FirstOrderFilter supports in-place block processing", "[DSP][FirstOrderFilter]")
 {
-    FirstOrderFilter scalarFilter;
-    FirstOrderFilter inPlaceFilter;
+    FirstOrderFilter scalar_filter;
+    FirstOrderFilter in_place_filter;
 
-    REQUIRE(scalarFilter.configure(
+    REQUIRE(scalar_filter.configure(
         FirstOrderFilter::Type::HighPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
-    REQUIRE(inPlaceFilter.configure(
+    REQUIRE(in_place_filter.configure(
         FirstOrderFilter::Type::HighPass, 48000.0f, 2000.0f
     ) == Result::Success);
 
@@ -257,10 +258,10 @@ TEST_CASE("FirstOrderFilter supports in-place block processing", "[DSP][FirstOrd
     std::array<float, 6> expected{};
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
-        expected[i] = scalarFilter.process(samples[i]);
+        expected[i] = scalar_filter.process(samples[i]);
     }
 
-    REQUIRE(inPlaceFilter.process(samples, samples) == Result::Success);
+    REQUIRE(in_place_filter.process(samples, samples) == Result::Success);
 
     for (std::size_t i = 0; i < samples.size(); ++i) {
         REQUIRE(samples[i] == Catch::Approx(expected[i]));

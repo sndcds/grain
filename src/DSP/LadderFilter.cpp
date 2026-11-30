@@ -7,26 +7,26 @@
 namespace Grain::DSP {
 
 auto LadderFilter::configure(
-    float sampleRate,
+    float sample_rate,
     float frequency,
     float resonance,
     float drive
 ) noexcept -> Result
 {
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0f ||
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
         !std::isfinite(frequency) || frequency <= 0.0f ||
-        frequency >= sampleRate * 0.5f ||
+        frequency >= sample_rate * 0.5f ||
         !std::isfinite(resonance) || resonance < 0.0f || resonance > 1.0f ||
         !std::isfinite(drive) || drive <= 0.0f) {
         return Result::InvalidArgument;
     }
 
-    const float previousSampleRate = sample_rate_;
-    const float previousFrequency = frequency_;
-    const float previousResonance = resonance_;
-    const float previousDrive = drive_;
+    const float previous_sample_rate = sample_rate_;
+    const float previous_frequency = frequency_;
+    const float previous_resonance = resonance_;
+    const float previous_drive = drive_;
 
-    sample_rate_ = sampleRate;
+    sample_rate_ = sample_rate;
     frequency_ = frequency;
     resonance_ = resonance;
     drive_ = drive;
@@ -34,10 +34,10 @@ auto LadderFilter::configure(
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        sample_rate_ = previousSampleRate;
-        frequency_ = previousFrequency;
-        resonance_ = previousResonance;
-        drive_ = previousDrive;
+        sample_rate_ = previous_sample_rate;
+        frequency_ = previous_frequency;
+        resonance_ = previous_resonance;
+        drive_ = previous_drive;
         return result;
     }
 
@@ -46,8 +46,7 @@ auto LadderFilter::configure(
 }
 
 
-auto LadderFilter::updateCoefficients() noexcept -> Result
-{
+auto LadderFilter::updateCoefficients() noexcept -> Result {
     if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0f ||
         !std::isfinite(frequency_) || frequency_ <= 0.0f ||
         frequency_ >= sample_rate_ * 0.5f) {
@@ -73,12 +72,11 @@ auto LadderFilter::updateCoefficients() noexcept -> Result
 }
 
 
-auto LadderFilter::process(float input) noexcept -> float
-{
+auto LadderFilter::process(float input) noexcept -> float {
     const float feedback = 4.0f * resonance_ * state_4_;
-    const float drivenInput = std::tanh(input * drive_ - feedback);
+    const float driven_input = std::tanh(input * drive_ - feedback);
 
-    state_1_ += coefficient_ * (drivenInput - state_1_);
+    state_1_ += coefficient_ * (driven_input - state_1_);
 
     const float stage1 = std::tanh(state_1_);
     state_2_ += coefficient_ * (stage1 - state_2_);
@@ -93,8 +91,7 @@ auto LadderFilter::process(float input) noexcept -> float
 }
 
 
-void LadderFilter::reset() noexcept
-{
+void LadderFilter::reset() noexcept {
     state_1_ = 0.0f;
     state_2_ = 0.0f;
     state_3_ = 0.0f;
@@ -102,21 +99,20 @@ void LadderFilter::reset() noexcept
 }
 
 
-auto LadderFilter::setFrequency(float frequency) noexcept -> Result
-{
+auto LadderFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
         frequency >= sample_rate_ * 0.5f) {
         return Result::InvalidArgument;
     }
 
-    const float previousFrequency = frequency_;
+    const float previous_frequency = frequency_;
     frequency_ = frequency;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        frequency_ = previousFrequency;
+        frequency_ = previous_frequency;
         return result;
     }
 
@@ -124,8 +120,7 @@ auto LadderFilter::setFrequency(float frequency) noexcept -> Result
 }
 
 
-auto LadderFilter::setResonance(float resonance) noexcept -> Result
-{
+auto LadderFilter::setResonance(float resonance) noexcept -> Result {
     if (!std::isfinite(resonance) || resonance < 0.0f || resonance > 1.0f) {
         return Result::InvalidArgument;
     }
@@ -135,8 +130,7 @@ auto LadderFilter::setResonance(float resonance) noexcept -> Result
 }
 
 
-auto LadderFilter::setDrive(float drive) noexcept -> Result
-{
+auto LadderFilter::setDrive(float drive) noexcept -> Result {
     if (!std::isfinite(drive) || drive <= 0.0f) {
         return Result::InvalidArgument;
     }
@@ -146,20 +140,17 @@ auto LadderFilter::setDrive(float drive) noexcept -> Result
 }
 
 
-auto LadderFilter::frequency() const noexcept -> float
-{
+auto LadderFilter::frequency() const noexcept -> float {
     return frequency_;
 }
 
 
-auto LadderFilter::resonance() const noexcept -> float
-{
+auto LadderFilter::resonance() const noexcept -> float {
     return resonance_;
 }
 
 
-auto LadderFilter::drive() const noexcept -> float
-{
+auto LadderFilter::drive() const noexcept -> float {
     return drive_;
 }
 

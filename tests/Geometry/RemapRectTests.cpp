@@ -291,20 +291,20 @@ TEST_CASE("RemapRect inverseMapX and inverseMapY reverse mapping",
 
     const RemapRectd remap{source, destination};
 
-    const double sourceX = 55.0;
-    const double sourceY = 125.0;
+    const double source_x = 55.0;
+    const double source_y = 125.0;
 
-    const double mappedX = remap.mapX(sourceX);
-    const double mappedY = remap.mapY(sourceY);
+    const double mapped_x = remap.mapX(source_x);
+    const double mapped_y = remap.mapY(source_y);
 
     REQUIRE_THAT(
-        remap.inverseMapX(mappedX),
-        WithinAbs(sourceX, 1e-12)
+        remap.inverseMapX(mapped_x),
+        WithinAbs(source_x, 1e-12)
     );
 
     REQUIRE_THAT(
-        remap.inverseMapY(mappedY),
-        WithinAbs(sourceY, 1e-12)
+        remap.inverseMapY(mapped_y),
+        WithinAbs(source_y, 1e-12)
     );
 }
 

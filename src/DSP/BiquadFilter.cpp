@@ -15,44 +15,44 @@ constexpr float kMaximumGainDB = 60.0f;
 
 auto BiquadFilter::configure(
     Type type,
-    float sampleRate,
+    float sample_rate,
     float frequency,
     float q,
-    float gainDB
+    float gain_db
 ) noexcept -> Result
 {
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0f ||
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
         !std::isfinite(frequency) || !std::isfinite(q) ||
-        !std::isfinite(gainDB)) {
+        !std::isfinite(gain_db)) {
         return Result::InvalidArgument;
     }
 
-    if (frequency < kMinimumFrequency || frequency >= sampleRate * 0.5f ||
-        q < kMinimumQ || std::abs(gainDB) > kMaximumGainDB ||
+    if (frequency < kMinimumFrequency || frequency >= sample_rate * 0.5f ||
+        q < kMinimumQ || std::abs(gain_db) > kMaximumGainDB ||
         type > Type::HighShelf) {
         return Result::InvalidArgument;
     }
 
-    const Type previousType = type_;
-    const float previousSampleRate = sample_rate_;
-    const float previousFrequency = frequency_;
-    const float previousQ = q_;
-    const float previousGainDB = gain_db_;
+    const Type previous_type = type_;
+    const float previous_sample_rate = sample_rate_;
+    const float previous_frequency = frequency_;
+    const float previous_q = q_;
+    const float previous_gain_db = gain_db_;
 
     type_ = type;
-    sample_rate_ = sampleRate;
+    sample_rate_ = sample_rate;
     frequency_ = frequency;
     q_ = q;
-    gain_db_ = gainDB;
+    gain_db_ = gain_db;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        type_ = previousType;
-        sample_rate_ = previousSampleRate;
-        frequency_ = previousFrequency;
-        q_ = previousQ;
-        gain_db_ = previousGainDB;
+        type_ = previous_type;
+        sample_rate_ = previous_sample_rate;
+        frequency_ = previous_frequency;
+        q_ = previous_q;
+        gain_db_ = previous_gain_db;
         return result;
     }
 
@@ -60,8 +60,7 @@ auto BiquadFilter::configure(
     return Result::Success;
 }
 
-auto BiquadFilter::setFrequency(float frequency) noexcept -> Result
-{
+auto BiquadFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
         frequency < kMinimumFrequency ||
         sample_rate_ <= 0.0f ||
@@ -69,58 +68,55 @@ auto BiquadFilter::setFrequency(float frequency) noexcept -> Result
         return Result::InvalidArgument;
     }
 
-    const float previousFrequency = frequency_;
+    const float previous_frequency = frequency_;
     frequency_ = frequency;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        frequency_ = previousFrequency;
+        frequency_ = previous_frequency;
     }
 
     return result;
 }
 
-auto BiquadFilter::setQ(float q) noexcept -> Result
-{
+auto BiquadFilter::setQ(float q) noexcept -> Result {
     if (!std::isfinite(q) || q < kMinimumQ || sample_rate_ <= 0.0f) {
         return Result::InvalidArgument;
     }
 
-    const float previousQ = q_;
+    const float previous_q = q_;
     q_ = q;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        q_ = previousQ;
+        q_ = previous_q;
     }
 
     return result;
 }
 
-auto BiquadFilter::setGainDB(float gainDB) noexcept -> Result
-{
-    if (!std::isfinite(gainDB) ||
-        std::abs(gainDB) > kMaximumGainDB ||
+auto BiquadFilter::setGainDB(float gain_db) noexcept -> Result {
+    if (!std::isfinite(gain_db) ||
+        std::abs(gain_db) > kMaximumGainDB ||
         sample_rate_ <= 0.0f) {
         return Result::InvalidArgument;
     }
 
-    const float previousGainDB = gain_db_;
-    gain_db_ = gainDB;
+    const float previous_gain_db = gain_db_;
+    gain_db_ = gain_db;
 
     const Result result = updateCoefficients();
 
     if (result != Result::Success) {
-        gain_db_ = previousGainDB;
+        gain_db_ = previous_gain_db;
     }
 
     return result;
 }
 
-auto BiquadFilter::process(float input) noexcept -> float
-{
+auto BiquadFilter::process(float input) noexcept -> float {
     const float output = b0_ * input + z1_;
 
     z1_ = b1_ * input - a1_ * output + z2_;
@@ -129,14 +125,12 @@ auto BiquadFilter::process(float input) noexcept -> float
     return output;
 }
 
-void BiquadFilter::reset() noexcept
-{
+void BiquadFilter::reset() noexcept {
     z1_ = 0.0f;
     z2_ = 0.0f;
 }
 
-auto BiquadFilter::updateCoefficients() noexcept -> Result
-{
+auto BiquadFilter::updateCoefficients() noexcept -> Result {
     if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0f ||
         !std::isfinite(frequency_) || frequency_ <= 0.0f ||
         frequency_ >= sample_rate_ * 0.5f ||
@@ -148,13 +142,13 @@ auto BiquadFilter::updateCoefficients() noexcept -> Result
     const float omega =
         2.0f * std::numbers::pi_v<float> * frequency_ / sample_rate_;
 
-    const float sinOmega = std::sin(omega);
-    const float cosOmega = std::cos(omega);
+    const float sin_omega = std::sin(omega);
+    const float cos_omega = std::cos(omega);
 
-    const float alpha = sinOmega / (2.0f * q_);
+    const float alpha = sin_omega / (2.0f * q_);
     const float A = std::pow(10.0f, gain_db_ / 40.0f);
 
-    if (!std::isfinite(sinOmega) || !std::isfinite(cosOmega) ||
+    if (!std::isfinite(sin_omega) || !std::isfinite(cos_omega) ||
         !std::isfinite(alpha) || !std::isfinite(A) || A <= 0.0f) {
         return Result::InvalidArgument;
     }
@@ -168,20 +162,20 @@ auto BiquadFilter::updateCoefficients() noexcept -> Result
 
     switch (type_) {
         case Type::LowPass:
-            b0 = (1.0f - cosOmega) * 0.5f;
-            b1 = 1.0f - cosOmega;
-            b2 = (1.0f - cosOmega) * 0.5f;
+            b0 = (1.0f - cos_omega) * 0.5f;
+            b1 = 1.0f - cos_omega;
+            b2 = (1.0f - cos_omega) * 0.5f;
             a0 = 1.0f + alpha;
-            a1 = -2.0f * cosOmega;
+            a1 = -2.0f * cos_omega;
             a2 = 1.0f - alpha;
             break;
 
         case Type::HighPass:
-            b0 = (1.0f + cosOmega) * 0.5f;
-            b1 = -(1.0f + cosOmega);
-            b2 = (1.0f + cosOmega) * 0.5f;
+            b0 = (1.0f + cos_omega) * 0.5f;
+            b1 = -(1.0f + cos_omega);
+            b2 = (1.0f + cos_omega) * 0.5f;
             a0 = 1.0f + alpha;
-            a1 = -2.0f * cosOmega;
+            a1 = -2.0f * cos_omega;
             a2 = 1.0f - alpha;
             break;
 
@@ -190,65 +184,65 @@ auto BiquadFilter::updateCoefficients() noexcept -> Result
             b1 = 0.0f;
             b2 = -alpha;
             a0 = 1.0f + alpha;
-            a1 = -2.0f * cosOmega;
+            a1 = -2.0f * cos_omega;
             a2 = 1.0f - alpha;
             break;
 
         case Type::Notch:
             b0 = 1.0f;
-            b1 = -2.0f * cosOmega;
+            b1 = -2.0f * cos_omega;
             b2 = 1.0f;
             a0 = 1.0f + alpha;
-            a1 = -2.0f * cosOmega;
+            a1 = -2.0f * cos_omega;
             a2 = 1.0f - alpha;
             break;
 
         case Type::Peak:
             b0 = 1.0f + alpha * A;
-            b1 = -2.0f * cosOmega;
+            b1 = -2.0f * cos_omega;
             b2 = 1.0f - alpha * A;
             a0 = 1.0f + alpha / A;
-            a1 = -2.0f * cosOmega;
+            a1 = -2.0f * cos_omega;
             a2 = 1.0f - alpha / A;
             break;
 
         case Type::LowShelf: {
-            const float shelfTerm =
+            const float shelf_term =
                 (A + 1.0f / A) * (1.0f / q_ - 1.0f) + 2.0f;
 
-            if (!std::isfinite(shelfTerm) || shelfTerm < 0.0f) {
+            if (!std::isfinite(shelf_term) || shelf_term < 0.0f) {
                 return Result::InvalidArgument;
             }
 
-            const float shelfAlpha = sinOmega * 0.5f * std::sqrt(shelfTerm);
-            const float beta = 2.0f * std::sqrt(A) * shelfAlpha;
+            const float shelf_alpha = sin_omega * 0.5f * std::sqrt(shelf_term);
+            const float beta = 2.0f * std::sqrt(A) * shelf_alpha;
 
-            b0 = A * ((A + 1.0f) - (A - 1.0f) * cosOmega + beta);
-            b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * cosOmega);
-            b2 = A * ((A + 1.0f) - (A - 1.0f) * cosOmega - beta);
-            a0 = (A + 1.0f) + (A - 1.0f) * cosOmega + beta;
-            a1 = -2.0f * ((A - 1.0f) + (A + 1.0f) * cosOmega);
-            a2 = (A + 1.0f) + (A - 1.0f) * cosOmega - beta;
+            b0 = A * ((A + 1.0f) - (A - 1.0f) * cos_omega + beta);
+            b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * cos_omega);
+            b2 = A * ((A + 1.0f) - (A - 1.0f) * cos_omega - beta);
+            a0 = (A + 1.0f) + (A - 1.0f) * cos_omega + beta;
+            a1 = -2.0f * ((A - 1.0f) + (A + 1.0f) * cos_omega);
+            a2 = (A + 1.0f) + (A - 1.0f) * cos_omega - beta;
             break;
         }
 
         case Type::HighShelf: {
-            const float shelfTerm =
+            const float shelf_term =
                 (A + 1.0f / A) * (1.0f / q_ - 1.0f) + 2.0f;
 
-            if (!std::isfinite(shelfTerm) || shelfTerm < 0.0f) {
+            if (!std::isfinite(shelf_term) || shelf_term < 0.0f) {
                 return Result::InvalidArgument;
             }
 
-            const float shelfAlpha = sinOmega * 0.5f * std::sqrt(shelfTerm);
-            const float beta = 2.0f * std::sqrt(A) * shelfAlpha;
+            const float shelf_alpha = sin_omega * 0.5f * std::sqrt(shelf_term);
+            const float beta = 2.0f * std::sqrt(A) * shelf_alpha;
 
-            b0 = A * ((A + 1.0f) + (A - 1.0f) * cosOmega + beta);
-            b1 = -2.0f * A * ((A - 1.0f) + (A + 1.0f) * cosOmega);
-            b2 = A * ((A + 1.0f) + (A - 1.0f) * cosOmega - beta);
-            a0 = (A + 1.0f) - (A - 1.0f) * cosOmega + beta;
-            a1 = 2.0f * ((A - 1.0f) - (A + 1.0f) * cosOmega);
-            a2 = (A + 1.0f) - (A - 1.0f) * cosOmega - beta;
+            b0 = A * ((A + 1.0f) + (A - 1.0f) * cos_omega + beta);
+            b1 = -2.0f * A * ((A - 1.0f) + (A + 1.0f) * cos_omega);
+            b2 = A * ((A + 1.0f) + (A - 1.0f) * cos_omega - beta);
+            a0 = (A + 1.0f) - (A - 1.0f) * cos_omega + beta;
+            a1 = 2.0f * ((A - 1.0f) - (A + 1.0f) * cos_omega);
+            a2 = (A + 1.0f) - (A - 1.0f) * cos_omega - beta;
             break;
         }
 
@@ -263,25 +257,25 @@ auto BiquadFilter::updateCoefficients() noexcept -> Result
         return Result::InvalidArgument;
     }
 
-    const float inverseA0 = 1.0f / a0;
+    const float inverse_a0 = 1.0f / a0;
 
-    const float normalizedB0 = b0 * inverseA0;
-    const float normalizedB1 = b1 * inverseA0;
-    const float normalizedB2 = b2 * inverseA0;
-    const float normalizedA1 = a1 * inverseA0;
-    const float normalizedA2 = a2 * inverseA0;
+    const float normalized_b0 = b0 * inverse_a0;
+    const float normalized_b1 = b1 * inverse_a0;
+    const float normalized_b2 = b2 * inverse_a0;
+    const float normalized_a1 = a1 * inverse_a0;
+    const float normalized_a2 = a2 * inverse_a0;
 
-    if (!std::isfinite(normalizedB0) || !std::isfinite(normalizedB1) ||
-        !std::isfinite(normalizedB2) || !std::isfinite(normalizedA1) ||
-        !std::isfinite(normalizedA2)) {
+    if (!std::isfinite(normalized_b0) || !std::isfinite(normalized_b1) ||
+        !std::isfinite(normalized_b2) || !std::isfinite(normalized_a1) ||
+        !std::isfinite(normalized_a2)) {
         return Result::InvalidArgument;
     }
 
-    b0_ = normalizedB0;
-    b1_ = normalizedB1;
-    b2_ = normalizedB2;
-    a1_ = normalizedA1;
-    a2_ = normalizedA2;
+    b0_ = normalized_b0;
+    b1_ = normalized_b1;
+    b2_ = normalized_b2;
+    a1_ = normalized_a1;
+    a2_ = normalized_a2;
 
     return Result::Success;
 }

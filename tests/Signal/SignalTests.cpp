@@ -89,11 +89,11 @@ TEST_CASE("Signal channel read and write", "[Signal][Channel]")
 
     SECTION("supports empty ranges at the end of a channel")
     {
-        const std::span<float> emptyRead;
-        const std::span<const float> emptyWrite;
+        const std::span<float> empty_read;
+        const std::span<const float> empty_write;
 
-        REQUIRE(signal.readChannel(0, 5, emptyRead) == Result::Success);
-        REQUIRE(signal.writeChannel(0, 5, emptyWrite) == Result::Success);
+        REQUIRE(signal.readChannel(0, 5, empty_read) == Result::Success);
+        REQUIRE(signal.writeChannel(0, 5, empty_write) == Result::Success);
     }
 }
 

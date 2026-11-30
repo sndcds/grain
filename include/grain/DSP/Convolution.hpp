@@ -12,7 +12,7 @@ namespace Grain {
 
 struct ConvolutionConfiguration {
     /// Number of samples processed per partition.
-    std::size_t partitionSize = 1024;
+    std::size_t partition_size = 1024;
 
     /// FFT backend used for the convolution.
     FFTBackendType backend = FFTBackendType::Automatic;
@@ -25,7 +25,7 @@ public:
      * Computes the full linear convolution of two real-valued signals.
      *
      * The result length is:
-     * input.size() + impulseResponse.size() - 1
+     * input.size() + impulse_response.size() - 1
      *
      * The output vector is replaced with the result.
      *
@@ -36,7 +36,7 @@ public:
     [[nodiscard]]
     static auto process(
         std::span<const float> input,
-        std::span<const float> impulseResponse,
+        std::span<const float> impulse_response,
         std::vector<float>& output,
         const ConvolutionConfiguration& configuration = {}
     ) noexcept -> Result;

@@ -14,14 +14,14 @@ public:
         const SpectralContext& context
     ) noexcept -> Result override
     {
-        ++processedFrames;
-        lastFrameIndex = context.frameIndex;
+        ++processed_frames;
+        last_frame_index = context.frame_index;
 
         return partials.scale(0.5f);
     }
 
-    std::size_t processedFrames = 0;
-    std::size_t lastFrameIndex = 0;
+    std::size_t processed_frames = 0;
+    std::size_t last_frame_index = 0;
 };
 
 
@@ -35,11 +35,11 @@ TEST_CASE("SpectralEffect modifies a spectrum", "[DSP][SpectralEffect]")
     TestSpectralEffect effect;
 
     const SpectralContext context{
-        .sampleRate = 48000.0f,
-        .fftSize = 8,
-        .hopSize = 2,
-        .frameIndex = 3,
-        .frameStartSample = 6
+        .sample_rate = 48000.0f,
+        .fft_size = 8,
+        .hop_size = 2,
+        .frame_index = 3,
+        .frame_start_sample = 6
     };
 
     REQUIRE(effect.process(*partials, context) == Result::Success);
@@ -47,8 +47,8 @@ TEST_CASE("SpectralEffect modifies a spectrum", "[DSP][SpectralEffect]")
     REQUIRE(partials->spectrum()[1].real() == 2.0f);
     REQUIRE(partials->spectrum()[1].imag() == 1.0f);
 
-    REQUIRE(effect.processedFrames == 1);
-    REQUIRE(effect.lastFrameIndex == 3);
+    REQUIRE(effect.processed_frames == 1);
+    REQUIRE(effect.last_frame_index == 3);
 }
 
 } // namespace Grain::DSP::Tests

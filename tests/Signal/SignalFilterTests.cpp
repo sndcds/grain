@@ -60,17 +60,17 @@ TEST_CASE("SignalFilter processes a selected channel range", "[Signal][SignalFil
     REQUIRE(output.sampleRate() == 48000);
     REQUIRE(output.sampleType() == SignalSampleType::Float32);
 
-    std::array<float, 4> outputSamples {};
-    REQUIRE(output.readChannel(0, 0, outputSamples) == Result::Success);
+    std::array<float, 4> output_samples {};
+    REQUIRE(output.readChannel(0, 0, output_samples) == Result::Success);
 
-    REQUIRE(outputSamples[0] == Catch::Approx(0.6f).margin(0.0001f));
-    REQUIRE(outputSamples[1] == Catch::Approx(0.8f).margin(0.0001f));
-    REQUIRE(outputSamples[2] == Catch::Approx(1.0f).margin(0.0001f));
-    REQUIRE(outputSamples[3] == Catch::Approx(1.2f).margin(0.0001f));
+    REQUIRE(output_samples[0] == Catch::Approx(0.6f).margin(0.0001f));
+    REQUIRE(output_samples[1] == Catch::Approx(0.8f).margin(0.0001f));
+    REQUIRE(output_samples[2] == Catch::Approx(1.0f).margin(0.0001f));
+    REQUIRE(output_samples[3] == Catch::Approx(1.2f).margin(0.0001f));
 
-    std::array<float, 8> originalSamples {};
-    REQUIRE(input.readChannel(1, 0, originalSamples) == Result::Success);
-    REQUIRE(originalSamples == channel1);
+    std::array<float, 8> original_samples {};
+    REQUIRE(input.readChannel(1, 0, original_samples) == Result::Success);
+    REQUIRE(original_samples == channel1);
 }
 
 
@@ -112,8 +112,8 @@ TEST_CASE("SignalFilter preserves existing output on failure", "[Signal][SignalF
     Signal output;
     REQUIRE(output.configure(1, 44100, 2, SignalSampleType::Float32) == 0);
 
-    constexpr std::array<float, 2> originalOutput { 0.25f, 0.75f };
-    REQUIRE(output.writeChannel(0, 0, originalOutput) == Result::Success);
+    constexpr std::array<float, 2> original_output { 0.25f, 0.75f };
+    REQUIRE(output.writeChannel(0, 0, original_output) == Result::Success);
 
     GainFilter filter;
 
@@ -130,9 +130,9 @@ TEST_CASE("SignalFilter preserves existing output on failure", "[Signal][SignalF
     REQUIRE(output.sampleRate() == 44100);
     REQUIRE(output.sampleCount() == 2);
 
-    std::array<float, 2> actualOutput {};
-    REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
-    REQUIRE(actualOutput == originalOutput);
+    std::array<float, 2> actual_output {};
+    REQUIRE(output.readChannel(0, 0, actual_output) == Result::Success);
+    REQUIRE(actual_output == original_output);
 }
 
 
@@ -173,23 +173,23 @@ TEST_CASE("SignalFilter processes a Signal through FormantFilter", "[Signal][Sig
     REQUIRE(output.sampleRate() == 48000);
     REQUIRE(output.sampleType() == SignalSampleType::Float32);
 
-    std::array<float, 128> actualOutput {};
-    REQUIRE(output.readChannel(0, 0, actualOutput) == Result::Success);
+    std::array<float, 128> actual_output {};
+    REQUIRE(output.readChannel(0, 0, actual_output) == Result::Success);
 
-    DSP::FormantFilter referenceFilter;
-    REQUIRE(referenceFilter.configure(48000.0f, formants) == Result::Success);
+    DSP::FormantFilter reference_filter;
+    REQUIRE(reference_filter.configure(48000.0f, formants) == Result::Success);
 
-    for (std::size_t index = 0; index < actualOutput.size(); ++index) {
-        const float expected = referenceFilter.process(channel1[index + 32]);
+    for (std::size_t index = 0; index < actual_output.size(); ++index) {
+        const float expected = reference_filter.process(channel1[index + 32]);
 
-        REQUIRE(std::isfinite(actualOutput[index]));
-        REQUIRE(actualOutput[index] == expected);
+        REQUIRE(std::isfinite(actual_output[index]));
+        REQUIRE(actual_output[index] == expected);
     }
 
     // The original input must remain unchanged.
-    std::array<float, 256> unchangedChannel {};
-    REQUIRE(input.readChannel(1, 0, unchangedChannel) == Result::Success);
-    REQUIRE(unchangedChannel == channel1);
+    std::array<float, 256> unchanged_channel {};
+    REQUIRE(input.readChannel(1, 0, unchanged_channel) == Result::Success);
+    REQUIRE(unchanged_channel == channel1);
 }
 
 } // namespace Grain::SignalFilterTests

@@ -15,18 +15,18 @@ class ConvolutionStream::Impl {
 public:
     Impl(
         std::unique_ptr<FFT> fft,
-        std::size_t partitionSize,
-        std::size_t binCount
+        std::size_t partition_size,
+        std::size_t bin_count
     )
         : fft_(std::move(fft)),
-          partition_size_(partitionSize),
-          bin_count_(binCount),
-          input_partition_(partitionSize, 0.0f),
-          output_partition_(partitionSize, 0.0f),
-          overlap_(partitionSize, 0.0f),
-          spectrum_buffer_(binCount),
-          time_buffer_(partitionSize * 2, 0.0f),
-          inverse_buffer_(partitionSize * 2, 0.0f) {
+          partition_size_(partition_size),
+          bin_count_(bin_count),
+          input_partition_(partition_size, 0.0f),
+          output_partition_(partition_size, 0.0f),
+          overlap_(partition_size, 0.0f),
+          spectrum_buffer_(bin_count),
+          time_buffer_(partition_size * 2, 0.0f),
+          inverse_buffer_(partition_size * 2, 0.0f) {
     }
 
     void reset() noexcept {
@@ -50,22 +50,22 @@ public:
         finished_ = false;
     }
 
-    auto processPartition(std::size_t validOutputSamples) noexcept -> Result {
+    auto processPartition(std::size_t valid_output_samples) noexcept -> Result {
         if (impulse_partition_count_ == 0 ||
-            validOutputSamples > partition_size_) {
+            valid_output_samples > partition_size_) {
             return Result::InvalidArgument;
         }
 
         // Transform the current input partition.
-        const std::size_t writeOffset =
+        const std::size_t write_offset =
             input_spectrum_write_index_ * bin_count_;
 
-        std::span<std::complex<float>> inputSpectrum(
-            input_spectra_.data() + writeOffset,
+        std::span<std::complex<float>> input_spectrum(
+            input_spectra_.data() + write_offset,
             bin_count_
         );
 
-        Result result = fft_->forward(time_buffer_, inputSpectrum);
+        Result result = fft_->forward(time_buffer_, input_spectrum);
 
         if (result != Result::Success) {
             return result;
@@ -75,22 +75,22 @@ public:
         std::fill(spectrum_buffer_.begin(), spectrum_buffer_.end(),
                   std::complex<float>{});
 
-        for (std::size_t partitionIndex = 0;
-             partitionIndex < impulse_partition_count_;
-             ++partitionIndex) {
-
-            const std::size_t historyIndex =
+        for (std::size_t partition_index = 0;
+             partition_index < impulse_partition_count_;
+             ++partition_index
+        ) {
+            const std::size_t history_index =
                 (input_spectrum_write_index_ +
                  impulse_partition_count_ -
-                 partitionIndex) % impulse_partition_count_;
+                 partition_index) % impulse_partition_count_;
 
-            const std::size_t inputOffset = historyIndex * bin_count_;
-            const std::size_t impulseOffset = partitionIndex * bin_count_;
+            const std::size_t input_offset = history_index * bin_count_;
+            const std::size_t impulse_offset = partition_index * bin_count_;
 
-            for (std::size_t binIndex = 0; binIndex < bin_count_; ++binIndex) {
-                spectrum_buffer_[binIndex] +=
-                    input_spectra_[inputOffset + binIndex] *
-                    impulse_spectra_[impulseOffset + binIndex];
+            for (std::size_t bin_index = 0; bin_index < bin_count_; ++bin_index) {
+                spectrum_buffer_[bin_index] +=
+                    input_spectra_[input_offset + bin_index] *
+                    impulse_spectra_[impulse_offset + bin_index];
             }
         }
 
@@ -102,21 +102,21 @@ public:
         }
 
         // Overlap-add.
-        for (std::size_t sampleIndex = 0;
-             sampleIndex < partition_size_;
-             ++sampleIndex) {
+        for (std::size_t sample_index = 0;
+             sample_index < partition_size_;
+             ++sample_index
+        ) {
+            output_partition_[sample_index] =
+                inverse_buffer_[sample_index] + overlap_[sample_index];
 
-            output_partition_[sampleIndex] =
-                inverse_buffer_[sampleIndex] + overlap_[sampleIndex];
-
-            overlap_[sampleIndex] =
-                inverse_buffer_[partition_size_ + sampleIndex];
+            overlap_[sample_index] =
+                inverse_buffer_[partition_size_ + sample_index];
         }
 
         output_read_index_ = 0;
-        output_available_ = validOutputSamples;
+        output_available_ = valid_output_samples;
 
-        output_samples_generated_ += validOutputSamples;
+        output_samples_generated_ += valid_output_samples;
 
         // Advance the circular input-spectrum history.
         input_spectrum_write_index_ =
@@ -130,27 +130,27 @@ public:
 
     void copyPendingOutput(
         std::span<float> output,
-        std::size_t& outputOffset
+        std::size_t& output_offset
     ) noexcept {
-        const std::size_t copyCount = std::min(
+        const std::size_t copy_count = std::min(
             output_available_,
-            output.size() - outputOffset
+            output.size() - output_offset
         );
 
-        if (copyCount == 0) {
+        if (copy_count == 0) {
             return;
         }
 
         std::copy_n(
             output_partition_.data() + output_read_index_,
-            copyCount,
-            output.data() + outputOffset
+            copy_count,
+            output.data() + output_offset
         );
 
-        output_read_index_ += copyCount;
-        output_available_ -= copyCount;
-        outputOffset += copyCount;
-        output_samples_total_ += copyCount;
+        output_read_index_ += copy_count;
+        output_available_ -= copy_count;
+        output_offset += copy_count;
+        output_samples_total_ += copy_count;
 
         if (output_available_ == 0) {
             output_read_index_ = 0;
@@ -202,7 +202,7 @@ ConvolutionStream::~ConvolutionStream() = default;
 
 ConvolutionStream::ConvolutionStream(ConvolutionStream&&) noexcept = default;
 
-auto ConvolutionStream::operator=(ConvolutionStream&&) noexcept
+auto ConvolutionStream::operator = (ConvolutionStream&&) noexcept
     -> ConvolutionStream& = default;
 
 
@@ -213,30 +213,30 @@ auto ConvolutionStream::create(
 
     output.reset();
 
-    if (configuration.partitionSize == 0 ||
-        configuration.partitionSize > std::numeric_limits<std::size_t>::max() / 2) {
+    if (configuration.partition_size == 0 ||
+        configuration.partition_size > std::numeric_limits<std::size_t>::max() / 2) {
         return Result::InvalidArgument;
     }
 
     try {
-        FFTConfiguration fftConfiguration;
-        fftConfiguration.size = configuration.partitionSize * 2;
-        fftConfiguration.backend = configuration.backend;
+        FFTConfiguration fft_configuration;
+        fft_configuration.size = configuration.partition_size * 2;
+        fft_configuration.backend = configuration.backend;
 
         std::unique_ptr<FFT> fft;
 
-        const Result fftResult = FFT::create(fftConfiguration, fft);
+        const Result fftResult = FFT::create(fft_configuration, fft);
 
         if (fftResult != Result::Success) {
             return fftResult;
         }
 
-        const std::size_t binCount = fft->binCount();
+        const std::size_t bin_count = fft->binCount();
 
         std::unique_ptr<Impl> impl = std::make_unique<Impl>(
             std::move(fft),
-            configuration.partitionSize,
-            binCount
+            configuration.partition_size,
+            bin_count
         );
 
         output.reset(new ConvolutionStream(std::move(impl)));
@@ -256,44 +256,44 @@ auto ConvolutionStream::create(
 
 
 auto ConvolutionStream::setImpulseResponse(
-    std::span<const float> impulseResponse
+    std::span<const float> impulse_response
 ) noexcept -> Result {
 
     if (!impl_) {
         return Result::NotInitialized;
     }
 
-    if (impulseResponse.empty()) {
+    if (impulse_response.empty()) {
         return Result::InvalidArgument;
     }
 
     try {
-        const std::size_t partitionCount =
-            1 + (impulseResponse.size() - 1) / impl_->partition_size_;
+        const std::size_t partition_count =
+            1 + ((impulse_response.size() - 1) / impl_->partition_size_);
 
-        const std::size_t binCount = impl_->bin_count_;
+        const std::size_t bin_count = impl_->bin_count_;
 
         const std::vector<std::complex<float>> storage;
 
-        if (partitionCount > storage.max_size() / binCount) {
+        if (partition_count > storage.max_size() / bin_count) {
             return Result::InvalidArgument;
         }
 
-        const std::size_t spectrumSize = partitionCount * binCount;
+        const std::size_t spectrum_size = partition_count * bin_count;
 
-        std::vector<std::complex<float>> impulseSpectra(spectrumSize);
-        std::vector<std::complex<float>> inputSpectra(spectrumSize);
+        std::vector<std::complex<float>> impulse_spectra(spectrum_size);
+        std::vector<std::complex<float>> input_spectra(spectrum_size);
 
-        for (std::size_t partitionIndex = 0;
-             partitionIndex < partitionCount;
-             ++partitionIndex) {
+        for (std::size_t partition_index = 0;
+             partition_index < partition_count;
+             ++partition_index
+        ) {
+            const std::size_t input_offset =
+                partition_index * impl_->partition_size_;
 
-            const std::size_t inputOffset =
-                partitionIndex * impl_->partition_size_;
-
-            const std::size_t sampleCount = std::min(
+            const std::size_t sample_count = std::min(
                 impl_->partition_size_,
-                impulseResponse.size() - inputOffset
+                impulse_response.size() - input_offset
             );
 
             std::fill(
@@ -303,14 +303,14 @@ auto ConvolutionStream::setImpulseResponse(
             );
 
             std::copy_n(
-                impulseResponse.data() + inputOffset,
-                sampleCount,
+                impulse_response.data() + input_offset,
+                sample_count,
                 impl_->time_buffer_.data()
             );
 
             std::span<std::complex<float>> spectrum(
-                impulseSpectra.data() + partitionIndex * binCount,
-                binCount
+                impulse_spectra.data() + partition_index * bin_count,
+                bin_count
             );
 
             const Result result = impl_->fft_->forward(
@@ -323,11 +323,11 @@ auto ConvolutionStream::setImpulseResponse(
             }
         }
 
-        impl_->impulse_spectra_.swap(impulseSpectra);
-        impl_->input_spectra_.swap(inputSpectra);
+        impl_->impulse_spectra_.swap(impulse_spectra);
+        impl_->input_spectra_.swap(input_spectra);
 
-        impl_->impulse_response_size_ = impulseResponse.size();
-        impl_->impulse_partition_count_ = partitionCount;
+        impl_->impulse_response_size_ = impulse_response.size();
+        impl_->impulse_partition_count_ = partition_count;
         impl_->impulse_response_set_ = true;
 
         impl_->reset();
@@ -349,12 +349,12 @@ auto ConvolutionStream::setImpulseResponse(
 auto ConvolutionStream::process(
     std::span<const float> input,
     std::span<float> output,
-    std::size_t& inputConsumed,
-    std::size_t& outputProduced
+    std::size_t& input_consumed,
+    std::size_t& output_produced
 ) noexcept -> Result {
 
-    inputConsumed = 0;
-    outputProduced = 0;
+    input_consumed = 0;
+    output_produced = 0;
 
     if (!impl_) {
         return Result::NotInitialized;
@@ -373,13 +373,13 @@ auto ConvolutionStream::process(
         return Result::InvalidArgument;
     }
 
-    std::size_t outputOffset = 0;
+    std::size_t output_offset = 0;
 
     while (true) {
         // First deliver any output left from the previous call.
-        impl_->copyPendingOutput(output, outputOffset);
+        impl_->copyPendingOutput(output, output_offset);
 
-        if (outputOffset == output.size()) {
+        if (output_offset == output.size()) {
             break;
         }
 
@@ -388,25 +388,25 @@ auto ConvolutionStream::process(
         }
 
         // No more input to consume.
-        if (inputConsumed == input.size()) {
+        if (input_consumed == input.size()) {
             break;
         }
 
         // Collect samples until one complete partition is available.
-        const std::size_t copyCount = std::min(
+        const std::size_t copy_count = std::min(
             impl_->partition_size_ - impl_->input_partition_fill_,
-            input.size() - inputConsumed
+            input.size() - input_consumed
         );
 
         std::copy_n(
-            input.data() + inputConsumed,
-            copyCount,
+            input.data() + input_consumed,
+            copy_count,
             impl_->input_partition_.data() + impl_->input_partition_fill_
         );
 
-        inputConsumed += copyCount;
-        impl_->input_partition_fill_ += copyCount;
-        impl_->input_samples_total_ += copyCount;
+        input_consumed += copy_count;
+        impl_->input_partition_fill_ += copy_count;
+        impl_->input_samples_total_ += copy_count;
 
         if (impl_->input_partition_fill_ < impl_->partition_size_) {
             break;
@@ -433,7 +433,7 @@ auto ConvolutionStream::process(
         }
     }
 
-    outputProduced = outputOffset;
+    output_produced = output_offset;
 
     return Result::Success;
 }
@@ -441,11 +441,11 @@ auto ConvolutionStream::process(
 
 auto ConvolutionStream::finish(
     std::span<float> output,
-    std::size_t& outputProduced,
+    std::size_t& output_produced,
     bool& finished
 ) noexcept -> Result {
 
-    outputProduced = 0;
+    output_produced = 0;
     finished = false;
 
     if (!impl_) {
@@ -480,13 +480,13 @@ auto ConvolutionStream::finish(
         impl_->finish_started_ = true;
     }
 
-    std::size_t outputOffset = 0;
+    std::size_t output_offset = 0;
 
-    while (outputOffset < output.size()) {
+    while (output_offset < output.size()) {
         // Deliver any output already waiting.
-        impl_->copyPendingOutput(output, outputOffset);
+        impl_->copyPendingOutput(output, output_offset);
 
-        if (outputOffset == output.size()) {
+        if (output_offset == output.size()) {
             break;
         }
 
@@ -525,19 +525,19 @@ auto ConvolutionStream::finish(
         const std::size_t remainingSamples =
             impl_->finish_target_samples_ - impl_->output_samples_generated_;
 
-        const std::size_t validOutputSamples = std::min(
+        const std::size_t valid_output_samples = std::min(
             impl_->partition_size_,
             remainingSamples
         );
 
-        const Result result = impl_->processPartition(validOutputSamples);
+        const Result result = impl_->processPartition(valid_output_samples);
 
         if (result != Result::Success) {
             return result;
         }
     }
 
-    outputProduced = outputOffset;
+    output_produced = output_offset;
 
     impl_->finished_ =
         impl_->output_samples_total_ == impl_->finish_target_samples_ &&

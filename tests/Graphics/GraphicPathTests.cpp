@@ -12,12 +12,12 @@ using namespace Grain;
 
 namespace {
 
-constexpr double epsilon = 1e-9;
+constexpr double kEpsilon = 1e-9;
 
 void requirePoint(
     const Vec2d& actual,
     const Vec2d& expected,
-    double tolerance = epsilon
+    double tolerance = kEpsilon
 )
 {
     REQUIRE_THAT(
@@ -34,7 +34,7 @@ void requirePoint(
 void requireRect(
     const Rectd& actual,
     const Rectd& expected,
-    double tolerance = epsilon
+    double tolerance = kEpsilon
 )
 {
     REQUIRE_THAT(
@@ -61,7 +61,7 @@ void requireRect(
 } // namespace
 
 //------------------------------------------------------------------------------
-// State
+//  State
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -79,7 +79,7 @@ TEST_CASE(
     REQUIRE(path.bezierSegmentResolution() == 20);
     REQUIRE_THAT(
         path.length(),
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 }
 
@@ -127,7 +127,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Point access
+//  Point access
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -191,13 +191,13 @@ TEST_CASE(
 
     path.addPoint(10.0, 20.0);
 
-    const GraphicPath& constPath = path;
+    const GraphicPath& const_path = path;
 
     const auto* point =
-        constPath.pointPtrAtIndex(0);
+        const_path.pointPtrAtIndex(0);
 
     const auto* last =
-        constPath.lastPointPtr();
+        const_path.lastPointPtr();
 
     REQUIRE(point != nullptr);
     REQUIRE(last != nullptr);
@@ -214,7 +214,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Point insertion
+//  Point insertion
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -384,7 +384,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Left/right points
+//  Left/right points
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -448,7 +448,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Point by angle
+//  Point by angle
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -548,7 +548,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Bézier creation
+//  Bézier creation
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -681,7 +681,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// addBezier
+//  addBezier
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -743,7 +743,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Quadratic Bézier
+//  Quadratic Bézier
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -809,7 +809,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Smooth Bézier
+//  Smooth Bézier
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -884,7 +884,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Smooth quadratic Bézier
+//  Smooth quadratic Bézier
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -928,7 +928,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Control points
+//  Control points
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -993,7 +993,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Geometry
+//  Geometry
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1046,7 +1046,7 @@ TEST_CASE(
 
     REQUIRE_THAT(
         area,
-        Catch::Matchers::WithinAbs(100.0, epsilon)
+        Catch::Matchers::WithinAbs(100.0, kEpsilon)
     );
 
     requirePoint(
@@ -1073,7 +1073,7 @@ TEST_CASE(
 
     REQUIRE_THAT(
         area,
-        Catch::Matchers::WithinAbs(50.0, epsilon)
+        Catch::Matchers::WithinAbs(50.0, kEpsilon)
     );
 
     requirePoint(
@@ -1102,7 +1102,7 @@ TEST_CASE(
 
     REQUIRE_THAT(
         area,
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 
     requirePoint(
@@ -1129,7 +1129,7 @@ TEST_CASE(
 
     REQUIRE_THAT(
         area,
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 
     requirePoint(
@@ -1218,7 +1218,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Length
+//  Length
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1303,7 +1303,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Transform
+//  Transform
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1452,7 +1452,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Projection
+//  Projection
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1518,7 +1518,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Split
+//  Split
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1542,11 +1542,11 @@ TEST_CASE(
     REQUIRE(split.valid);
     REQUIRE_THAT(
         split.start,
-        Catch::Matchers::WithinAbs(0.25, epsilon)
+        Catch::Matchers::WithinAbs(0.25, kEpsilon)
     );
     REQUIRE_THAT(
         split.end,
-        Catch::Matchers::WithinAbs(0.75, epsilon)
+        Catch::Matchers::WithinAbs(0.75, kEpsilon)
     );
 
     REQUIRE(split.start_index == 0);
@@ -1554,12 +1554,12 @@ TEST_CASE(
 
     REQUIRE_THAT(
         split.t0,
-        Catch::Matchers::WithinAbs(0.25, epsilon)
+        Catch::Matchers::WithinAbs(0.25, kEpsilon)
     );
 
     REQUIRE_THAT(
         split.t1,
-        Catch::Matchers::WithinAbs(0.75, epsilon)
+        Catch::Matchers::WithinAbs(0.75, kEpsilon)
     );
 }
 
@@ -1589,12 +1589,12 @@ TEST_CASE(
 
     REQUIRE_THAT(
         split.t0,
-        Catch::Matchers::WithinAbs(0.5, epsilon)
+        Catch::Matchers::WithinAbs(0.5, kEpsilon)
     );
 
     REQUIRE_THAT(
         split.t1,
-        Catch::Matchers::WithinAbs(0.5, epsilon)
+        Catch::Matchers::WithinAbs(0.5, kEpsilon)
     );
 }
 
@@ -1620,22 +1620,22 @@ TEST_CASE(
 
     REQUIRE_THAT(
         split.start,
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 
     REQUIRE_THAT(
         split.end,
-        Catch::Matchers::WithinAbs(1.0, epsilon)
+        Catch::Matchers::WithinAbs(1.0, kEpsilon)
     );
 
     REQUIRE_THAT(
         split.t0,
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 
     REQUIRE_THAT(
         split.t1,
-        Catch::Matchers::WithinAbs(1.0, epsilon)
+        Catch::Matchers::WithinAbs(1.0, kEpsilon)
     );
 }
 
@@ -1699,7 +1699,7 @@ TEST_CASE(
 }
 
 //------------------------------------------------------------------------------
-// Clear / resolution
+//  Clear / resolution
 //------------------------------------------------------------------------------
 
 TEST_CASE(
@@ -1721,7 +1721,7 @@ TEST_CASE(
     REQUIRE(path.segmentCount() == 0);
     REQUIRE_THAT(
         path.length(),
-        Catch::Matchers::WithinAbs(0.0, epsilon)
+        Catch::Matchers::WithinAbs(0.0, kEpsilon)
     );
 }
 

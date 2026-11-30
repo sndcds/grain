@@ -106,7 +106,7 @@ TEST_CASE("LadderFilter reset clears its internal state", "[DSP][LadderFilter]")
         Result::Success
     );
 
-    const float firstOutput = filter.process(1.0f);
+    const float first_output = filter.process(1.0f);
 
     for (int index = 0; index < 32; ++index) {
         static_cast<void>(filter.process(0.0f));
@@ -114,48 +114,48 @@ TEST_CASE("LadderFilter reset clears its internal state", "[DSP][LadderFilter]")
 
     filter.reset();
 
-    const float resetOutput = filter.process(1.0f);
+    const float reset_output = filter.process(1.0f);
 
-    REQUIRE(resetOutput == Catch::Approx(firstOutput).margin(0.000001f));
+    REQUIRE(reset_output == Catch::Approx(first_output).margin(0.000001f));
 }
 
 
 TEST_CASE("LadderFilter block processing matches scalar processing", "[DSP][LadderFilter]")
 {
-    LadderFilter scalarFilter;
-    LadderFilter blockFilter;
+    LadderFilter scalar_filter;
+    LadderFilter block_filter;
 
     REQUIRE(
-        scalarFilter.configure(48000.0f, 1500.0f, 0.6f, 1.5f) ==
+        scalar_filter.configure(48000.0f, 1500.0f, 0.6f, 1.5f) ==
         Result::Success
     );
 
     REQUIRE(
-        blockFilter.configure(48000.0f, 1500.0f, 0.6f, 1.5f) ==
+        block_filter.configure(48000.0f, 1500.0f, 0.6f, 1.5f) ==
         Result::Success
     );
 
     std::array<float, 64> input {};
-    std::array<float, 64> scalarOutput {};
-    std::array<float, 64> blockOutput {};
+    std::array<float, 64> scalar_output {};
+    std::array<float, 64> block_output {};
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         input[index] = index == 0 ? 1.0f : 0.0f;
     }
 
     for (std::size_t index = 0; index < input.size(); ++index) {
-        scalarOutput[index] = scalarFilter.process(input[index]);
+        scalar_output[index] = scalar_filter.process(input[index]);
     }
 
     REQUIRE(
-        blockFilter.process(input, blockOutput) ==
+        block_filter.process(input, block_output) ==
         Result::Success
     );
 
     for (std::size_t index = 0; index < input.size(); ++index) {
         REQUIRE(
-            blockOutput[index] ==
-            Catch::Approx(scalarOutput[index]).margin(0.000001f)
+            block_output[index] ==
+            Catch::Approx(scalar_output[index]).margin(0.000001f)
         );
     }
 }

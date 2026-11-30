@@ -12,7 +12,7 @@ namespace Grain::Tests {
 namespace {
 
 //------------------------------------------------------------------------------
-// Test types
+//  Test types
 //------------------------------------------------------------------------------
 
 struct NonDefaultConstructible {
@@ -22,6 +22,7 @@ struct NonDefaultConstructible {
 
     int value;
 };
+
 
 struct MoveOnly {
     explicit MoveOnly(int value)
@@ -49,6 +50,7 @@ struct MoveOnly {
     int value;
 };
 
+
 struct NonCopyable {
     explicit NonCopyable(int value)
         : value(value) {
@@ -64,6 +66,7 @@ struct NonCopyable {
 
     int value;
 };
+
 
 struct ThrowingType {
     static int constructions_before_throw;
@@ -85,6 +88,7 @@ struct ThrowingType {
 };
 
 int ThrowingType::constructions_before_throw = 0;
+
 
 struct LifetimeCounter {
     static int alive;
@@ -128,6 +132,7 @@ int LifetimeCounter::alive = 0;
 int LifetimeCounter::constructed = 0;
 int LifetimeCounter::destroyed = 0;
 
+
 struct alignas(64) AlignedType {
     explicit AlignedType(int value)
         : value(value) {
@@ -138,8 +143,10 @@ struct alignas(64) AlignedType {
 
 } // namespace
 
+
+
 //------------------------------------------------------------------------------
-// int
+//  int
 //------------------------------------------------------------------------------
 
 TEST_CASE("List stores integers") {
@@ -159,8 +166,9 @@ TEST_CASE("List stores integers") {
     REQUIRE(list[2] == 30);
 }
 
+
 //------------------------------------------------------------------------------
-// std::string
+//  std::string
 //------------------------------------------------------------------------------
 
 TEST_CASE("List stores std::string") {
@@ -174,8 +182,9 @@ TEST_CASE("List stores std::string") {
     REQUIRE(list[1] == "Grain");
 }
 
+
 //------------------------------------------------------------------------------
-// Non-default-constructible
+//  Non-default-constructible
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports non-default-constructible types") {
@@ -187,8 +196,9 @@ TEST_CASE("List supports non-default-constructible types") {
     REQUIRE(list[0].value == 42);
 }
 
+
 //------------------------------------------------------------------------------
-// Move-only
+//  Move-only
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports move-only types") {
@@ -205,8 +215,9 @@ TEST_CASE("List supports move-only types") {
     REQUIRE(value.value == -1);
 }
 
+
 //------------------------------------------------------------------------------
-// Non-copyable
+//  Non-copyable
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports non-copyable types") {
@@ -223,8 +234,9 @@ TEST_CASE("List supports non-copyable types") {
     static_assert(!std::is_copy_assignable_v<List<NonCopyable> >);
 }
 
+
 //------------------------------------------------------------------------------
-// Throwing constructor
+//  Throwing constructor
 //------------------------------------------------------------------------------
 
 TEST_CASE("List preserves state when emplace_back throws") {
@@ -242,15 +254,16 @@ TEST_CASE("List preserves state when emplace_back throws") {
     REQUIRE_THROWS_AS(
         list.emplace_back(30),
         std::runtime_error
-        );
+    );
 
     REQUIRE(list.size() == 2);
     REQUIRE(list[0].value == 10);
     REQUIRE(list[1].value == 20);
 }
 
+
 //------------------------------------------------------------------------------
-// Copy construction
+//  Copy construction
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports copy construction") {
@@ -274,8 +287,9 @@ TEST_CASE("List supports copy construction") {
     REQUIRE(copy[0] == 100);
 }
 
+
 //------------------------------------------------------------------------------
-// Copy assignment
+//  Copy assignment
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports copy assignment") {
@@ -300,8 +314,9 @@ TEST_CASE("List supports copy assignment") {
     REQUIRE(source[0] == 1);
 }
 
+
 //------------------------------------------------------------------------------
-// Move construction
+//  Move construction
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports move construction") {
@@ -326,7 +341,7 @@ TEST_CASE("List supports move construction") {
 }
 
 //------------------------------------------------------------------------------
-// Move assignment
+//  Move assignment
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports move assignment") {
@@ -353,8 +368,9 @@ TEST_CASE("List supports move assignment") {
     REQUIRE(source.data() == nullptr);
 }
 
+
 //------------------------------------------------------------------------------
-// Reallocation
+//  Reallocation
 //------------------------------------------------------------------------------
 
 TEST_CASE("List reallocates while preserving elements") {
@@ -381,8 +397,9 @@ TEST_CASE("List reallocates while preserving elements") {
     REQUIRE(list[2] == 3);
 }
 
+
 //------------------------------------------------------------------------------
-// clear
+//  clear
 //------------------------------------------------------------------------------
 
 TEST_CASE("List clear destroys all elements") {
@@ -407,8 +424,9 @@ TEST_CASE("List clear destroys all elements") {
     REQUIRE(LifetimeCounter::alive == 0);
 }
 
+
 //------------------------------------------------------------------------------
-// pop_back
+//  pop_back
 //------------------------------------------------------------------------------
 
 TEST_CASE("List pop_back destroys the last element") {
@@ -436,8 +454,9 @@ TEST_CASE("List pop_back destroys the last element") {
     REQUIRE(LifetimeCounter::destroyed == 3);
 }
 
+
 //------------------------------------------------------------------------------
-// Range-for
+//  Range-for
 //------------------------------------------------------------------------------
 
 TEST_CASE("List supports range-for iteration") {
@@ -464,8 +483,9 @@ TEST_CASE("List supports range-for iteration") {
     REQUIRE(list[2] == 6);
 }
 
+
 //------------------------------------------------------------------------------
-// Alignment
+//  Alignment
 //------------------------------------------------------------------------------
 
 TEST_CASE("List correctly aligns over-aligned elements") {
@@ -493,8 +513,9 @@ TEST_CASE("List correctly aligns over-aligned elements") {
     REQUIRE(list[1].value == 84);
 }
 
+
 //------------------------------------------------------------------------------
-// Lifetime counting during reallocation
+//  Lifetime counting during reallocation
 //------------------------------------------------------------------------------
 
 TEST_CASE("List correctly handles lifetimes during reallocation") {

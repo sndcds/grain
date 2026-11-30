@@ -71,10 +71,10 @@ void operator delete[](void* memory, std::size_t) noexcept {
 auto main() -> int {
     using namespace Grain;
 
-    constexpr std::size_t partitionSize = 64;
+    constexpr std::size_t partition_size = 64;
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = partitionSize;
+    configuration.partition_size = partition_size;
     configuration.backend = FFTBackendType::Portable;
 
     std::unique_ptr<ConvolutionStream> stream;
@@ -85,7 +85,7 @@ auto main() -> int {
     }
 
     std::array<float, 256> input {};
-    std::array<float, 129> impulseResponse {};
+    std::array<float, 129> impulse_response {};
     std::array<float, 512> output {};
 
     // Prepare all test data before enabling allocation tracking.
@@ -93,11 +93,11 @@ auto main() -> int {
         input[i] = static_cast<float>(i % 17) / 17.0f;
     }
 
-    for (std::size_t i = 0; i < impulseResponse.size(); ++i) {
-        impulseResponse[i] = static_cast<float>(i % 7) / 7.0f;
+    for (std::size_t i = 0; i < impulse_response.size(); ++i) {
+        impulse_response[i] = static_cast<float>(i % 7) / 7.0f;
     }
 
-    if (stream->setImpulseResponse(impulseResponse) != Result::Success) {
+    if (stream->setImpulseResponse(impulse_response) != Result::Success) {
         std::fprintf(stderr, "Failed to configure impulse response.\n");
         return 1;
     }
@@ -110,19 +110,19 @@ auto main() -> int {
     //  First processing run.
     //--------------------------------------------------------------------------
 
-    std::size_t inputConsumed = 0;
-    std::size_t outputProduced = 0;
+    std::size_t input_consumed = 0;
+    std::size_t output_produced = 0;
 
     if (stream->process(
         input,
         output,
-        inputConsumed,
-        outputProduced
+        input_consumed,
+        output_produced
     ) != Result::Success) {
         success = false;
     }
 
-    if (inputConsumed != input.size()) {
+    if (input_consumed != input.size()) {
         success = false;
     }
 
@@ -131,7 +131,7 @@ auto main() -> int {
     while (success && !finished) {
         if (stream->finish(
             output,
-            outputProduced,
+            output_produced,
             finished
         ) != Result::Success) {
             success = false;
@@ -145,19 +145,19 @@ auto main() -> int {
     if (success) {
         stream->reset();
 
-        inputConsumed = 0;
-        outputProduced = 0;
+        input_consumed = 0;
+        output_produced = 0;
 
         if (stream->process(
             input,
             output,
-            inputConsumed,
-            outputProduced
+            input_consumed,
+            output_produced
         ) != Result::Success) {
             success = false;
         }
 
-        if (inputConsumed != input.size()) {
+        if (input_consumed != input.size()) {
             success = false;
         }
 
@@ -166,7 +166,7 @@ auto main() -> int {
         while (success && !finished) {
             if (stream->finish(
                 output,
-                outputProduced,
+                output_produced,
                 finished
             ) != Result::Success) {
                 success = false;
