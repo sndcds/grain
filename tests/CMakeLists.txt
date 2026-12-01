@@ -66,6 +66,8 @@ add_executable(
         Synth/AudioProcessorRuntimeTests.cpp
         Synth/AudioRenderEngineTests.cpp
         Synth/WaveformPartialsTests.cpp
+        Synth/WaveTests.cpp
+        Synth/WaveFrequencySetTests.cpp
 )
 
 target_link_libraries(
