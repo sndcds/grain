@@ -60,6 +60,26 @@ public:
         return true;
     }
 
+    auto renderToBuffer(std::span<float> output) -> bool {
+        if (plan_ == nullptr || process_context_.block_size_ == 0) {
+            return false;
+        }
+
+        if (output.size() % process_context_.block_size_ != 0) {
+            return false;
+        }
+
+        for (std::size_t offset = 0;
+             offset < output.size();
+             offset += process_context_.block_size_) {
+            if (!render(output.subspan(offset, process_context_.block_size_))) {
+                return false;
+            }
+             }
+
+        return true;
+    }
+
     auto reset() -> void {
         if (plan_ == nullptr) {
             return;

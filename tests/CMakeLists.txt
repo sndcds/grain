@@ -58,12 +58,14 @@ add_executable(
         Synth/SineOscillatorTests.cpp
         Synth/AmplifierTests.cpp
         Synth/ADSRTests.cpp
+        Synth/AudioMixerTests.cpp
         Synth/AudioBufferTests.cpp
         Synth/AudioBufferConnectionTests.cpp
         Synth/AudioProcessorEntryTests.cpp
         Synth/AudioRenderPlanTests.cpp
         Synth/AudioProcessorRuntimeTests.cpp
         Synth/AudioRenderEngineTests.cpp
+        Synth/WaveTableTests.cpp
 )
 
 target_link_libraries(
