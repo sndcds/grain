@@ -17,6 +17,12 @@ public:
         setFrequency(frequency_);
     }
 
+    WaveOscillator(const WaveOscillator&) = delete;
+    auto operator = (const WaveOscillator&) -> WaveOscillator& = delete;
+
+    WaveOscillator(WaveOscillator&&) = delete;
+    auto operator = (WaveOscillator&&) -> WaveOscillator& = delete;
+
     auto setFrequency(double frequency) -> bool {
         if (!std::isfinite(frequency) || frequency <= 0.0) {
             return false;
@@ -177,10 +183,9 @@ public:
 
     auto isPlaying() const -> bool {
         return
-            !stopped_ &&
-            !muted_ &&
-            std::isfinite(frequency_) &&
-            frequency_ > 0.0 &&
+            !stopped_ && !muted_ &&
+            std::isfinite(sample_rate_) && sample_rate_ > 0.0 &&
+            std::isfinite(frequency_) && frequency_ > 0.0 &&
             selection_.lower_wave_ != nullptr &&
             selection_.upper_wave_ != nullptr;
     }

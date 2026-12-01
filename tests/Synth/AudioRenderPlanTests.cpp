@@ -7,6 +7,8 @@
 #include <grain/Synth/SineOscillator.hpp>
 #include <grain/Synth/Amplifier.hpp>
 #include <grain/Synth/ADSR.hpp>
+#include <grain/Synth/WaveOscillatorProcessor.hpp>
+#include <grain/Synth/WaveGenerator.hpp>
 
 #include <algorithm>
 #include <span>
@@ -1912,6 +1914,141 @@ TEST_CASE(
     REQUIRE(output_view.samples()[1] == Catch::Approx(0.25f));
     REQUIRE(output_view.samples()[2] == Catch::Approx(0.0f).margin(0.000001f));
     REQUIRE(output_view.samples()[3] == Catch::Approx(-0.5f));
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan renders a wave oscillator processor",
+    "[Synth][AudioRenderPlan]"
+) {
+    WaveOscillatorProcessor oscillator_processor(
+        WaveGenerator::generateSine(64, 48000.0),
+        48000.0
+    );
+
+    AudioRenderPlan plan;
+
+    const std::size_t output_buffer_index = plan.addBuffer(4);
+
+    const std::span<const AudioBufferConnection> oscillator_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = {
+                    .node_id_ = 1,
+                    .connector_id_ = 1
+                },
+                .buffer_index_ = output_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &oscillator_processor,
+        .outputs_ = oscillator_outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 4,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.isValid());
+    REQUIRE(plan.prepareRuntime(process_context));
+
+    plan.process(process_context);
+
+    const ConstAudioBufferView output_view =
+        std::as_const(plan.buffers()[output_buffer_index]).view();
+
+    REQUIRE(output_view.samples()[0] == 0.0f);
+    REQUIRE(output_view.samples()[1] > 0.0f);
+    REQUIRE(output_view.samples()[2] > output_view.samples()[1]);
+    REQUIRE(output_view.samples()[3] > output_view.samples()[2]);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan renders a wave oscillator through an amplifier",
+    "[Synth][AudioRenderPlan]"
+) {
+    WaveOscillatorProcessor oscillator_processor(
+        WaveGenerator::generateSine(64, 48000.0),
+        48000.0
+    );
+
+    Amplifier amplifier;
+    amplifier.setGain(0.5f);
+
+    AudioRenderPlan plan;
+
+    const std::size_t oscillator_buffer_index = plan.addBuffer(4);
+    const std::size_t output_buffer_index = plan.addBuffer(4);
+
+    const std::span<const AudioBufferConnection> oscillator_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = {
+                    .node_id_ = 1,
+                    .connector_id_ = 1
+                },
+                .buffer_index_ = oscillator_buffer_index
+            }
+        });
+
+    const std::span<const AudioBufferConnection> amplifier_inputs =
+        plan.addInputConnections({
+            AudioBufferConnection {
+                .connector_ = {
+                    .node_id_ = 2,
+                    .connector_id_ = 1
+                },
+                .buffer_index_ = oscillator_buffer_index
+            }
+        });
+
+    const std::span<const AudioBufferConnection> amplifier_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = {
+                    .node_id_ = 2,
+                    .connector_id_ = 2
+                },
+                .buffer_index_ = output_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &oscillator_processor,
+        .outputs_ = oscillator_outputs
+    });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &amplifier,
+        .inputs_ = amplifier_inputs,
+        .outputs_ = amplifier_outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 4,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.isValid());
+    REQUIRE(plan.prepareRuntime(process_context));
+
+    plan.process(process_context);
+
+    const ConstAudioBufferView output_view =
+        std::as_const(plan.buffers()[output_buffer_index]).view();
+
+    REQUIRE(output_view.samples()[0] == 0.0f);
+    REQUIRE(output_view.samples()[1] > 0.0f);
+    REQUIRE(
+        output_view.samples()[1] ==
+        std::as_const(plan.buffers()[oscillator_buffer_index])
+            .view().samples()[1] * 0.5f
+    );
 }
 
 } // namespace Grain::Synth

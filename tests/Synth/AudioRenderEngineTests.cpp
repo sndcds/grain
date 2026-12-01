@@ -4,6 +4,8 @@
 
 #include <grain/Synth/AudioRenderEngine.hpp>
 #include <grain/Synth/SineOscillator.hpp>
+#include <grain/Synth/WaveOscillatorProcessor.hpp>
+#include <grain/Synth/WaveGenerator.hpp>
 #include <grain/Synth/ADSR.hpp>
 #include <grain/Synth/Amplifier.hpp>
 #include <grain/Synth/AudioMixer.hpp>
@@ -479,11 +481,15 @@ TEST_CASE(
 
     SineOscillator first_oscillator;
     first_oscillator.setFrequency(440.0);
-    first_oscillator.setAmplitude(0.4f);
+    first_oscillator.setAmplitude(0.3f);
 
-    SineOscillator second_oscillator;
-    second_oscillator.setFrequency(890.0);
-    second_oscillator.setAmplitude(0.4f);
+    WaveOscillatorProcessor second_oscillator(
+        WaveGenerator::generateSawtooth(64, static_cast<double>(sample_rate)),
+        static_cast<double>(sample_rate)
+    );
+
+    REQUIRE(second_oscillator.setFrequency(440.0 * 4));
+    REQUIRE(second_oscillator.setAmplitude(0.27f));
 
     AudioMixer mixer;
 
@@ -656,7 +662,7 @@ TEST_CASE(
     REQUIRE(maximum_amplitude < 0.81f);
 
     const std::filesystem::path file_path =
-        "/Users/roaldchristesen/Desktop/grain_two_oscillators_adsr.wav";
+        "/Users/roaldchristesen/Desktop/grain_sine_and_wave_oscillator_adsr.wav";
 
     Grain::AudioFileOptions options;
     options.format = Grain::AudioFileFormat::WAV;
