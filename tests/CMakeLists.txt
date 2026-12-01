@@ -69,7 +69,7 @@ add_executable(
         Synth/WaveTests.cpp
         Synth/WaveFrequencySetTests.cpp
         Synth/WaveGeneratorTests.cpp
-
+        Synth/WaveformPresetsTests.cpp
 )
 
 target_link_libraries(

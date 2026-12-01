@@ -520,6 +520,7 @@ target_sources(
         include/grain/Synth/WaveformPartials.hpp
         include/grain/Synth/WaveFrequencySet.hpp
         include/grain/Synth/WaveGenerator.hpp
+        include/grain/Synth/WaveformPresets.hpp
 )
 
 
