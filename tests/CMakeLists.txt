@@ -63,6 +63,7 @@ add_executable(
         Synth/AudioProcessorEntryTests.cpp
         Synth/AudioRenderPlanTests.cpp
         Synth/AudioProcessorRuntimeTests.cpp
+        Synth/AudioRenderEngineTests.cpp
 )
 
 target_link_libraries(

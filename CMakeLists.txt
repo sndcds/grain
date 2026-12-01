@@ -513,6 +513,7 @@ target_sources(
         include/grain/Synth/AudioProcessorEntry.hpp
         include/grain/Synth/AudioRenderPlan.hpp
         include/grain/Synth/AudioProcessorRuntime.hpp
+        include/grain/Synth/AudioRenderEngine.hpp
 )
 
 

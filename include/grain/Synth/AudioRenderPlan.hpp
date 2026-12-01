@@ -86,7 +86,8 @@ public:
     auto isValid() const -> bool {
         for (std::size_t processor_index = 0;
              processor_index < processors_.size();
-             ++processor_index) {
+             ++processor_index
+        ) {
             const AudioProcessorEntry& entry = processors_[processor_index];
 
             if (entry.processor_ == nullptr) {
@@ -103,25 +104,56 @@ public:
                 if (connection.buffer_index_ >= buffers_.size()) {
                     return false;
                 }
+            }
+
+            for (std::size_t output_index = 0;
+                 output_index < entry.outputs_.size();
+                 ++output_index
+            ) {
+                const std::size_t output_buffer_index =
+                    entry.outputs_[output_index].buffer_index_;
+
+                for (const AudioBufferConnection& input : entry.inputs_) {
+                    if (input.buffer_index_ == output_buffer_index) {
+                        return false;
+                    }
+                }
+
+                for (std::size_t previous_output_index = 0;
+                     previous_output_index < output_index;
+                     ++previous_output_index
+                ) {
+                    if (entry.outputs_[previous_output_index].buffer_index_ ==
+                        output_buffer_index) {
+                        return false;
+                    }
+                }
 
                 for (std::size_t previous_index = 0;
                      previous_index < processor_index;
-                     ++previous_index) {
+                     ++previous_index
+                ) {
                     for (const AudioBufferConnection& previous_output :
-                         processors_[previous_index].outputs_) {
-                        if (previous_output.buffer_index_ == connection.buffer_index_) {
+                         processors_[previous_index].outputs_
+                    ) {
+                        if (previous_output.buffer_index_ == output_buffer_index) {
                             return false;
                         }
-                         }
-                     }
+                    }
+                }
             }
-             }
+        }
 
         return true;
     }
 
     auto prepareRuntime(const AudioProcessContext& context) -> bool {
         runtime_prepared_ = false;
+
+        for (AudioProcessorRuntime& runtime : processor_runtimes_) {
+            runtime.reset();
+        }
+
         processor_runtimes_.clear();
 
         if (!std::isfinite(context.sample_rate_) ||

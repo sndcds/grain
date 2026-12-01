@@ -4,6 +4,9 @@
 #include <grain/Synth/AudioRenderPlan.hpp>
 #include <grain/Synth/AudioProcessContext.hpp>
 #include <grain/Synth/AudioProcessorContext.hpp>
+#include <grain/Synth/SineOscillator.hpp>
+#include <grain/Synth/Amplifier.hpp>
+#include <grain/Synth/ADSR.hpp>
 
 #include <algorithm>
 #include <span>
@@ -462,8 +465,38 @@ TEST_CASE("AudioRenderPlan prepares and resets processors", "[Synth][AudioRender
 }
 
 
-TEST_CASE("AudioRenderPlan does not process before runtime preparation", "[Synth][AudioRenderPlan]")
-{
+TEST_CASE(
+    "AudioRenderPlan resets processors before repeated preparation",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    RenderPlanTestProcessor processor;
+
+    plan.addProcessor({
+        &processor,
+        {},
+        {}
+    });
+
+    AudioProcessContext context;
+    context.sample_rate_ = 44100.0;
+    context.block_size_ = 256;
+
+    REQUIRE(plan.prepareRuntime(context));
+    REQUIRE(processor.prepare_count_ == 1);
+    REQUIRE(processor.reset_count_ == 0);
+
+    REQUIRE(plan.prepareRuntime(context));
+    REQUIRE(processor.reset_count_ == 1);
+    REQUIRE(processor.prepare_count_ == 2);
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan does not process before runtime preparation",
+    "[Synth][AudioRenderPlan]"
+) {
     class TestProcessor : public AudioProcessor {
     public:
         auto prepare(const AudioProcessContext&) -> bool override {
@@ -1683,6 +1716,202 @@ TEST_CASE(
     });
 
     REQUIRE(plan.isValid());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan rejects processor input and output buffer aliasing",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t buffer_index = plan.addBuffer(256);
+
+    RenderPlanTestProcessor processor;
+
+    const std::vector<AudioBufferConnection> inputs {
+            { {}, buffer_index }
+    };
+
+    const std::vector<AudioBufferConnection> outputs {
+            { {}, buffer_index }
+    };
+
+    plan.addProcessor({
+        &processor,
+        inputs,
+        outputs
+    });
+
+    REQUIRE_FALSE(plan.isValid());
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan renders a sine oscillator through an amplifier",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t oscillator_buffer_index = plan.addBuffer(4);
+    const std::size_t output_buffer_index = plan.addBuffer(4);
+
+    SineOscillator oscillator;
+    oscillator.setFrequency(12000.0);
+    oscillator.setAmplitude(0.5f);
+
+    Amplifier amplifier;
+    amplifier.setGain(0.5f);
+
+    const std::span<const AudioBufferConnection> oscillator_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+                .buffer_index_ = oscillator_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &oscillator,
+        .outputs_ = oscillator_outputs
+    });
+
+    const std::span<const AudioBufferConnection> amplifier_inputs =
+        plan.addInputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+                .buffer_index_ = oscillator_buffer_index
+            }
+        });
+
+    const std::span<const AudioBufferConnection> amplifier_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 2, .connector_id_ = 1 },
+                .buffer_index_ = output_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &amplifier,
+        .inputs_ = amplifier_inputs,
+        .outputs_ = amplifier_outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 48000.0,
+        .block_size_ = 4,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.isValid());
+    REQUIRE(plan.prepareRuntime(process_context));
+
+    plan.process(process_context);
+
+    const AudioBuffer& output_buffer = plan.buffers()[output_buffer_index];
+    const ConstAudioBufferView output_view = output_buffer.view();
+
+    REQUIRE(output_view.samples()[0] == Catch::Approx(0.0f));
+    REQUIRE(output_view.samples()[1] == Catch::Approx(0.25f));
+    REQUIRE(output_view.samples()[2] == Catch::Approx(0.0f).margin(0.000001f));
+    REQUIRE(output_view.samples()[3] == Catch::Approx(-0.25f));
+}
+
+
+TEST_CASE(
+    "AudioRenderPlan renders a sine oscillator with ADSR modulation",
+    "[Synth][AudioRenderPlan]"
+) {
+    AudioRenderPlan plan;
+
+    const std::size_t oscillator_buffer_index = plan.addBuffer(4);
+    const std::size_t envelope_buffer_index = plan.addBuffer(4);
+    const std::size_t output_buffer_index = plan.addBuffer(4);
+
+    SineOscillator oscillator;
+    oscillator.setFrequency(1.0);
+    oscillator.setAmplitude(1.0f);
+
+    ADSR envelope;
+    envelope.setAttack(1.0f);
+    envelope.setDecay(0.0f);
+    envelope.setSustain(1.0f);
+    envelope.noteOn();
+
+    Amplifier amplifier;
+    amplifier.setGain(0.5f);
+
+    const std::span<const AudioBufferConnection> oscillator_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+                .buffer_index_ = oscillator_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &oscillator,
+        .outputs_ = oscillator_outputs
+    });
+
+    const std::span<const AudioBufferConnection> envelope_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 2, .connector_id_ = 1 },
+                .buffer_index_ = envelope_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &envelope,
+        .outputs_ = envelope_outputs
+    });
+
+    const std::span<const AudioBufferConnection> amplifier_inputs =
+        plan.addInputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 1, .connector_id_ = 1 },
+                .buffer_index_ = oscillator_buffer_index
+            },
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 2, .connector_id_ = 1 },
+                .buffer_index_ = envelope_buffer_index
+            }
+        });
+
+    const std::span<const AudioBufferConnection> amplifier_outputs =
+        plan.addOutputConnections({
+            AudioBufferConnection {
+                .connector_ = { .node_id_ = 3, .connector_id_ = 1 },
+                .buffer_index_ = output_buffer_index
+            }
+        });
+
+    plan.addProcessor(AudioProcessorEntry {
+        .processor_ = &amplifier,
+        .inputs_ = amplifier_inputs,
+        .outputs_ = amplifier_outputs
+    });
+
+    const AudioProcessContext process_context {
+        .sample_rate_ = 4.0,
+        .block_size_ = 4,
+        .block_position_ = 0
+    };
+
+    REQUIRE(plan.isValid());
+    REQUIRE(plan.prepareRuntime(process_context));
+
+    plan.process(process_context);
+
+    const ConstAudioBufferView output_view =
+        std::as_const(plan.buffers()[output_buffer_index]).view();
+
+    REQUIRE(output_view.samples()[0] == Catch::Approx(0.0f));
+    REQUIRE(output_view.samples()[1] == Catch::Approx(0.25f));
+    REQUIRE(output_view.samples()[2] == Catch::Approx(0.0f).margin(0.000001f));
+    REQUIRE(output_view.samples()[3] == Catch::Approx(-0.5f));
 }
 
 } // namespace Grain::Synth
