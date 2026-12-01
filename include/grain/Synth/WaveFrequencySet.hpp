@@ -189,14 +189,25 @@ public:
     }
 
     auto sampleAt(double phase, double frequency) const -> float {
-        const WaveFrequencySelection selection = selectWaves(frequency);
+        return sampleAt(phase, selectWaves(frequency));
+    }
 
+    auto sampleAt(
+        double phase,
+        const WaveFrequencySelection& selection
+    ) const -> float {
         if (selection.lower_wave_ == nullptr ||
-            selection.upper_wave_ == nullptr) {
+            selection.upper_wave_ == nullptr
+        ) {
             return 0.0f;
         }
 
         const float lower_sample = selection.lower_wave_->sampleAt(phase);
+
+        if (selection.lower_wave_ == selection.upper_wave_) {
+            return lower_sample;
+        }
+
         const float upper_sample = selection.upper_wave_->sampleAt(phase);
 
         return static_cast<float>(
@@ -208,6 +219,7 @@ public:
     auto waves() const -> const std::vector<WaveFrequencyEntry>& {
         return waves_;
     }
+
 
 private:
     std::vector<WaveFrequencyEntry> waves_;

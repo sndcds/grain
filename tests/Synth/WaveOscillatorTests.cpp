@@ -1,0 +1,86 @@
+#include <grain/Synth/WaveOscillator.hpp>
+#include <grain/Synth/WaveGenerator.hpp>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <limits>
+
+using namespace Grain::Synth;
+
+TEST_CASE("WaveOscillator advances phase", "[Synth][WaveOscillator]")
+{
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+
+    REQUIRE(oscillator.setFrequency(480.0));
+
+    oscillator.nextSample(48000.0);
+
+    REQUIRE(oscillator.phase() == Catch::Approx(0.01));
+}
+
+
+TEST_CASE("WaveOscillator resets phase", "[Synth][WaveOscillator]")
+{
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+
+    oscillator.reset(1.25);
+
+    REQUIRE(oscillator.phase() == Catch::Approx(0.25));
+}
+
+
+TEST_CASE("WaveOscillator produces sine samples", "[Synth][WaveOscillator]")
+{
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+
+    REQUIRE(oscillator.setFrequency(1000.0));
+
+    oscillator.reset(0.25);
+
+    REQUIRE(oscillator.nextSample(48000.0) == Catch::Approx(1.0f));
+}
+
+
+TEST_CASE(
+    "WaveOscillator updates its frequency selection",
+    "[Synth][WaveOscillator]"
+) {
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSawtooth(256, 48000.0));
+
+    REQUIRE(oscillator.setFrequency(440.0));
+    REQUIRE(oscillator.frequency() == 440.0);
+
+    REQUIRE(oscillator.setFrequency(880.0));
+    REQUIRE(oscillator.frequency() == 880.0);
+}
+
+
+TEST_CASE(
+    "WaveOscillator rejects invalid frequencies",
+    "[Synth][WaveOscillator]"
+) {
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSine(256, 48000.0));
+
+    REQUIRE_FALSE(oscillator.setFrequency(0.0));
+    REQUIRE_FALSE(oscillator.setFrequency(-440.0));
+    REQUIRE_FALSE(oscillator.setFrequency(
+        std::numeric_limits<double>::infinity()));
+
+    REQUIRE(oscillator.frequency() == 440.0);
+}
+
+
+TEST_CASE(
+    "WaveOscillator rejects frequencies above its supported range",
+    "[Synth][WaveOscillator]"
+) {
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSine(256, 48000.0));
+
+    REQUIRE(oscillator.setFrequency(440.0));
+    REQUIRE_FALSE(oscillator.setFrequency(24000.0));
+    REQUIRE(oscillator.frequency() == 440.0);
+}

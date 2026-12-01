@@ -224,3 +224,28 @@ TEST_CASE(
     REQUIRE(frequency_set.waves()[0].maximum_frequency_ == 1000.0);
     REQUIRE(frequency_set.waves()[1].maximum_frequency_ == 2000.0);
 }
+
+
+TEST_CASE(
+    "WaveFrequencySet samples using a precomputed selection",
+    "[Synth][WaveFrequencySet]"
+) {
+    WaveFrequencySet frequency_set;
+
+    Wave lower_wave(4);
+    lower_wave.setSample(1, 1.0f);
+
+    Wave upper_wave(4);
+    upper_wave.setSample(1, 0.0f);
+
+    frequency_set.addWave(std::move(lower_wave), 1000.0);
+    frequency_set.addWave(std::move(upper_wave), 2000.0);
+
+    const WaveFrequencySelection selection =
+        frequency_set.selectWaves(std::sqrt(1000.0 * 2000.0));
+
+    REQUIRE(
+        frequency_set.sampleAt(0.25, selection) ==
+        Catch::Approx(0.5f)
+    );
+}

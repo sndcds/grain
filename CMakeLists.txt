@@ -521,6 +521,7 @@ target_sources(
         include/grain/Synth/WaveFrequencySet.hpp
         include/grain/Synth/WaveGenerator.hpp
         include/grain/Synth/WaveformPresets.hpp
+        include/grain/Synth/WaveOscillator.hpp
 )
 
 
