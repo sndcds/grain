@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 namespace Grain::Synth {
 
@@ -174,8 +175,11 @@ public:
         }
 
         const double interpolation =
-            (frequency - lower_entry->maximum_frequency_) /
-            (upper_entry->maximum_frequency_ - lower_entry->maximum_frequency_);
+            std::log(frequency / lower_entry->maximum_frequency_) /
+            std::log(
+                upper_entry->maximum_frequency_ /
+                lower_entry->maximum_frequency_
+            );
 
         return {
             &lower_entry->wave_,

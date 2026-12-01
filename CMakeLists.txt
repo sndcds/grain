@@ -515,6 +515,11 @@ target_sources(
         include/grain/Synth/AudioProcessorRuntime.hpp
         include/grain/Synth/AudioRenderEngine.hpp
         include/grain/Synth/AudioMixer.hpp
+        include/grain/Synth/Wave.hpp
+        include/grain/Synth/WaveformPartial.hpp
+        include/grain/Synth/WaveformPartials.hpp
+        include/grain/Synth/WaveFrequencySet.hpp
+        include/grain/Synth/WaveGenerator.hpp
 )
 
 

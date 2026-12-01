@@ -91,7 +91,7 @@ TEST_CASE(
 
 
 TEST_CASE(
-    "WaveFrequencySet selects neighboring waves",
+    "WaveFrequencySet selects neighboring waves logarithmically",
     "[Synth][WaveFrequencySet]"
 ) {
     WaveFrequencySet frequency_set;
@@ -101,11 +101,18 @@ TEST_CASE(
     REQUIRE(frequency_set.addWave(Wave(64), 4000.0));
 
     const WaveFrequencySelection selection =
-        frequency_set.selectWaves(3000.0);
+        frequency_set.selectWaves(2000.0);
 
     REQUIRE(selection.lower_wave_ == frequency_set.waveAt(1));
-    REQUIRE(selection.upper_wave_ == frequency_set.waveAt(2));
-    REQUIRE(selection.interpolation_ == Catch::Approx(0.5));
+    REQUIRE(selection.upper_wave_ == frequency_set.waveAt(1));
+    REQUIRE(selection.interpolation_ == Catch::Approx(0.0));
+
+    const WaveFrequencySelection midpoint =
+        frequency_set.selectWaves(std::sqrt(2000.0 * 4000.0));
+
+    REQUIRE(midpoint.lower_wave_ == frequency_set.waveAt(1));
+    REQUIRE(midpoint.upper_wave_ == frequency_set.waveAt(2));
+    REQUIRE(midpoint.interpolation_ == Catch::Approx(0.5));
 }
 
 
@@ -184,7 +191,7 @@ TEST_CASE(
     REQUIRE(frequency_set.addWave(std::move(second_wave), 2000.0));
 
     REQUIRE(frequency_set.sampleAt(0.25, 1500.0) ==
-            Catch::Approx(0.5f));
+            Catch::Approx(0.4150375f));
 }
 
 
