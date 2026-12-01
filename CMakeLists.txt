@@ -516,6 +516,7 @@ target_sources(
         include/grain/Synth/AudioRenderEngine.hpp
         include/grain/Synth/AudioMixer.hpp
         include/grain/Synth/WaveTable.hpp
+        include/grain/Synth/WaveTableBank.hpp
 )
 
 
