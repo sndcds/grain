@@ -723,6 +723,7 @@ TEST_CASE(
     REQUIRE(bank.size() == 0);
 }
 
+
 TEST_CASE(
     "WaveTableBank accepts valid base frequencies",
     "[Synth][WaveTable]"
@@ -735,4 +736,293 @@ TEST_CASE(
     REQUIRE(bank.size() == 2);
     REQUIRE(bank.baseFrequencyAt(0) == Catch::Approx(20.0));
     REQUIRE(bank.baseFrequencyAt(1) == Catch::Approx(440.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank rejects duplicate base frequencies",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE_FALSE(bank.addTable(WaveTable(8), 20.0));
+
+    REQUIRE(bank.size() == 1);
+    REQUIRE(bank.baseFrequencyAt(0) == Catch::Approx(20.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank returns lowest base frequency",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.lowestBaseFrequency() == Catch::Approx(0.0));
+
+    REQUIRE(bank.addTable(WaveTable(4), 80.0));
+    REQUIRE(bank.addTable(WaveTable(8), 20.0));
+    REQUIRE(bank.addTable(WaveTable(16), 40.0));
+
+    REQUIRE(bank.lowestBaseFrequency() == Catch::Approx(20.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank returns highest base frequency",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.highestBaseFrequency() == Catch::Approx(0.0));
+
+    REQUIRE(bank.addTable(WaveTable(4), 80.0));
+    REQUIRE(bank.addTable(WaveTable(8), 20.0));
+    REQUIRE(bank.addTable(WaveTable(16), 40.0));
+
+    REQUIRE(bank.highestBaseFrequency() == Catch::Approx(80.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank updates frequency range after clearing",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 80.0));
+
+    bank.clear();
+
+    REQUIRE(bank.lowestBaseFrequency() == Catch::Approx(0.0));
+    REQUIRE(bank.highestBaseFrequency() == Catch::Approx(0.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank selects neighboring tables for a frequency",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 40.0));
+    REQUIRE(bank.addTable(WaveTable(16), 80.0));
+
+    const WaveTableSelection selection =
+        bank.selectTablesForFrequency(60.0);
+
+    REQUIRE(selection.lower_table_ != nullptr);
+    REQUIRE(selection.upper_table_ != nullptr);
+    REQUIRE(selection.lower_table_->size() == 8);
+    REQUIRE(selection.upper_table_->size() == 16);
+    REQUIRE(selection.interpolation_ == Catch::Approx(0.5));
+}
+
+
+TEST_CASE(
+    "WaveTableBank selects the same table for an exact frequency",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 40.0));
+    REQUIRE(bank.addTable(WaveTable(16), 80.0));
+
+    const WaveTableSelection selection =
+        bank.selectTablesForFrequency(40.0);
+
+    REQUIRE(selection.lower_table_ != nullptr);
+    REQUIRE(selection.upper_table_ != nullptr);
+    REQUIRE(selection.lower_table_ == selection.upper_table_);
+    REQUIRE(selection.interpolation_ == Catch::Approx(0.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank clamps selection outside its frequency range",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 40.0));
+    REQUIRE(bank.addTable(WaveTable(16), 80.0));
+
+    const WaveTableSelection below =
+        bank.selectTablesForFrequency(10.0);
+
+    REQUIRE(below.lower_table_ == below.upper_table_);
+    REQUIRE(below.lower_table_->size() == 4);
+
+    const WaveTableSelection above =
+        bank.selectTablesForFrequency(100.0);
+
+    REQUIRE(above.lower_table_ == above.upper_table_);
+    REQUIRE(above.lower_table_->size() == 16);
+}
+
+
+TEST_CASE(
+    "WaveTableBank rejects invalid frequency selection",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+
+    REQUIRE(bank.selectTablesForFrequency(0.0).lower_table_ == nullptr);
+    REQUIRE(bank.selectTablesForFrequency(-10.0).lower_table_ == nullptr);
+    REQUIRE(
+        bank.selectTablesForFrequency(
+            std::numeric_limits<double>::quiet_NaN()
+        ).lower_table_ == nullptr
+    );
+}
+
+
+TEST_CASE(
+    "WaveTableBank samples from the selected table",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    WaveTable lower_table(4);
+    lower_table.generate(WaveformType::Square);
+    lower_table.scale(0.25f);
+
+    WaveTable upper_table(4);
+    upper_table.generate(WaveformType::Square);
+    upper_table.scale(0.75f);
+
+    REQUIRE(bank.addTable(std::move(lower_table), 20.0));
+    REQUIRE(bank.addTable(std::move(upper_table), 40.0));
+
+    REQUIRE(bank.sampleAt(0.125, 20.0) == Catch::Approx(0.25f));
+    REQUIRE(bank.sampleAt(0.125, 40.0) == Catch::Approx(0.75f));
+}
+
+
+TEST_CASE(
+    "WaveTableBank blends samples between neighboring tables",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    WaveTable lower_table(4);
+    lower_table.generate(WaveformType::Square);
+    lower_table.scale(0.2f);
+
+    WaveTable upper_table(4);
+    upper_table.generate(WaveformType::Square);
+    upper_table.scale(0.8f);
+
+    REQUIRE(bank.addTable(std::move(lower_table), 20.0));
+    REQUIRE(bank.addTable(std::move(upper_table), 40.0));
+
+    REQUIRE(bank.sampleAt(0.125, 30.0) == Catch::Approx(0.5f));
+}
+
+
+TEST_CASE(
+    "WaveTableBank clamps sample selection outside its frequency range",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    WaveTable lower_table(4);
+    lower_table.generate(WaveformType::Square);
+    lower_table.scale(0.2f);
+
+    WaveTable upper_table(4);
+    upper_table.generate(WaveformType::Square);
+    upper_table.scale(0.8f);
+
+    REQUIRE(bank.addTable(std::move(lower_table), 20.0));
+    REQUIRE(bank.addTable(std::move(upper_table), 40.0));
+
+    REQUIRE(bank.sampleAt(0.125, 10.0) == Catch::Approx(0.2f));
+    REQUIRE(bank.sampleAt(0.125, 80.0) == Catch::Approx(0.8f));
+}
+
+
+TEST_CASE(
+    "WaveTableBank returns silence for invalid sample frequency",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    WaveTable wave_table(4);
+    wave_table.generate(WaveformType::Square);
+
+    REQUIRE(bank.addTable(std::move(wave_table), 20.0));
+
+    REQUIRE(bank.sampleAt(0.125, 0.0) == Catch::Approx(0.0f));
+    REQUIRE(bank.sampleAt(0.125, -10.0) == Catch::Approx(0.0f));
+}
+
+
+TEST_CASE(
+    "WaveTableBank reports lower base frequency for selection",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 40.0));
+    REQUIRE(bank.addTable(WaveTable(16), 80.0));
+
+    REQUIRE(bank.lowerBaseFrequencyFor(60.0) == Catch::Approx(40.0));
+    REQUIRE(bank.lowerBaseFrequencyFor(20.0) == Catch::Approx(20.0));
+    REQUIRE(bank.lowerBaseFrequencyFor(10.0) == Catch::Approx(20.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank reports upper base frequency for selection",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.addTable(WaveTable(8), 40.0));
+    REQUIRE(bank.addTable(WaveTable(16), 80.0));
+
+    REQUIRE(bank.upperBaseFrequencyFor(60.0) == Catch::Approx(80.0));
+    REQUIRE(bank.upperBaseFrequencyFor(40.0) == Catch::Approx(40.0));
+    REQUIRE(bank.upperBaseFrequencyFor(100.0) == Catch::Approx(80.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank returns zero base frequencies for invalid selection",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE(bank.lowerBaseFrequencyFor(100.0) == Catch::Approx(0.0));
+    REQUIRE(bank.upperBaseFrequencyFor(100.0) == Catch::Approx(0.0));
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+
+    REQUIRE(bank.lowerBaseFrequencyFor(0.0) == Catch::Approx(0.0));
+    REQUIRE(bank.upperBaseFrequencyFor(0.0) == Catch::Approx(0.0));
+}
+
+
+TEST_CASE(
+    "WaveTableBank rejects empty wave tables",
+    "[Synth][WaveTable]"
+) {
+    WaveTableBank bank;
+
+    REQUIRE_FALSE(bank.addTable(WaveTable(), 20.0));
+    REQUIRE(bank.empty());
+    REQUIRE(bank.size() == 0);
+
+    REQUIRE(bank.addTable(WaveTable(4), 20.0));
+    REQUIRE(bank.size() == 1);
 }
