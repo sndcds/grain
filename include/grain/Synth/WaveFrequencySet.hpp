@@ -205,6 +205,10 @@ public:
         );
     }
 
+    auto waves() const -> const std::vector<WaveFrequencyEntry>& {
+        return waves_;
+    }
+
 private:
     std::vector<WaveFrequencyEntry> waves_;
 };

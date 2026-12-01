@@ -209,3 +209,18 @@ TEST_CASE(
     REQUIRE(frequency_set.size() == 0);
     REQUIRE(frequency_set.highestMaximumFrequency() == 0.0);
 }
+
+
+TEST_CASE(
+    "WaveFrequencySet exposes its entries",
+    "[Synth][WaveFrequencySet]"
+) {
+    WaveFrequencySet frequency_set;
+
+    frequency_set.addWave(Wave(128), 1000.0);
+    frequency_set.addWave(Wave(128), 2000.0);
+
+    REQUIRE(frequency_set.waves().size() == 2);
+    REQUIRE(frequency_set.waves()[0].maximum_frequency_ == 1000.0);
+    REQUIRE(frequency_set.waves()[1].maximum_frequency_ == 2000.0);
+}
