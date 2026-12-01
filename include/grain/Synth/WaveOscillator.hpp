@@ -9,9 +9,10 @@ namespace Grain::Synth {
 
 class WaveOscillator {
 public:
-    explicit WaveOscillator(WaveFrequencySet frequency_set)
-        : frequency_set_(std::move(frequency_set)
-    ) {
+    explicit WaveOscillator(WaveFrequencySet frequency_set, double sample_rate)
+        : frequency_set_(std::move(frequency_set)),
+          sample_rate_(sample_rate)
+    {
         setFrequency(frequency_);
     }
 
@@ -34,6 +35,10 @@ public:
         return true;
     }
 
+    auto sampleRate() const -> double {
+        return sample_rate_;
+    }
+
     auto frequency() const -> double {
         return frequency_;
     }
@@ -51,8 +56,9 @@ public:
         return phase_;
     }
 
-    auto nextSample(double sample_rate) -> float {
-        if (!std::isfinite(sample_rate) || sample_rate <= 0.0 ||
+    auto nextSample() -> float {
+        if (!std::isfinite(sample_rate_) ||
+            sample_rate_ <= 0.0 ||
             frequency_ <= 0.0
         ) {
             return 0.0f;
@@ -60,7 +66,7 @@ public:
 
         const float sample = frequency_set_.sampleAt(phase_, selection_);
 
-        phase_ += frequency_ / sample_rate;
+        phase_ += frequency_ / sample_rate_;
         phase_ -= std::floor(phase_);
 
         return sample;
@@ -71,6 +77,7 @@ private:
     double frequency_ = 440.0;
     double phase_ = 0.0;
 
+    double sample_rate_ = 48000.0;
     WaveFrequencySelection selection_;
 };
 

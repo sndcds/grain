@@ -10,11 +10,11 @@ using namespace Grain::Synth;
 
 TEST_CASE("WaveOscillator advances phase", "[Synth][WaveOscillator]")
 {
-    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0), 48000.0);
 
     REQUIRE(oscillator.setFrequency(480.0));
 
-    oscillator.nextSample(48000.0);
+    oscillator.nextSample();
 
     REQUIRE(oscillator.phase() == Catch::Approx(0.01));
 }
@@ -22,7 +22,7 @@ TEST_CASE("WaveOscillator advances phase", "[Synth][WaveOscillator]")
 
 TEST_CASE("WaveOscillator resets phase", "[Synth][WaveOscillator]")
 {
-    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0), 48000.0);
 
     oscillator.reset(1.25);
 
@@ -32,13 +32,13 @@ TEST_CASE("WaveOscillator resets phase", "[Synth][WaveOscillator]")
 
 TEST_CASE("WaveOscillator produces sine samples", "[Synth][WaveOscillator]")
 {
-    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0));
+    WaveOscillator oscillator(WaveGenerator::generateSine(128, 48000.0), 48000.0);
 
     REQUIRE(oscillator.setFrequency(1000.0));
 
     oscillator.reset(0.25);
 
-    REQUIRE(oscillator.nextSample(48000.0) == Catch::Approx(1.0f));
+    REQUIRE(oscillator.nextSample() == Catch::Approx(1.0f));
 }
 
 
@@ -47,7 +47,7 @@ TEST_CASE(
     "[Synth][WaveOscillator]"
 ) {
     Grain::Synth::WaveOscillator oscillator(
-        Grain::Synth::WaveGenerator::generateSawtooth(256, 48000.0));
+        Grain::Synth::WaveGenerator::generateSawtooth(256, 48000.0), 48000.0);
 
     REQUIRE(oscillator.setFrequency(440.0));
     REQUIRE(oscillator.frequency() == 440.0);
@@ -62,7 +62,7 @@ TEST_CASE(
     "[Synth][WaveOscillator]"
 ) {
     Grain::Synth::WaveOscillator oscillator(
-        Grain::Synth::WaveGenerator::generateSine(256, 48000.0));
+        Grain::Synth::WaveGenerator::generateSine(256, 48000.0), 48000.0);
 
     REQUIRE_FALSE(oscillator.setFrequency(0.0));
     REQUIRE_FALSE(oscillator.setFrequency(-440.0));
@@ -78,9 +78,19 @@ TEST_CASE(
     "[Synth][WaveOscillator]"
 ) {
     Grain::Synth::WaveOscillator oscillator(
-        Grain::Synth::WaveGenerator::generateSine(256, 48000.0));
+        Grain::Synth::WaveGenerator::generateSine(256, 48000.0), 48000.0);
 
     REQUIRE(oscillator.setFrequency(440.0));
     REQUIRE_FALSE(oscillator.setFrequency(24000.0));
     REQUIRE(oscillator.frequency() == 440.0);
+}
+
+
+TEST_CASE("WaveOscillator stores its sample rate", "[WaveOscillator]")
+{
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSine(128, 44100.0),
+        44100.0);
+
+    REQUIRE(oscillator.sampleRate() == 44100.0);
 }
