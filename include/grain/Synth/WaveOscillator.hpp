@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <utility>
+#include <span>
 
 namespace Grain::Synth {
 
@@ -95,30 +96,108 @@ public:
     }
 
     auto nextSample() -> float {
-        if (!std::isfinite(sample_rate_) ||
-            sample_rate_ <= 0.0 ||
-            frequency_ <= 0.0
+        if (stopped_) {
+            return 0.0f;
+        }
+
+        if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0 ||
+            !std::isfinite(frequency_) || frequency_ <= 0.0
         ) {
             return 0.0f;
         }
 
-        if (muted_) {
-            phase_ += frequency_ / sample_rate_;
-            phase_ -= std::floor(phase_);
-            return 0.0f;
-        }
-
-        const float sample = frequency_set_.sampleAt(phase_, selection_);
+        const float sample = muted_
+            ? 0.0f
+            : frequency_set_.sampleAt(phase_, selection_) * amplitude_;
 
         phase_ += frequency_ / sample_rate_;
         phase_ -= std::floor(phase_);
 
-        return sample * amplitude_;
+        return sample;
+    }
+
+    auto supportsFrequency(double frequency) const -> bool {
+        return std::isfinite(frequency) &&
+               frequency > 0.0 &&
+               frequency_set_.supportsFrequency(frequency);
+    }
+
+    auto setWaveFrequencySet(WaveFrequencySet frequency_set) -> bool {
+        const WaveFrequencySelection selection =
+            frequency_set.selectWaves(frequency_);
+
+        if (selection.lower_wave_ == nullptr ||
+            selection.upper_wave_ == nullptr) {
+            return false;
+            }
+
+        frequency_set_ = std::move(frequency_set);
+        selection_ = frequency_set_.selectWaves(frequency_);
+
+        return true;
+    }
+
+    auto render(std::span<float> output) -> void {
+        for (float& sample : output) {
+            sample = nextSample();
+        }
+    }
+
+    auto renderAdditive(std::span<float> output) -> void {
+        for (float& sample : output) {
+            sample += nextSample();
+        }
+    }
+
+    auto render(
+        std::span<float> output,
+        std::size_t offset,
+        std::size_t count
+    ) -> bool {
+        if (offset > output.size() || count > output.size() - offset) {
+            return false;
+        }
+
+        render(output.subspan(offset, count));
+        return true;
+    }
+
+    auto renderAdditive(
+        std::span<float> output,
+        std::size_t offset,
+        std::size_t count
+    ) -> bool {
+        if (offset > output.size() || count > output.size() - offset) {
+            return false;
+        }
+
+        renderAdditive(output.subspan(offset, count));
+        return true;
+    }
+
+    auto isPlaying() const -> bool {
+        return
+            !stopped_ &&
+            !muted_ &&
+            std::isfinite(frequency_) &&
+            frequency_ > 0.0 &&
+            selection_.lower_wave_ != nullptr &&
+            selection_.upper_wave_ != nullptr;
+    }
+
+    auto stop() -> void {
+        reset();
+        stopped_ = true;
+    }
+
+    auto start() -> void {
+        stopped_ = false;
     }
 
 private:
     WaveFrequencySet frequency_set_;
 
+    bool stopped_ = false;
     bool muted_ = false;
     float amplitude_ = 1.0f;
     double frequency_ = 440.0;
