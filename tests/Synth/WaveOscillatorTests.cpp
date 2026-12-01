@@ -94,3 +94,51 @@ TEST_CASE("WaveOscillator stores its sample rate", "[WaveOscillator]")
 
     REQUIRE(oscillator.sampleRate() == 44100.0);
 }
+
+
+TEST_CASE("WaveOscillator sets its phase", "[WaveOscillator]")
+{
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSine(128, 48000.0),
+        48000.0);
+
+    REQUIRE(oscillator.setPhase(1.25));
+    REQUIRE(oscillator.phase() == Catch::Approx(0.25));
+
+    REQUIRE_FALSE(oscillator.setPhase(
+        std::numeric_limits<double>::infinity()));
+
+    REQUIRE(oscillator.phase() == Catch::Approx(0.25));
+}
+
+
+TEST_CASE(
+    "WaveOscillator sets frequency and phase together",
+    "[WaveOscillator]"
+) {
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSawtooth(256, 48000.0),
+        48000.0);
+
+    REQUIRE(oscillator.setFrequencyAndPhase(880.0, 0.25));
+    REQUIRE(oscillator.frequency() == 880.0);
+    REQUIRE(oscillator.phase() == Catch::Approx(0.25));
+
+    REQUIRE_FALSE(oscillator.setFrequencyAndPhase(0.0, 0.5));
+    REQUIRE(oscillator.frequency() == 880.0);
+    REQUIRE(oscillator.phase() == Catch::Approx(0.25));
+}
+
+
+TEST_CASE("WaveOscillator applies amplitude", "[WaveOscillator]")
+{
+    Grain::Synth::WaveOscillator oscillator(
+        Grain::Synth::WaveGenerator::generateSine(128, 48000.0),
+        48000.0);
+
+    REQUIRE(oscillator.setAmplitude(0.5f));
+    REQUIRE(oscillator.amplitude() == 0.5f);
+
+    REQUIRE(oscillator.setPhase(0.25));
+    REQUIRE(oscillator.nextSample() == Catch::Approx(0.5f));
+}

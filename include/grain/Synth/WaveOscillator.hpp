@@ -52,8 +52,46 @@ public:
         phase_ = phase - std::floor(phase);
     }
 
+    auto setPhase(double phase) -> bool {
+        if (!std::isfinite(phase)) {
+            return false;
+        }
+
+        phase_ = phase - std::floor(phase);
+        return true;
+    }
+
+    auto setFrequencyAndPhase(double frequency, double phase) -> bool {
+        if (!std::isfinite(phase) || !setFrequency(frequency)) {
+            return false;
+        }
+
+        return setPhase(phase);
+    }
+
     auto phase() const -> double {
         return phase_;
+    }
+
+    auto setAmplitude(float amplitude) -> bool {
+        if (!std::isfinite(amplitude)) {
+            return false;
+        }
+
+        amplitude_ = amplitude;
+        return true;
+    }
+
+    auto amplitude() const -> float {
+        return amplitude_;
+    }
+
+    auto setMuted(bool muted) -> void {
+        muted_ = muted;
+    }
+
+    auto isMuted() const -> bool {
+        return muted_;
     }
 
     auto nextSample() -> float {
@@ -64,20 +102,29 @@ public:
             return 0.0f;
         }
 
+        if (muted_) {
+            phase_ += frequency_ / sample_rate_;
+            phase_ -= std::floor(phase_);
+            return 0.0f;
+        }
+
         const float sample = frequency_set_.sampleAt(phase_, selection_);
 
         phase_ += frequency_ / sample_rate_;
         phase_ -= std::floor(phase_);
 
-        return sample;
+        return sample * amplitude_;
     }
 
 private:
     WaveFrequencySet frequency_set_;
+
+    bool muted_ = false;
+    float amplitude_ = 1.0f;
     double frequency_ = 440.0;
     double phase_ = 0.0;
-
     double sample_rate_ = 48000.0;
+
     WaveFrequencySelection selection_;
 };
 
