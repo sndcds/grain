@@ -24,6 +24,10 @@ auto Node::setId(NodeId id) noexcept -> void {
 }
 
 auto Node::isValid() const noexcept -> bool {
+    if (name_.empty()) {
+        return false;
+    }
+
     const std::span<const Connector> input_connectors = inputs();
     const std::span<const Connector> output_connectors = outputs();
 
