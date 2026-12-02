@@ -685,3 +685,49 @@ TEST_CASE(
     REQUIRE(second_id.has_value());
     REQUIRE(*second_id > *first_id);
 }
+
+TEST_CASE(
+    "AudioGraph clears all nodes and wires",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_id =
+        graph.addNode(std::make_unique<TestSourceNode>());
+    const std::optional<NodeId> gain_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(source_id.has_value());
+    REQUIRE(gain_id.has_value());
+
+    REQUIRE(graph.addWire(Wire{*source_id, 0, *gain_id, 0}));
+    REQUIRE(graph.nodeCount() == 2);
+    REQUIRE(graph.wires().size() == 1);
+
+    graph.clear();
+
+    REQUIRE(graph.nodeCount() == 0);
+    REQUIRE(graph.wires().empty());
+    REQUIRE(graph.findNode(*source_id) == nullptr);
+    REQUIRE(graph.findNode(*gain_id) == nullptr);
+}
+
+TEST_CASE(
+    "AudioGraph does not reuse node IDs after clear",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> first_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(first_id.has_value());
+
+    graph.clear();
+
+    const std::optional<NodeId> second_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(second_id.has_value());
+    REQUIRE(*second_id > *first_id);
+}

@@ -4,6 +4,11 @@
 
 namespace Grain::Synth {
 
+auto AudioGraph::clear() noexcept -> void {
+    wires_.clear();
+    nodes_.clear();
+}
+
 auto AudioGraph::addNode(std::unique_ptr<Node> node) -> std::optional<NodeId> {
     if (!node || !node->isValid()) {
         return std::nullopt;

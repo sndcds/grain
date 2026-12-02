@@ -14,6 +14,8 @@ class AudioGraph {
 public:
     AudioGraph() = default;
 
+    auto clear() noexcept -> void;
+
     [[nodiscard]] auto addNode(std::unique_ptr<Node> node) -> std::optional<NodeId>;
 
     [[nodiscard]] auto removeNode(NodeId node_id) -> bool;
