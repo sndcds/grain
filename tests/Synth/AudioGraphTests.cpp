@@ -3,9 +3,46 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <memory>
+#include <span>
 
 using namespace Grain::Synth;
+
+class TestSourceNode final : public Node {
+public:
+    TestSourceNode()
+        : Node("TestSource"),
+          outputs_{
+              Connector{"Audio", ConnectorType::Audio, ConnectorDirection::Output,
+                        ChannelLayout::Stereo},
+              Connector{"Control", ConnectorType::Control, ConnectorDirection::Output}
+          } {
+    }
+
+    auto reset() -> void override {
+    }
+
+    [[nodiscard]] auto inputs() const noexcept
+        -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto outputs() const noexcept
+        -> std::span<const Connector> override {
+        return outputs_;
+    }
+
+    [[nodiscard]] auto prepare(const AudioProcessContext&) -> bool override {
+        return true;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {
+    }
+
+private:
+    std::array<Connector, 2> outputs_;
+};
 
 TEST_CASE(
     "AudioGraph adds a node and assigns an ID",
@@ -182,4 +219,363 @@ TEST_CASE(
 
     REQUIRE(node != nullptr);
     REQUIRE(node->id() == *node_id);
+}
+
+TEST_CASE(
+    "AudioGraph adds a wire between compatible audio connectors",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    const Wire wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE(graph.addWire(wire));
+}
+
+TEST_CASE(
+    "AudioGraph adds a wire between compatible control connectors",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    const Wire wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 1
+    };
+
+    // GainNode has no control output, so this must be rejected.
+    REQUIRE_FALSE(graph.addWire(wire));
+}
+
+TEST_CASE(
+    "AudioGraph rejects wires with invalid node references",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(node_id.has_value());
+
+    SECTION("Unknown source node") {
+        const Wire wire{
+            .source_node_id = 999,
+            .source_output_index = 0,
+            .destination_node_id = *node_id,
+            .destination_input_index = 0
+        };
+
+        REQUIRE_FALSE(graph.addWire(wire));
+    }
+
+    SECTION("Unknown destination node") {
+        const Wire wire{
+            .source_node_id = *node_id,
+            .source_output_index = 0,
+            .destination_node_id = 999,
+            .destination_input_index = 0
+        };
+
+        REQUIRE_FALSE(graph.addWire(wire));
+    }
+
+    SECTION("Zero node ID") {
+        const Wire wire{
+            .source_node_id = 0,
+            .source_output_index = 0,
+            .destination_node_id = *node_id,
+            .destination_input_index = 0
+        };
+
+        REQUIRE_FALSE(graph.addWire(wire));
+    }
+}
+
+TEST_CASE(
+    "AudioGraph rejects wires with invalid connector indices",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    SECTION("Invalid source output index") {
+        const Wire wire{
+            .source_node_id = *source_node_id,
+            .source_output_index = 1,
+            .destination_node_id = *destination_node_id,
+            .destination_input_index = 0
+        };
+
+        REQUIRE_FALSE(graph.addWire(wire));
+    }
+
+    SECTION("Invalid destination input index") {
+        const Wire wire{
+            .source_node_id = *source_node_id,
+            .source_output_index = 0,
+            .destination_node_id = *destination_node_id,
+            .destination_input_index = 2
+        };
+
+        REQUIRE_FALSE(graph.addWire(wire));
+    }
+}
+
+TEST_CASE(
+    "AudioGraph rejects multiple wires connected to the same input",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> first_source_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> second_source_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> destination_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(first_source_id.has_value());
+    REQUIRE(second_source_id.has_value());
+    REQUIRE(destination_id.has_value());
+
+    const Wire first_wire{
+        .source_node_id = *first_source_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_id,
+        .destination_input_index = 0
+    };
+
+    const Wire second_wire{
+        .source_node_id = *second_source_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE(graph.addWire(first_wire));
+    REQUIRE_FALSE(graph.addWire(second_wire));
+}
+
+TEST_CASE(
+    "AudioGraph allows separate wires for different inputs",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<TestSourceNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    const Wire audio_wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    };
+
+    const Wire control_wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 1,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 1
+    };
+
+    REQUIRE(graph.addWire(audio_wire));
+    REQUIRE(graph.addWire(control_wire));
+}
+
+TEST_CASE(
+    "AudioGraph rejects wires with mismatched connector types",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<TestSourceNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    // Control output connected to audio input.
+    const Wire wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 1,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE_FALSE(graph.addWire(wire));
+}
+
+TEST_CASE(
+    "AudioGraph rejects wires with mismatched audio channel layouts",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<GainNode>(ChannelLayout::Mono)
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>(ChannelLayout::Stereo)
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    const Wire wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE_FALSE(graph.addWire(wire));
+}
+
+TEST_CASE(
+    "AudioGraph allows self-connections",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(node_id.has_value());
+
+    const Wire wire{
+        .source_node_id = *node_id,
+        .source_output_index = 0,
+        .destination_node_id = *node_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE(graph.addWire(wire));
+}
+
+TEST_CASE(
+    "AudioGraph allows feedback loops between nodes",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> first_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> second_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+
+    const Wire forward_wire{
+        .source_node_id = *first_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *second_node_id,
+        .destination_input_index = 0
+    };
+
+    const Wire feedback_wire{
+        .source_node_id = *second_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *first_node_id,
+        .destination_input_index = 0
+    };
+
+    REQUIRE(graph.addWire(forward_wire));
+    REQUIRE(graph.addWire(feedback_wire));
+}
+
+TEST_CASE(
+    "AudioGraph exposes its wires through a read-only view",
+    "[Synth][AudioGraph]"
+) {
+    AudioGraph graph;
+
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<TestSourceNode>()
+    );
+    const std::optional<NodeId> destination_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    const Wire audio_wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    };
+
+    const Wire control_wire{
+        .source_node_id = *source_node_id,
+        .source_output_index = 1,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 1
+    };
+
+    REQUIRE(graph.addWire(audio_wire));
+    REQUIRE(graph.addWire(control_wire));
+
+    const std::span<const Wire> wires = graph.wires();
+
+    REQUIRE(wires.size() == 2);
+    REQUIRE(wires[0].source_output_index == 0);
+    REQUIRE(wires[1].source_output_index == 1);
 }

@@ -503,9 +503,10 @@ target_sources(
 
         include/grain/Synth/Node.hpp
         include/grain/Synth/Connector.hpp
+        include/grain/Synth/Wire.hpp
+        include/grain/Synth/GainNode.hpp
         include/grain/Synth/AudioProcessContext.hpp
         include/grain/Synth/AudioNodeContext.hpp
-        include/grain/Synth/GainNode.hpp
         include/grain/Synth/AudioInputBlock.hpp
         include/grain/Synth/AudioOutputBlock.hpp
         include/grain/Synth/ControlInputBlock.hpp

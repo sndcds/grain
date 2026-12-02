@@ -1,6 +1,7 @@
 #pragma once
 
 #include <grain/Synth/Node.hpp>
+#include <grain/Synth/Wire.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -15,12 +16,18 @@ public:
 
     [[nodiscard]] auto addNode(std::unique_ptr<Node> node) -> std::optional<NodeId>;
 
+    [[nodiscard]] auto addWire(const Wire& wire) -> bool;
+
     [[nodiscard]] auto nodeCount() const noexcept -> std::size_t;
 
     [[nodiscard]] auto findNode(NodeId node_id) const noexcept -> const Node*;
 
+    [[nodiscard]] auto wires() const noexcept -> std::span<const Wire>;
+
 private:
     std::vector<std::unique_ptr<Node>> nodes_;
+    std::vector<Wire> wires_;
+
     NodeId next_node_id_ = 1;
 };
 

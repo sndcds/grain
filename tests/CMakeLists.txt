@@ -62,6 +62,7 @@ add_executable(
         Synth/ControlBlockTests.cpp
         Synth/GainNodeTests.cpp
         Synth/AudioGraphTests.cpp
+        Synth/WireTests.cpp
 )
 
 target_link_libraries(
