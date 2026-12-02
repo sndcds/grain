@@ -1,7 +1,11 @@
-
 #pragma once
 
+#include <grain/Synth/Connector.hpp>
+#include <grain/Synth/AudioProcessContext.hpp>
+#include <grain/Synth/AudioNodeContext.hpp>
+
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -18,6 +22,15 @@ public:
     [[nodiscard]] auto name() const noexcept -> std::string_view;
 
     virtual auto reset() -> void = 0;
+
+    [[nodiscard]] auto isValid() const noexcept -> bool;
+
+    [[nodiscard]] virtual auto inputs() const noexcept -> std::span<const Connector> = 0;
+    [[nodiscard]] virtual auto outputs() const noexcept -> std::span<const Connector> = 0;
+
+    [[nodiscard]] virtual auto prepare(const AudioProcessContext& context) -> bool = 0;
+
+    virtual auto process(const AudioNodeContext& context) noexcept -> void = 0;
 
 private:
     friend class AudioGraph;

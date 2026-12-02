@@ -54,6 +54,13 @@ add_executable(
         Signal/SignalFFTTests.cpp
         Signal/SignalWindowTests.cpp
         Signal/SignalFilterTests.cpp
+
+        Synth/NodeTests.cpp
+        Synth/ConnectorTests.cpp
+        Synth/AudioProcessContextTests.cpp
+        Synth/AudioNodeContextTests.cpp
+        Synth/ControlBlockTests.cpp
+        Synth/GainNodeTests.cpp
 )
 
 target_link_libraries(

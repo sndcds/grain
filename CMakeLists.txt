@@ -344,6 +344,8 @@ target_sources(
         src/Script/Lua.cpp
 
         src/Synth/Node.cpp
+        src/Synth/Connector.cpp
+        src/Synth/GainNode.cpp
 
         external/mixbox/mixbox.cpp
 
@@ -499,6 +501,15 @@ target_sources(
         include/grain/Script/Lua.hpp
 
         include/grain/Synth/Node.hpp
+        include/grain/Synth/Connector.hpp
+        include/grain/Synth/AudioProcessContext.hpp
+        include/grain/Synth/AudioNodeContext.hpp
+        include/grain/Synth/GainNode.hpp
+        include/grain/Synth/AudioInputBlock.hpp
+        include/grain/Synth/AudioOutputBlock.hpp
+        include/grain/Synth/ControlInputBlock.hpp
+        include/grain/Synth/ControlOutputBlock.hpp
+
 )
 
 
