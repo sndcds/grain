@@ -343,6 +343,8 @@ target_sources(
 
         src/Script/Lua.cpp
 
+        src/Synth/Node.cpp
+
         external/mixbox/mixbox.cpp
 
 
@@ -496,33 +498,7 @@ target_sources(
 
         include/grain/Script/Lua.hpp
 
-        include/grain/Synth/AudioTypes.hpp
-        include/grain/Synth/AudioConnector.hpp
-        include/grain/Synth/AudioNode.hpp
-        include/grain/Synth/AudioNodeConnectors.hpp
-        include/grain/Synth/AudioWire.hpp
-        include/grain/Synth/AudioGraph.hpp
-        include/grain/Synth/AudioGraphValidator.hpp
-        include/grain/Synth/AudioBufferView.hpp
-        include/grain/Synth/AudioProcessContext.hpp
-        include/grain/Synth/AudioProcessor.hpp
-        include/grain/Synth/AudioProcessorContext.hpp
-        include/grain/Synth/SineOscillator.hpp
-        include/grain/Synth/AudioBuffer.hpp
-        include/grain/Synth/AudioBufferConnection.hpp
-        include/grain/Synth/AudioProcessorEntry.hpp
-        include/grain/Synth/AudioRenderPlan.hpp
-        include/grain/Synth/AudioProcessorRuntime.hpp
-        include/grain/Synth/AudioRenderEngine.hpp
-        include/grain/Synth/AudioMixer.hpp
-        include/grain/Synth/Wave.hpp
-        include/grain/Synth/WaveformPartial.hpp
-        include/grain/Synth/WaveformPartials.hpp
-        include/grain/Synth/WaveFrequencySet.hpp
-        include/grain/Synth/WaveGenerator.hpp
-        include/grain/Synth/WaveformPresets.hpp
-        include/grain/Synth/WaveOscillator.hpp
-        include/grain/Synth/WaveOscillatorProcessor.hpp
+        include/grain/Synth/Node.hpp
 )
 
 
