@@ -1,5 +1,7 @@
 #include <grain/Synth/AudioGraph.hpp>
 
+#include <algorithm>
+
 namespace Grain::Synth {
 
 auto AudioGraph::addNode(std::unique_ptr<Node> node) -> std::optional<NodeId> {
@@ -15,6 +17,32 @@ auto AudioGraph::addNode(std::unique_ptr<Node> node) -> std::optional<NodeId> {
     ++next_node_id_;
 
     return node_id;
+}
+
+auto AudioGraph::removeNode(NodeId node_id) -> bool {
+    const auto node_iterator = std::find_if(
+        nodes_.begin(),
+        nodes_.end(),
+        [node_id](const std::unique_ptr<Node>& node) {
+            return node->id() == node_id;
+        }
+    );
+
+    if (node_iterator == nodes_.end()) {
+        return false;
+    }
+
+    nodes_.erase(node_iterator);
+
+    std::erase_if(
+        wires_,
+        [node_id](const Wire& wire) {
+            return wire.source_node_id == node_id ||
+                   wire.destination_node_id == node_id;
+        }
+    );
+
+    return true;
 }
 
 auto AudioGraph::addWire(const Wire& wire) -> bool {

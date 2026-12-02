@@ -16,6 +16,8 @@ public:
 
     [[nodiscard]] auto addNode(std::unique_ptr<Node> node) -> std::optional<NodeId>;
 
+    [[nodiscard]] auto removeNode(NodeId node_id) -> bool;
+
     [[nodiscard]] auto addWire(const Wire& wire) -> bool;
 
     [[nodiscard]] auto nodeCount() const noexcept -> std::size_t;
