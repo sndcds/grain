@@ -92,8 +92,7 @@ auto AudioGraphCompiler::compile(
     const AudioProcessContext& context,
     AudioRenderPlan& plan
 ) -> AudioGraphCompileResult {
-    plan.execution_order_.clear();
-    plan.delayed_nodes_.clear();
+    plan.unprepare();
 
     const AudioGraphCompileResult validation_result = validate(graph, context);
 
@@ -180,28 +179,34 @@ auto AudioGraphCompiler::compile(
         };
     }
 
+    plan.prepared_nodes_.reserve(
+        plan.execution_order_.size() + plan.delayed_nodes_.size()
+    );
+
     for (Node* node : plan.execution_order_) {
         if (!node->prepare(context)) {
-            plan.execution_order_.clear();
-            plan.delayed_nodes_.clear();
+            plan.unprepare();
 
             return {
                 .error = AudioGraphCompileError::NodePreparationFailed
             };
         }
+
+        plan.prepared_nodes_.push_back(node);
     }
 
     for (Node* node : plan.delayed_nodes_) {
         if (!node->prepare(context)) {
-            plan.execution_order_.clear();
-            plan.delayed_nodes_.clear();
+            plan.unprepare();
 
             return {
                 .error = AudioGraphCompileError::NodePreparationFailed
             };
         }
+
+        plan.prepared_nodes_.push_back(node);
     }
-    
+
     return {};
 }
 

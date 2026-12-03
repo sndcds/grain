@@ -33,7 +33,15 @@ public:
     [[nodiscard]] virtual auto inputs() const noexcept -> std::span<const Connector> = 0;
     [[nodiscard]] virtual auto outputs() const noexcept -> std::span<const Connector> = 0;
 
+    // Prepares the node for audio processing.
+    //
+    // Returns true on success. If preparation fails, the node must release
+    // any resources it acquired before returning false.
     [[nodiscard]] virtual auto prepare(const AudioProcessContext& context) -> bool = 0;
+
+    // Releases resources acquired during successful preparation.
+    // Must be safe to call exactly once after a successful prepare().
+    virtual auto unprepare() noexcept -> void {}
 
     virtual auto process(const AudioNodeContext& context) noexcept -> void = 0;
 
