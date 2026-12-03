@@ -10,6 +10,8 @@
 
 namespace Grain::Synth {
 
+class AudioGraphCompiler;
+
 class AudioGraph {
 public:
     AudioGraph() = default;
@@ -33,6 +35,8 @@ private:
     std::vector<Wire> wires_;
 
     NodeId next_node_id_ = 1;
+
+    friend class AudioGraphCompiler;
 };
 
 } // namespace Grain::Synth

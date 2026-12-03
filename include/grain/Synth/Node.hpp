@@ -13,6 +13,11 @@ namespace Grain::Synth {
 
 using NodeId = std::uint64_t;
 
+enum class NodeExecutionMode : std::uint8_t {
+    Immediate,
+    BlockDelayed
+};
+
 class Node {
 public:
     explicit Node(std::string name);
@@ -31,6 +36,18 @@ public:
     [[nodiscard]] virtual auto prepare(const AudioProcessContext& context) -> bool = 0;
 
     virtual auto process(const AudioNodeContext& context) noexcept -> void = 0;
+
+    virtual auto processFeedback(const AudioNodeContext& context) noexcept -> void {
+        static_cast<void>(context);
+    }
+
+    virtual auto beginBlock(const AudioNodeContext& context) noexcept -> void {
+        static_cast<void>(context);
+    }
+
+    [[nodiscard]] virtual auto executionMode() const noexcept -> NodeExecutionMode {
+        return NodeExecutionMode::Immediate;
+    }
 
 private:
     friend class AudioGraph;

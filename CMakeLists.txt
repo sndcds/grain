@@ -347,6 +347,7 @@ target_sources(
         src/Synth/Connector.cpp
         src/Synth/GainNode.cpp
         src/Synth/AudioGraph.cpp
+        src/Synth/AudioGraphCompiler.cpp
 
         external/mixbox/mixbox.cpp
 
@@ -512,6 +513,9 @@ target_sources(
         include/grain/Synth/ControlInputBlock.hpp
         include/grain/Synth/ControlOutputBlock.hpp
         include/grain/Synth/AudioGraph.hpp
+        include/grain/Synth/AudioGraphCompiler.hpp
+        include/grain/Synth/AudioGraphCompileResult.hpp
+        include/grain/Synth/AudioRenderPlan.hpp
 )
 
 
