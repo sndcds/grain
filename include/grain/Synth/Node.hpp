@@ -43,6 +43,14 @@ public:
     // Must be safe to call exactly once after a successful prepare().
     virtual auto unprepare() noexcept -> void {}
 
+    //  Processes one audio block.
+    //
+    //  Real-time requirements:
+    //  - Must not allocate or deallocate memory.
+    //  - Must not perform blocking operations.
+    //  - Must not access resources that can block.
+    //  - Must process no more than context.sample_count samples.
+    //  - All required memory must be allocated in prepare().
     virtual auto process(const AudioNodeContext& context) noexcept -> void = 0;
 
     virtual auto processFeedback(const AudioNodeContext& context) noexcept -> void {
