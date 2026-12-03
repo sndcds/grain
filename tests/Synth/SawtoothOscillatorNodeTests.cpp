@@ -94,7 +94,7 @@ TEST_CASE(
 
     node.process(context);
 
-    REQUIRE(output_left[0] == Catch::Approx(-0.5F).margin(0.00001F));
+    REQUIRE(output_left[0] == Catch::Approx(0.0F).margin(0.00001F));
     REQUIRE(output_left[1] == Catch::Approx(-0.25F).margin(0.00001F));
     REQUIRE(output_left[2] == Catch::Approx(0.0F).margin(0.00001F));
     REQUIRE(output_left[3] == Catch::Approx(0.25F).margin(0.00001F));
@@ -142,7 +142,7 @@ TEST_CASE(
     // First block: phase 0 and pi/2.
     node.process(context);
 
-    REQUIRE(output_left[0] == Catch::Approx(-0.5F).margin(0.00001F));
+    REQUIRE(output_left[0] == Catch::Approx(0.0F).margin(0.00001F));
     REQUIRE(output_left[1] == Catch::Approx(-0.25F).margin(0.00001F));
 
     // Second block: phase pi and 3*pi/2.
@@ -194,7 +194,7 @@ TEST_CASE(
     node.reset();
     node.process(context);
 
-    REQUIRE(output_left[0] == Catch::Approx(-0.5F).margin(0.00001F));
+    REQUIRE(output_left[0] == Catch::Approx(0.0F).margin(0.00001F));
     REQUIRE(output_left[1] == Catch::Approx(-0.25F).margin(0.00001F));
 }
 
@@ -234,7 +234,7 @@ TEST_CASE(
 
     node.process(context);
 
-    REQUIRE(output_buffer[0] == Catch::Approx(-1.0F).margin(0.00001F));
+    REQUIRE(output_buffer[0] == Catch::Approx(0.0F).margin(0.00001F));
     REQUIRE(output_buffer[1] == Catch::Approx(-0.981667F).margin(0.0001F));
 }
 
@@ -294,7 +294,7 @@ TEST_CASE(
 
     node.process(context);
 
-    REQUIRE(output_left[0] == Catch::Approx(-0.5F).margin(0.00001F));
+    REQUIRE(output_left[0] == Catch::Approx(-0.0F).margin(0.00001F));
     REQUIRE(output_left[1] == Catch::Approx(-0.25F).margin(0.00001F));
 
     REQUIRE(node.setFrequency(6000.0));

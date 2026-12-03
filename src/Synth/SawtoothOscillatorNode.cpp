@@ -5,6 +5,33 @@
 
 namespace Grain::Synth {
 
+namespace {
+
+[[nodiscard]] auto polyBlep(
+    double phase,
+    double phase_increment
+) noexcept -> double {
+    const double normalized_phase = phase / (2.0 * std::numbers::pi_v<double>);
+    const double normalized_increment =
+        phase_increment / (2.0 * std::numbers::pi_v<double>);
+
+    if (normalized_phase < normalized_increment) {
+        const double t = normalized_phase / normalized_increment;
+        return 2.0 * t - t * t - 1.0;
+    }
+
+    if (normalized_phase > 1.0 - normalized_increment) {
+        const double t =
+            (normalized_phase - 1.0) / normalized_increment;
+
+        return t * t + 2.0 * t + 1.0;
+    }
+
+    return 0.0;
+}
+
+} // namespace
+
 SawtoothOscillatorNode::SawtoothOscillatorNode(
     ChannelLayout channel_layout
 )
@@ -107,8 +134,14 @@ auto SawtoothOscillatorNode::process(
          ++sample_index
     ) {
 
-        const float waveform =
-            static_cast<float>(phase_ / std::numbers::pi_v<double> - 1.0);
+        const double normalized_phase =
+            phase_ / (2.0 * std::numbers::pi_v<double>);
+
+        const double correction = polyBlep(phase_, phase_increment);
+
+        const float waveform = static_cast<float>(
+            2.0 * normalized_phase - 1.0 - correction
+        );
 
         const float sample = waveform * amplitude_;
 
