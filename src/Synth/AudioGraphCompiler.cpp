@@ -1,7 +1,7 @@
 #include <grain/Synth/AudioGraphCompiler.hpp>
 
-#include <algorithm>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace Grain::Synth {
@@ -24,6 +24,16 @@ auto AudioGraphCompiler::validate(
                 .error = AudioGraphCompileError::InvalidGraph
             };
         }
+
+        const NodeExecutionMode execution_mode = node->executionMode();
+
+        if (execution_mode != NodeExecutionMode::Immediate &&
+            execution_mode != NodeExecutionMode::BlockDelayed) {
+            return {
+                .error = AudioGraphCompileError::InvalidGraph
+            };
+        }
+
     }
 
     for (const Wire& wire : graph.wires_) {
@@ -43,7 +53,31 @@ auto AudioGraphCompiler::validate(
         }
 
         if (wire.source_output_index >= source_node->outputs().size() ||
-            wire.destination_input_index >= destination_node->inputs().size()) {
+            wire.destination_input_index >= destination_node->inputs().size()
+        ) {
+            return {
+                .error = AudioGraphCompileError::InvalidGraph
+            };
+        }
+
+        const Connector& source_connector =
+            source_node->outputs()[wire.source_output_index];
+
+        const Connector& destination_connector =
+            destination_node->inputs()[wire.destination_input_index];
+
+        if (source_connector.direction() != ConnectorDirection::Output ||
+            destination_connector.direction() != ConnectorDirection::Input ||
+            source_connector.type() != destination_connector.type()
+        ) {
+            return {
+                .error = AudioGraphCompileError::InvalidGraph
+            };
+        }
+
+        if (source_connector.type() == ConnectorType::Audio &&
+            source_connector.channelLayout() != destination_connector.channelLayout()
+        ) {
             return {
                 .error = AudioGraphCompileError::InvalidGraph
             };
@@ -58,14 +92,14 @@ auto AudioGraphCompiler::compile(
     const AudioProcessContext& context,
     AudioRenderPlan& plan
 ) -> AudioGraphCompileResult {
+    plan.execution_order_.clear();
+    plan.delayed_nodes_.clear();
+
     const AudioGraphCompileResult validation_result = validate(graph, context);
 
     if (!validation_result.isSuccess()) {
         return validation_result;
     }
-
-    plan.execution_order_.clear();
-    plan.delayed_nodes_.clear();
 
     std::vector<Node*> immediate_nodes;
     immediate_nodes.reserve(graph.nodes_.size());
@@ -78,73 +112,57 @@ auto AudioGraphCompiler::compile(
         }
     }
 
+    // Build node index lookup.
+    std::unordered_map<NodeId, std::size_t> node_indices;
+    node_indices.reserve(immediate_nodes.size());
+
+    for (std::size_t node_index = 0;
+         node_index < immediate_nodes.size();
+         ++node_index) {
+        node_indices.emplace(immediate_nodes[node_index]->id(), node_index);
+    }
+
+    // Build immediate dependency graph.
     std::vector<std::size_t> dependency_counts(immediate_nodes.size(), 0);
-    std::vector<std::size_t> ready_nodes;
-    ready_nodes.reserve(immediate_nodes.size());
+    std::vector<std::vector<std::size_t>> outgoing_dependencies(immediate_nodes.size());
 
     for (const Wire& wire : graph.wires_) {
-        const auto source_iterator = std::find_if(
-            immediate_nodes.begin(),
-            immediate_nodes.end(),
-            [&wire](const Node* node) {
-                return node->id() == wire.source_node_id;
-            }
-        );
+        const auto source_iterator = node_indices.find(wire.source_node_id);
+        const auto destination_iterator = node_indices.find(wire.destination_node_id);
 
-        const auto destination_iterator = std::find_if(
-            immediate_nodes.begin(),
-            immediate_nodes.end(),
-            [&wire](const Node* node) {
-                return node->id() == wire.destination_node_id;
-            }
-        );
-
-        if (source_iterator == immediate_nodes.end() ||
-            destination_iterator == immediate_nodes.end()) {
+        if (source_iterator == node_indices.end() ||
+            destination_iterator == node_indices.end()) {
             continue;
         }
 
-        const std::size_t destination_index = static_cast<std::size_t>(
-            std::distance(immediate_nodes.begin(), destination_iterator)
-        );
+        const std::size_t source_index = source_iterator->second;
+        const std::size_t destination_index = destination_iterator->second;
 
         ++dependency_counts[destination_index];
+        outgoing_dependencies[source_index].push_back(destination_index);
     }
 
-    for (std::size_t node_index = 0; node_index < dependency_counts.size(); ++node_index) {
+    // Find nodes without dependencies.
+    std::vector<std::size_t> ready_nodes;
+    ready_nodes.reserve(immediate_nodes.size());
+
+    std::size_t ready_node_index = 0;
+
+    for (std::size_t node_index = 0;
+         node_index < dependency_counts.size();
+         ++node_index) {
         if (dependency_counts[node_index] == 0) {
             ready_nodes.push_back(node_index);
         }
     }
 
-    while (!ready_nodes.empty()) {
-        const std::size_t node_index = ready_nodes.back();
-        ready_nodes.pop_back();
+    // Topological sorting.
+    while (ready_node_index < ready_nodes.size()) {
+        const std::size_t node_index = ready_nodes[ready_node_index++];
 
-        Node* node = immediate_nodes[node_index];
-        plan.execution_order_.push_back(node);
+        plan.execution_order_.push_back(immediate_nodes[node_index]);
 
-        for (const Wire& wire : graph.wires_) {
-            if (wire.source_node_id != node->id()) {
-                continue;
-            }
-
-            const auto destination_iterator = std::find_if(
-                immediate_nodes.begin(),
-                immediate_nodes.end(),
-                [&wire](const Node* candidate) {
-                    return candidate->id() == wire.destination_node_id;
-                }
-            );
-
-            if (destination_iterator == immediate_nodes.end()) {
-                continue;
-            }
-
-            const std::size_t destination_index = static_cast<std::size_t>(
-                std::distance(immediate_nodes.begin(), destination_iterator)
-            );
-
+        for (const std::size_t destination_index : outgoing_dependencies[node_index]) {
             --dependency_counts[destination_index];
 
             if (dependency_counts[destination_index] == 0) {
@@ -162,6 +180,28 @@ auto AudioGraphCompiler::compile(
         };
     }
 
+    for (Node* node : plan.execution_order_) {
+        if (!node->prepare(context)) {
+            plan.execution_order_.clear();
+            plan.delayed_nodes_.clear();
+
+            return {
+                .error = AudioGraphCompileError::NodePreparationFailed
+            };
+        }
+    }
+
+    for (Node* node : plan.delayed_nodes_) {
+        if (!node->prepare(context)) {
+            plan.execution_order_.clear();
+            plan.delayed_nodes_.clear();
+
+            return {
+                .error = AudioGraphCompileError::NodePreparationFailed
+            };
+        }
+    }
+    
     return {};
 }
 

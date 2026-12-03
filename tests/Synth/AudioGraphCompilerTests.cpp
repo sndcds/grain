@@ -55,6 +55,194 @@ private:
     std::array<Connector, 1> outputs_;
 };
 
+class InvalidExecutionModeTestNode final : public Node {
+public:
+    InvalidExecutionModeTestNode()
+        : Node("InvalidExecutionModeTestNode") {
+    }
+
+    auto reset() -> void override {}
+
+    [[nodiscard]] auto inputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto outputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto executionMode() const noexcept -> NodeExecutionMode override {
+        return static_cast<NodeExecutionMode>(255);
+    }
+
+    [[nodiscard]] auto prepare(const AudioProcessContext&) -> bool override {
+        return true;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {}
+};
+
+class ControlSourceTestNode final : public Node {
+public:
+    ControlSourceTestNode()
+        : Node("ControlSourceTestNode"),
+          outputs_{
+              Connector{
+                  "Control",
+                  ConnectorType::Control,
+                  ConnectorDirection::Output
+              }
+          } {
+    }
+
+    auto reset() -> void override {}
+
+    [[nodiscard]] auto inputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto outputs() const noexcept -> std::span<const Connector> override {
+        return outputs_;
+    }
+
+    [[nodiscard]] auto prepare(const AudioProcessContext&) -> bool override {
+        return true;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {}
+
+private:
+    std::array<Connector, 1> outputs_;
+};
+
+class MultiOutputSourceTestNode final : public Node {
+public:
+    MultiOutputSourceTestNode()
+        : Node("MultiOutputSourceTestNode"),
+          outputs_{
+              Connector{
+                  "Audio",
+                  ConnectorType::Audio,
+                  ConnectorDirection::Output,
+                  ChannelLayout::Stereo
+              },
+              Connector{
+                  "Control",
+                  ConnectorType::Control,
+                  ConnectorDirection::Output
+              }
+          } {
+    }
+
+    auto reset() -> void override {}
+
+    [[nodiscard]] auto inputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto outputs() const noexcept -> std::span<const Connector> override {
+        return outputs_;
+    }
+
+    [[nodiscard]] auto prepare(const AudioProcessContext&) -> bool override {
+        return true;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {}
+
+private:
+    std::array<Connector, 2> outputs_;
+};
+
+class PrepareTrackingNode final : public Node {
+public:
+    explicit PrepareTrackingNode(std::vector<NodeId>* preparation_order = nullptr)
+        : Node("PrepareTracking"),
+          preparation_order_(preparation_order) {
+    }
+
+    auto reset() -> void override {
+    }
+
+    [[nodiscard]] auto inputs() const noexcept -> std::span<const Connector> override {
+        return inputs_;
+    }
+
+    [[nodiscard]] auto outputs() const noexcept -> std::span<const Connector> override {
+        return outputs_;
+    }
+
+    auto prepare(const AudioProcessContext& context) -> bool override {
+        ++prepare_calls_;
+        prepared_context_ = context;
+
+        if (preparation_order_ != nullptr) {
+            preparation_order_->push_back(id());
+        }
+
+        return true;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {
+    }
+
+    [[nodiscard]] auto prepareCalls() const noexcept -> std::size_t {
+        return prepare_calls_;
+    }
+
+    [[nodiscard]] auto preparedContext() const noexcept -> const AudioProcessContext& {
+        return prepared_context_;
+    }
+
+private:
+    std::array<Connector, 1> inputs_{
+        Connector{
+            "Audio",
+            ConnectorType::Audio,
+            ConnectorDirection::Input,
+            ChannelLayout::Stereo
+        }
+    };
+
+    std::array<Connector, 1> outputs_{
+        Connector{
+            "Audio",
+            ConnectorType::Audio,
+            ConnectorDirection::Output,
+            ChannelLayout::Stereo
+        }
+    };
+
+    std::size_t prepare_calls_ = 0;
+    AudioProcessContext prepared_context_;
+    std::vector<NodeId>* preparation_order_ = nullptr;
+};
+
+class FailingPrepareNode final : public Node {
+public:
+    FailingPrepareNode()
+        : Node("FailingPrepare") {
+    }
+
+    auto reset() -> void override {
+    }
+
+    [[nodiscard]] auto inputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto outputs() const noexcept -> std::span<const Connector> override {
+        return {};
+    }
+
+    [[nodiscard]] auto prepare(const AudioProcessContext&) -> bool override {
+        return false;
+    }
+
+    auto process(const AudioNodeContext&) noexcept -> void override {
+    }
+};
+
 TEST_CASE(
     "AudioGraphCompiler can be instantiated",
     "[Synth][AudioGraphCompiler]"
@@ -371,4 +559,450 @@ TEST_CASE(
     REQUIRE(plan.executionOrder()[1]->id() == *gain_b_id);
     REQUIRE(plan.delayedNodes().size() == 1);
     REQUIRE(plan.delayedNodes()[0]->id() == *delayed_id);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler clears the previous plan when compilation fails",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(node_id.has_value());
+
+    const AudioProcessContext valid_context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult first_result = compiler.compile(
+        graph,
+        valid_context,
+        plan
+    );
+
+    REQUIRE(first_result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 1);
+
+    const AudioProcessContext invalid_context{};
+
+    const AudioGraphCompileResult second_result = compiler.compile(
+        graph,
+        invalid_context,
+        plan
+    );
+
+    REQUIRE_FALSE(second_result.isSuccess());
+    REQUIRE(plan.executionOrder().empty());
+    REQUIRE(plan.delayedNodes().empty());
+}
+
+TEST_CASE(
+    "AudioGraphCompiler rejects invalid node execution modes",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> node_id = graph.addNode(
+        std::make_unique<InvalidExecutionModeTestNode>()
+    );
+
+    REQUIRE(node_id.has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE_FALSE(result.isSuccess());
+    REQUIRE(result.error == AudioGraphCompileError::InvalidGraph);
+    REQUIRE(plan.executionOrder().empty());
+    REQUIRE(plan.delayedNodes().empty());
+}
+
+TEST_CASE(
+    "AudioGraphCompiler compiles control connections",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> gain_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> control_source_id = graph.addNode(
+        std::make_unique<ControlSourceTestNode>()
+    );
+
+    REQUIRE(gain_node_id.has_value());
+    REQUIRE(control_source_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *control_source_id,
+        .source_output_index = 0,
+        .destination_node_id = *gain_node_id,
+        .destination_input_index = 1
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 2);
+    REQUIRE(plan.executionOrder()[0]->id() == *control_source_id);
+    REQUIRE(plan.executionOrder()[1]->id() == *gain_node_id);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler handles multiple connections between the same nodes",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> gain_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> source_node_id = graph.addNode(
+        std::make_unique<MultiOutputSourceTestNode>()
+    );
+
+    REQUIRE(gain_node_id.has_value());
+    REQUIRE(source_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *gain_node_id,
+        .destination_input_index = 0
+    }));
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 1,
+        .destination_node_id = *gain_node_id,
+        .destination_input_index = 1
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 2);
+    REQUIRE(plan.executionOrder()[0]->id() == *source_node_id);
+    REQUIRE(plan.executionOrder()[1]->id() == *gain_node_id);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler includes disconnected nodes",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> first_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> second_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> disconnected_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+    REQUIRE(disconnected_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *first_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *second_node_id,
+        .destination_input_index = 0
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 3);
+
+    std::size_t first_index = plan.executionOrder().size();
+    std::size_t second_index = plan.executionOrder().size();
+    bool disconnected_node_found = false;
+
+    for (std::size_t index = 0; index < plan.executionOrder().size(); ++index) {
+        const NodeId node_id = plan.executionOrder()[index]->id();
+
+        if (node_id == *first_node_id) {
+            first_index = index;
+        } else if (node_id == *second_node_id) {
+            second_index = index;
+        } else if (node_id == *disconnected_node_id) {
+            disconnected_node_found = true;
+        }
+    }
+
+    REQUIRE(first_index < second_index);
+    REQUIRE(disconnected_node_found);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler preserves insertion order for independent nodes",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> first_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> second_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+    const std::optional<NodeId> third_node_id = graph.addNode(
+        std::make_unique<GainNode>()
+    );
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+    REQUIRE(third_node_id.has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 3);
+
+    REQUIRE(plan.executionOrder()[0]->id() == *first_node_id);
+    REQUIRE(plan.executionOrder()[1]->id() == *second_node_id);
+    REQUIRE(plan.executionOrder()[2]->id() == *third_node_id);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler produces deterministic execution order",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan first_plan;
+    AudioRenderPlan second_plan;
+
+    const std::optional<NodeId> first_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+    const std::optional<NodeId> second_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+    const std::optional<NodeId> third_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+    REQUIRE(third_node_id.has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    REQUIRE(compiler.compile(graph, context, first_plan).isSuccess());
+    REQUIRE(compiler.compile(graph, context, second_plan).isSuccess());
+
+    REQUIRE(first_plan.executionOrder().size() == second_plan.executionOrder().size());
+
+    for (std::size_t index = 0; index < first_plan.executionOrder().size(); ++index) {
+        REQUIRE(
+            first_plan.executionOrder()[index]->id() ==
+            second_plan.executionOrder()[index]->id()
+        );
+    }
+}
+
+TEST_CASE(
+    "AudioGraphCompiler respects dependencies while preserving ready-node order",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> first_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+    const std::optional<NodeId> second_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+    const std::optional<NodeId> third_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+    REQUIRE(third_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *first_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *third_node_id,
+        .destination_input_index = 0
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 3);
+
+    REQUIRE(plan.executionOrder()[0]->id() == *first_node_id);
+    REQUIRE(plan.executionOrder()[1]->id() == *second_node_id);
+    REQUIRE(plan.executionOrder()[2]->id() == *third_node_id);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler prepares every node with the process context",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    auto first_node = std::make_unique<PrepareTrackingNode>();
+    auto second_node = std::make_unique<PrepareTrackingNode>();
+
+    PrepareTrackingNode* first_node_ptr = first_node.get();
+    PrepareTrackingNode* second_node_ptr = second_node.get();
+
+    REQUIRE(graph.addNode(std::move(first_node)).has_value());
+    REQUIRE(graph.addNode(std::move(second_node)).has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 48000.0,
+        .maximum_block_size = 256,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    REQUIRE(first_node_ptr->prepareCalls() == 1);
+    REQUIRE(second_node_ptr->prepareCalls() == 1);
+
+    REQUIRE(first_node_ptr->preparedContext().sample_rate == 48000.0);
+    REQUIRE(first_node_ptr->preparedContext().maximum_block_size == 256);
+    REQUIRE(first_node_ptr->preparedContext().channel_count == 2);
+
+    REQUIRE(second_node_ptr->preparedContext().sample_rate == 48000.0);
+    REQUIRE(second_node_ptr->preparedContext().maximum_block_size == 256);
+    REQUIRE(second_node_ptr->preparedContext().channel_count == 2);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler rejects nodes that fail preparation",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    REQUIRE(graph.addNode(std::make_unique<GainNode>()).has_value());
+    REQUIRE(graph.addNode(std::make_unique<FailingPrepareNode>()).has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE_FALSE(result.isSuccess());
+    REQUIRE(result.error == AudioGraphCompileError::NodePreparationFailed);
+    REQUIRE(plan.executionOrder().empty());
+    REQUIRE(plan.delayedNodes().empty());
+}
+
+TEST_CASE(
+    "AudioGraphCompiler prepares nodes in execution order",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    std::vector<NodeId> preparation_order;
+
+    auto first_node = std::make_unique<PrepareTrackingNode>(&preparation_order);
+    auto second_node = std::make_unique<PrepareTrackingNode>(&preparation_order);
+
+    PrepareTrackingNode* first_node_ptr = first_node.get();
+    PrepareTrackingNode* second_node_ptr = second_node.get();
+
+    const std::optional<NodeId> first_node_id = graph.addNode(std::move(first_node));
+    const std::optional<NodeId> second_node_id = graph.addNode(std::move(second_node));
+
+    REQUIRE(first_node_id.has_value());
+    REQUIRE(second_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *second_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *first_node_id,
+        .destination_input_index = 0
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+    REQUIRE(plan.executionOrder().size() == 2);
+
+    REQUIRE(plan.executionOrder()[0] == second_node_ptr);
+    REQUIRE(plan.executionOrder()[1] == first_node_ptr);
+
+    REQUIRE(preparation_order.size() == 2);
+    REQUIRE(preparation_order[0] == *second_node_id);
+    REQUIRE(preparation_order[1] == *first_node_id);
 }

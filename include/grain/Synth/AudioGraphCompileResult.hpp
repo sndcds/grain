@@ -9,7 +9,8 @@ enum class AudioGraphCompileError : std::uint8_t {
     InvalidProcessContext,
     InvalidGraph,
     CycleDetected,
-    ExecutionOrderNotImplemented
+    ExecutionOrderNotImplemented,
+    NodePreparationFailed
 };
 
 struct AudioGraphCompileResult {
