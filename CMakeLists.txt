@@ -349,7 +349,8 @@ target_sources(
         src/Synth/AudioGraph.cpp
         src/Synth/AudioGraphCompiler.cpp
         src/Synth/AudioGraphRenderer.cpp
-
+        src/Synth/SineOscillatorNode.cpp
+        src/Synth/SawtoothOscillatorNode.cpp
 
         external/mixbox/mixbox.cpp
 
@@ -519,7 +520,10 @@ target_sources(
         include/grain/Synth/AudioGraphCompileResult.hpp
         include/grain/Synth/AudioRenderPlan.hpp
         include/grain/Synth/AudioGraphRenderer.hpp
+        include/grain/Synth/SineOscillatorNode.hpp
+        include/grain/Synth/SawtoothOscillatorNode.hpp
 )
+
 
 
 #-------------------------------------------------------------------------------

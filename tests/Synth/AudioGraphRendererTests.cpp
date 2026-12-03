@@ -1,12 +1,15 @@
 #include <grain/Synth/AudioGraphCompiler.hpp>
 #include <grain/Synth/AudioGraphRenderer.hpp>
 #include <grain/Synth/GainNode.hpp>
+#include <grain/Synth/SineOscillatorNode.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_approx.hpp>
 
 #include <array>
 #include <memory>
 #include <span>
+
 
 using namespace Grain::Synth;
 
@@ -686,4 +689,65 @@ TEST_CASE(
     REQUIRE(output_right == std::array<float, 4>{
         -0.4F, -0.8F, -1.2F, -1.6F
     });
+}
+
+TEST_CASE(
+    "AudioGraphRenderer renders a sine oscillator",
+    "[Synth][AudioGraphRenderer][SineOscillatorNode]"
+) {
+    AudioGraph graph;
+    AudioGraphCompiler compiler;
+    AudioRenderPlan plan;
+    AudioGraphRenderer renderer;
+
+    auto oscillator = std::make_unique<SineOscillatorNode>();
+    SineOscillatorNode* oscillator_ptr = oscillator.get();
+
+    const NodeId oscillator_id = graph.addNode(
+        std::move(oscillator)
+    ).value();
+
+    REQUIRE(oscillator_ptr->setFrequency(12000.0));
+    REQUIRE(oscillator_ptr->setAmplitude(0.5F));
+
+    const AudioProcessContext process_context{
+        .sample_rate = 48000.0,
+        .maximum_block_size = 4,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult compile_result =
+        compiler.compile(graph, process_context, plan);
+
+    REQUIRE(compile_result.isSuccess());
+
+    const AudioGraphRenderResult prepare_result =
+        renderer.prepare(plan, oscillator_id, 0);
+
+    REQUIRE(prepare_result.isSuccess());
+
+    std::array<float, 4> output_left{};
+    std::array<float, 4> output_right{};
+
+    std::array<std::span<float>, 2> output_channels = {
+        output_left,
+        output_right
+    };
+
+    const AudioOutputBlock output{
+        .channels = output_channels,
+        .sample_count = 4
+    };
+
+    const AudioGraphRenderResult render_result =
+        renderer.render(output);
+
+    REQUIRE(render_result.isSuccess());
+
+    REQUIRE(output_left[0] == Catch::Approx(0.0F).margin(0.00001F));
+    REQUIRE(output_left[1] == Catch::Approx(0.5F).margin(0.00001F));
+    REQUIRE(output_left[2] == Catch::Approx(0.0F).margin(0.00001F));
+    REQUIRE(output_left[3] == Catch::Approx(-0.5F).margin(0.00001F));
+
+    REQUIRE(output_right == output_left);
 }
