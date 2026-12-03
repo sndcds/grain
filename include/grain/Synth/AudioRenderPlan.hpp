@@ -18,6 +18,21 @@ namespace Grain::Synth {
 //  unprepared or recompiled while an audio renderer is using it.
 //  Call unprepare() before modifying or destroying the AudioGraph.
 class AudioRenderPlan {
+    struct OutputBuffer {
+        Node* node = nullptr;
+        std::size_t connector_index = 0;
+        std::size_t offset = 0;
+        std::size_t channel_count = 0;
+        ConnectorType type = ConnectorType::Audio;
+    };
+
+    struct InputConnection {
+        Node* node = nullptr;
+        std::size_t connector_index = 0;
+        std::size_t output_buffer_index = 0;
+        ConnectorType type = ConnectorType::Audio;
+    };
+
 public:
     [[nodiscard]] auto executionOrder() const noexcept -> std::span<Node* const> {
         return execution_order_;
@@ -39,6 +54,23 @@ public:
         prepared_nodes_.clear();
         execution_order_.clear();
         delayed_nodes_.clear();
+        audio_buffer_.clear();
+        output_buffers_.clear();
+        input_connections_.clear();
+    }
+
+    [[nodiscard]] auto audioBuffer() noexcept -> std::span<float> {
+        return audio_buffer_;
+    }
+
+    [[nodiscard]] auto outputBuffers() const noexcept
+        -> std::span<const OutputBuffer> {
+        return output_buffers_;
+    }
+
+    [[nodiscard]] auto inputConnections() const noexcept
+        -> std::span<const InputConnection> {
+        return input_connections_;
     }
 
 private:
@@ -47,6 +79,10 @@ private:
     std::vector<Node*> execution_order_;
     std::vector<Node*> delayed_nodes_;
     std::vector<Node*> prepared_nodes_;
+
+    std::vector<float> audio_buffer_;
+    std::vector<OutputBuffer> output_buffers_;
+    std::vector<InputConnection> input_connections_;
 };
 
 } // namespace Grain::Synth

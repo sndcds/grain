@@ -1527,3 +1527,89 @@ TEST_CASE(
     REQUIRE(plan.executionOrder().empty());
     REQUIRE(plan.delayedNodes().empty());
 }
+
+TEST_CASE(
+    "AudioGraphCompiler allocates buffers for audio and control outputs",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    REQUIRE(graph.addNode(std::make_unique<MultiOutputSourceTestNode>()).has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result = compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto output_buffers = plan.outputBuffers();
+    const auto audio_buffer = plan.audioBuffer();
+
+    REQUIRE(output_buffers.size() == 2);
+
+    REQUIRE(output_buffers[0].type == ConnectorType::Audio);
+    REQUIRE(output_buffers[0].channel_count == 2);
+    REQUIRE(output_buffers[0].offset == 0);
+
+    REQUIRE(output_buffers[1].type == ConnectorType::Control);
+    REQUIRE(output_buffers[1].channel_count == 1);
+    REQUIRE(output_buffers[1].offset == 1024);
+
+    REQUIRE(audio_buffer.size() == 1536);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler maps wires to output buffers",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> source_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    const std::optional<NodeId> destination_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 0
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto connections = plan.inputConnections();
+    const auto output_buffers = plan.outputBuffers();
+
+    REQUIRE(connections.size() == 1);
+    REQUIRE(output_buffers.size() == 2);
+
+    REQUIRE(connections[0].node == plan.executionOrder()[1]);
+    REQUIRE(connections[0].connector_index == 0);
+    REQUIRE(connections[0].output_buffer_index == 0);
+    REQUIRE(connections[0].type == ConnectorType::Audio);
+
+    REQUIRE(output_buffers[connections[0].output_buffer_index].node ==
+            plan.executionOrder()[0]);
+}

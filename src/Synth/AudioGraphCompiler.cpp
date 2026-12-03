@@ -179,6 +179,71 @@ auto AudioGraphCompiler::compile(
         };
     }
 
+    // Allocate storage for all node outputs.
+    std::size_t buffer_offset = 0;
+
+    for (const std::unique_ptr<Node>& node : graph.nodes_) {
+        const std::span<const Connector> outputs = node->outputs();
+
+        for (std::size_t connector_index = 0;
+             connector_index < outputs.size();
+             ++connector_index
+        ) {
+            const Connector& connector = outputs[connector_index];
+
+            const std::size_t channel_count =
+                connector.type() == ConnectorType::Audio &&
+                connector.channelLayout() == ChannelLayout::Stereo
+                    ? 2
+                    : 1;
+
+            plan.output_buffers_.push_back({
+                .node = node.get(),
+                .connector_index = connector_index,
+                .offset = buffer_offset,
+                .channel_count = channel_count,
+                .type = connector.type()
+            });
+
+            buffer_offset += context.maximum_block_size * channel_count;
+        }
+    }
+
+    plan.audio_buffer_.resize(buffer_offset);
+
+    // Map graph wires to output buffers.
+    for (const Wire& wire : graph.wires_) {
+        for (std::size_t output_buffer_index = 0;
+             output_buffer_index < plan.output_buffers_.size();
+             ++output_buffer_index) {
+            const AudioRenderPlan::OutputBuffer& output_buffer =
+                plan.output_buffers_[output_buffer_index];
+
+            if (output_buffer.node->id() != wire.source_node_id ||
+                output_buffer.connector_index != wire.source_output_index) {
+                continue;
+                }
+
+            Node* destination_node = nullptr;
+
+            for (const std::unique_ptr<Node>& node : graph.nodes_) {
+                if (node->id() == wire.destination_node_id) {
+                    destination_node = node.get();
+                    break;
+                }
+            }
+
+            plan.input_connections_.push_back({
+                .node = destination_node,
+                .connector_index = wire.destination_input_index,
+                .output_buffer_index = output_buffer_index,
+                .type = output_buffer.type
+            });
+
+            break;
+             }
+    }
+
     plan.prepared_nodes_.reserve(
         plan.execution_order_.size() + plan.delayed_nodes_.size()
     );

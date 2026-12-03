@@ -262,3 +262,86 @@ TEST_CASE(
 
     REQUIRE_FALSE(node.isValid());
 }
+
+TEST_CASE(
+    "GainNode processes audio through two connected nodes",
+    "[Synth][GainNode]"
+) {
+    GainNode first_node;
+    GainNode second_node;
+
+    const AudioProcessContext process_context{
+        .sample_rate = 48000.0,
+        .maximum_block_size = 4,
+        .channel_count = 2
+    };
+
+    REQUIRE(first_node.prepare(process_context));
+    REQUIRE(second_node.prepare(process_context));
+
+    REQUIRE(first_node.setGain(0.5F));
+    REQUIRE(second_node.setGain(0.5F));
+
+    std::array<float, 4> source_left = {1.0F, 2.0F, 3.0F, 4.0F};
+    std::array<float, 4> source_right = {2.0F, 4.0F, 6.0F, 8.0F};
+
+    std::array<float, 4> intermediate_left{};
+    std::array<float, 4> intermediate_right{};
+
+    std::array<float, 4> output_left{};
+    std::array<float, 4> output_right{};
+
+    std::array<std::span<const float>, 2> first_input_channels = {
+        source_left,
+        source_right
+    };
+
+    std::array<std::span<float>, 2> intermediate_channels = {
+        intermediate_left,
+        intermediate_right
+    };
+
+    std::array<std::span<const float>, 2> second_input_channels = {
+        intermediate_left,
+        intermediate_right
+    };
+
+    std::array<std::span<float>, 2> second_output_channels = {
+        output_left,
+        output_right
+    };
+
+    const std::array<AudioInputBlock, 1> first_inputs = {{
+        {first_input_channels, 4}
+    }};
+
+    std::array<AudioOutputBlock, 1> first_outputs = {{
+        {intermediate_channels, 4}
+    }};
+
+    const std::array<AudioInputBlock, 1> second_inputs = {{
+        {second_input_channels, 4}
+    }};
+
+    std::array<AudioOutputBlock, 1> second_outputs = {{
+        {second_output_channels, 4}
+    }};
+
+    const AudioNodeContext first_context{
+        .inputs = first_inputs,
+        .outputs = first_outputs,
+        .sample_count = 4
+    };
+
+    const AudioNodeContext second_context{
+        .inputs = second_inputs,
+        .outputs = second_outputs,
+        .sample_count = 4
+    };
+
+    first_node.process(first_context);
+    second_node.process(second_context);
+
+    REQUIRE(output_left == std::array<float, 4>{0.25F, 0.5F, 0.75F, 1.0F});
+    REQUIRE(output_right == std::array<float, 4>{0.5F, 1.0F, 1.5F, 2.0F});
+}
