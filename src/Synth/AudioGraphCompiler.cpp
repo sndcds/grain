@@ -100,6 +100,8 @@ auto AudioGraphCompiler::compile(
         return validation_result;
     }
 
+    plan.process_context_ = context;
+
     std::vector<Node*> immediate_nodes;
     immediate_nodes.reserve(graph.nodes_.size());
 

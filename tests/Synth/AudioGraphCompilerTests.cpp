@@ -1613,3 +1613,218 @@ TEST_CASE(
     REQUIRE(output_buffers[connections[0].output_buffer_index].node ==
             plan.executionOrder()[0]);
 }
+
+TEST_CASE(
+    "AudioGraphCompiler allocates a mono output buffer",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    REQUIRE(graph.addNode(
+        std::make_unique<GainNode>(ChannelLayout::Mono)
+    ).has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto output_buffers = plan.outputBuffers();
+    const auto audio_buffer = plan.audioBuffer();
+
+    REQUIRE(output_buffers.size() == 1);
+
+    REQUIRE(output_buffers[0].type == ConnectorType::Audio);
+    REQUIRE(output_buffers[0].channel_count == 1);
+    REQUIRE(output_buffers[0].offset == 0);
+
+    REQUIRE(audio_buffer.size() == 512);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler shares an output buffer between multiple wires",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> source_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    const std::optional<NodeId> first_destination_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    const std::optional<NodeId> second_destination_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(first_destination_node_id.has_value());
+    REQUIRE(second_destination_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *first_destination_node_id,
+        .destination_input_index = 0
+    }));
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 0,
+        .destination_node_id = *second_destination_node_id,
+        .destination_input_index = 0
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto output_buffers = plan.outputBuffers();
+    const auto input_connections = plan.inputConnections();
+
+    REQUIRE(output_buffers.size() == 3);
+    REQUIRE(input_connections.size() == 2);
+
+    REQUIRE(output_buffers[0].node->id() == *source_node_id);
+    REQUIRE(output_buffers[0].type == ConnectorType::Audio);
+    REQUIRE(output_buffers[0].channel_count == 2);
+
+    REQUIRE(input_connections[0].output_buffer_index == 0);
+    REQUIRE(input_connections[1].output_buffer_index == 0);
+
+    REQUIRE(input_connections[0].node->id() != *source_node_id);
+    REQUIRE(input_connections[1].node->id() != *source_node_id);
+
+    REQUIRE(input_connections[0].type == ConnectorType::Audio);
+    REQUIRE(input_connections[1].type == ConnectorType::Audio);
+
+    REQUIRE(plan.audioBuffer().size() == 3 * 2 * 512);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler leaves unconnected inputs without connections",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    REQUIRE(graph.addNode(std::make_unique<GainNode>()).has_value());
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    REQUIRE(plan.outputBuffers().size() == 1);
+    REQUIRE(plan.inputConnections().empty());
+
+    REQUIRE(plan.audioBuffer().size() == 1024);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler allocates a control output buffer",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    REQUIRE(
+        graph.addNode(std::make_unique<MultiOutputSourceTestNode>()).has_value()
+    );
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto output_buffers = plan.outputBuffers();
+
+    REQUIRE(output_buffers.size() == 2);
+
+    REQUIRE(output_buffers[1].type == ConnectorType::Control);
+    REQUIRE(output_buffers[1].channel_count == 1);
+    REQUIRE(output_buffers[1].offset == 1024);
+
+    REQUIRE(plan.audioBuffer().size() == 1536);
+}
+
+TEST_CASE(
+    "AudioGraphCompiler maps control wires using connector indices",
+    "[Synth][AudioGraphCompiler]"
+) {
+    AudioGraphCompiler compiler;
+    AudioGraph graph;
+    AudioRenderPlan plan;
+
+    const std::optional<NodeId> source_node_id =
+        graph.addNode(std::make_unique<MultiOutputSourceTestNode>());
+
+    const std::optional<NodeId> destination_node_id =
+        graph.addNode(std::make_unique<GainNode>());
+
+    REQUIRE(source_node_id.has_value());
+    REQUIRE(destination_node_id.has_value());
+
+    REQUIRE(graph.addWire({
+        .source_node_id = *source_node_id,
+        .source_output_index = 1,
+        .destination_node_id = *destination_node_id,
+        .destination_input_index = 1
+    }));
+
+    const AudioProcessContext context{
+        .sample_rate = 44100.0,
+        .maximum_block_size = 512,
+        .channel_count = 2
+    };
+
+    const AudioGraphCompileResult result =
+        compiler.compile(graph, context, plan);
+
+    REQUIRE(result.isSuccess());
+
+    const auto output_buffers = plan.outputBuffers();
+    const auto input_connections = plan.inputConnections();
+
+    REQUIRE(output_buffers.size() == 3);
+    REQUIRE(input_connections.size() == 1);
+
+    REQUIRE(input_connections[0].node->id() == *destination_node_id);
+    REQUIRE(input_connections[0].connector_index == 1);
+    REQUIRE(input_connections[0].output_buffer_index == 1);
+    REQUIRE(input_connections[0].type == ConnectorType::Control);
+
+    REQUIRE(output_buffers[1].node->id() == *source_node_id);
+    REQUIRE(output_buffers[1].connector_index == 1);
+    REQUIRE(output_buffers[1].type == ConnectorType::Control);
+}

@@ -73,8 +73,14 @@ public:
         return input_connections_;
     }
 
+    [[nodiscard]] auto processContext() const noexcept -> const AudioProcessContext& {
+        return process_context_;
+    }
+
 private:
     friend class AudioGraphCompiler;
+
+    AudioProcessContext process_context_;
 
     std::vector<Node*> execution_order_;
     std::vector<Node*> delayed_nodes_;
