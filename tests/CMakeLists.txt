@@ -64,6 +64,7 @@ add_executable(
         Synth/AudioGraphTests.cpp
         Synth/WireTests.cpp
         Synth/AudioGraphCompilerTests.cpp
+        Synth/AudioGraphRendererTests.cpp
 )
 
 target_link_libraries(

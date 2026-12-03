@@ -8,6 +8,8 @@
 
 namespace Grain::Synth {
 
+class AudioGraphRenderer;
+
 //  Represents a compiled audio graph.
 //
 //  The plan references nodes owned by the AudioGraph used during compilation.
@@ -79,6 +81,7 @@ public:
 
 private:
     friend class AudioGraphCompiler;
+    friend class AudioGraphRenderer;
 
     AudioProcessContext process_context_;
 
