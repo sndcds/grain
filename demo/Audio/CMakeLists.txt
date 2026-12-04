@@ -60,3 +60,19 @@ target_link_libraries(
         PRIVATE
         Grain
 )
+
+
+#-------------------------------------------------------------------------------
+#   synth_render_demo
+#-------------------------------------------------------------------------------
+
+add_executable(
+        synth_render_demo
+        SynthRenderDemo.cpp
+)
+
+target_link_libraries(
+        synth_render_demo
+        PRIVATE
+        Grain
+)
