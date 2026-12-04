@@ -76,21 +76,37 @@ auto AudioGraph::addWire(const Wire& wire) -> bool {
     const Connector& destination_connector =
         destination_node->inputs()[wire.destination_input_index];
 
-    if (source_connector.type() != destination_connector.type()) {
-        return false;
-    }
+    const ConnectorType source_type = source_connector.type();
+    const ConnectorType destination_type = destination_connector.type();
 
-    if (source_connector.type() == ConnectorType::Audio &&
-        source_connector.channelLayout() != destination_connector.channelLayout()
-    ) {
-        return false;
+    if (destination_type == ConnectorType::AudioOrControl) {
+        if (source_type == ConnectorType::Audio) {
+            if (source_connector.channelLayout() != ChannelLayout::Mono) {
+                return false;
+            }
+        }
+        else if (source_type != ConnectorType::Control) {
+            return false;
+        }
+    }
+    else {
+        if (source_type != destination_type) {
+            return false;
+        }
+
+        if (source_type == ConnectorType::Audio &&
+            source_connector.channelLayout() != destination_connector.channelLayout()
+        ) {
+            return false;
+        }
     }
 
     for (const Wire& existing_wire : wires_) {
         if (existing_wire.destination_node_id == wire.destination_node_id &&
-            existing_wire.destination_input_index == wire.destination_input_index) {
+            existing_wire.destination_input_index == wire.destination_input_index
+        ) {
             return false;
-            }
+        }
     }
 
     wires_.push_back(wire);

@@ -12,7 +12,8 @@ namespace Grain::Synth {
 
 enum class ConnectorType : std::uint8_t {
     Audio,
-    Control
+    Control,
+    AudioOrControl
 };
 
 //------------------------------------------------------------------------------

@@ -99,7 +99,13 @@ auto AudioGraphRenderer::prepare(
                 connection = &candidate;
             }
 
-            if (connector.type() == ConnectorType::Audio) {
+            const bool audio_connection =
+                connector.type() == ConnectorType::Audio ||
+                (connector.type() == ConnectorType::AudioOrControl &&
+                connection != nullptr &&
+                connection->type == ConnectorType::Audio);
+
+            if (audio_connection) {
                 if (connection == nullptr ||
                     connection->type != ConnectorType::Audio ||
                     connection->output_buffer_index >= output_buffers.size()) {
@@ -145,15 +151,22 @@ auto AudioGraphRenderer::prepare(
                     .channels = std::span<const std::span<const float>>{channels},
                     .sample_count = maximum_block_size
                 });
-            } else {
+            }
+            else {
                 if (connection == nullptr) {
-                    unconnected_control_input_found = true;
+                    if (connector.type() == ConnectorType::Control ||
+                        connector.type() == ConnectorType::AudioOrControl
+                    ) {
+                        unconnected_control_input_found = true;
+                    }
+
                     continue;
                 }
 
                 if (unconnected_control_input_found ||
                     connection->type != ConnectorType::Control ||
-                    connection->output_buffer_index >= output_buffers.size()) {
+                    connection->output_buffer_index >= output_buffers.size()
+                ) {
                     reset();
 
                     return {
@@ -229,7 +242,8 @@ auto AudioGraphRenderer::prepare(
                     .channels = std::span<std::span<float>>{channels},
                     .sample_count = maximum_block_size
                 });
-            } else {
+            }
+            else {
                 runtime.control_outputs.push_back({
                     .samples = std::span<float>{
                         audio_buffer.data() + buffer->offset,

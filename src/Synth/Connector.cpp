@@ -41,6 +41,10 @@ auto Connector::isValid() const noexcept -> bool {
 
     case ConnectorType::Control:
         return channel_layout_ == ChannelLayout::None;
+
+    case ConnectorType::AudioOrControl:
+        return direction_ == ConnectorDirection::Input &&
+               channel_layout_ == ChannelLayout::None;
     }
 
     return false;

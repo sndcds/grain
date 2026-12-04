@@ -67,20 +67,41 @@ auto AudioGraphCompiler::validate(
             destination_node->inputs()[wire.destination_input_index];
 
         if (source_connector.direction() != ConnectorDirection::Output ||
-            destination_connector.direction() != ConnectorDirection::Input ||
-            source_connector.type() != destination_connector.type()
+            destination_connector.direction() != ConnectorDirection::Input
         ) {
             return {
                 .error = AudioGraphCompileError::InvalidGraph
             };
         }
 
-        if (source_connector.type() == ConnectorType::Audio &&
-            source_connector.channelLayout() != destination_connector.channelLayout()
-        ) {
-            return {
-                .error = AudioGraphCompileError::InvalidGraph
-            };
+        if (destination_connector.type() == ConnectorType::AudioOrControl) {
+            if (source_connector.type() == ConnectorType::Audio) {
+                if (source_connector.channelLayout() != ChannelLayout::Mono) {
+                    return {
+                        .error = AudioGraphCompileError::InvalidGraph
+                    };
+                }
+            }
+            else if (source_connector.type() != ConnectorType::Control) {
+                return {
+                    .error = AudioGraphCompileError::InvalidGraph
+                };
+            }
+        }
+        else {
+            if (source_connector.type() != destination_connector.type()) {
+                return {
+                    .error = AudioGraphCompileError::InvalidGraph
+                };
+            }
+
+            if (source_connector.type() == ConnectorType::Audio &&
+                source_connector.channelLayout() != destination_connector.channelLayout()
+            ) {
+                return {
+                    .error = AudioGraphCompileError::InvalidGraph
+                };
+            }
         }
     }
 
@@ -108,7 +129,8 @@ auto AudioGraphCompiler::compile(
     for (const std::unique_ptr<Node>& node : graph.nodes_) {
         if (node->executionMode() == NodeExecutionMode::BlockDelayed) {
             plan.delayed_nodes_.push_back(node.get());
-        } else {
+        }
+        else {
             immediate_nodes.push_back(node.get());
         }
     }

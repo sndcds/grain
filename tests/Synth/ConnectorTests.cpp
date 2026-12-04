@@ -123,3 +123,31 @@ TEST_CASE(
     REQUIRE(control.isValid());
     REQUIRE_FALSE(invalid_control.isValid());
 }
+
+TEST_CASE(
+    "AudioOrControl connector is valid only as an input",
+    "[Synth][Connector]"
+) {
+    Connector input(
+        "Frequency",
+        ConnectorType::AudioOrControl,
+        ConnectorDirection::Input
+    );
+
+    Connector output(
+        "Frequency",
+        ConnectorType::AudioOrControl,
+        ConnectorDirection::Output
+    );
+
+    Connector invalid_layout(
+        "Frequency",
+        ConnectorType::AudioOrControl,
+        ConnectorDirection::Input,
+        ChannelLayout::Mono
+    );
+
+    REQUIRE(input.isValid());
+    REQUIRE_FALSE(output.isValid());
+    REQUIRE_FALSE(invalid_layout.isValid());
+}
