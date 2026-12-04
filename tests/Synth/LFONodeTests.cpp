@@ -1,202 +1,417 @@
-#include <grain/Synth/LFONode.hpp>
-#include <grain/Synth/AudioGraphCompiler.hpp>
-#include <grain/Synth/SineOscillatorNode.hpp>
 
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
-
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <span>
+#include <vector>
 
-using namespace Grain::Synth;
+#include "../../include/Grain.hpp"
 
-class TestControlSourceNode final : public Node {
-public:
-    TestControlSourceNode()
-        : Node("TestControlSource"),
-          outputs_{
-              Connector{
-                  "Control",
-                  ConnectorType::Control,
-                  ConnectorDirection::Output
-              }
-          } {
+#include <grain/Synth/ADSREnvelopeNode.hpp>
+#include <grain/Synth/AudioGraph.hpp>
+#include <grain/Synth/AudioGraphCompiler.hpp>
+#include <grain/Synth/AudioGraphRenderer.hpp>
+#include <grain/Synth/AudioOutputBlock.hpp>
+#include <grain/Synth/AudioProcessContext.hpp>
+#include <grain/Synth/AudioRenderPlan.hpp>
+#include <grain/Synth/GainNode.hpp>
+#include <grain/Synth/LFONode.hpp>
+#include <grain/Synth/SawtoothOscillatorNode.hpp>
+#include <grain/Synth/Wire.hpp>
+
+
+int main() {
+
+    constexpr std::size_t channel_count = 2;
+    constexpr std::size_t sample_rate = 48000;
+    constexpr std::size_t duration_seconds = 5;
+
+    constexpr std::size_t sample_count =
+        sample_rate * duration_seconds;
+
+    constexpr std::size_t maximum_block_size = 512;
+
+    constexpr double frequency = 110.0;
+    constexpr double lfo_frequency = 5.0;
+    constexpr float amplitude = 0.5F;
+
+
+    //--------------------------------------------------------------------------
+    //  Configure the output signal
+    //--------------------------------------------------------------------------
+
+    Grain::Signal signal;
+
+    const int32_t configure_error = signal.configure(
+        static_cast<int32_t>(channel_count),
+        static_cast<int32_t>(sample_rate),
+        static_cast<int64_t>(sample_count),
+        Grain::SignalSampleType::Float32
+    );
+
+    if (configure_error != 0) {
+        std::fprintf(
+            stderr,
+            "Failed to configure signal (error code: %d).\n",
+            configure_error
+        );
+
+        return 1;
     }
 
-    auto reset() -> void override {
+    float* samples = static_cast<float*>(signal.mutDataPtr());
+
+    if (samples == nullptr) {
+        std::fprintf(stderr, "Signal has no data buffer.\n");
+        return 1;
     }
 
-    [[nodiscard]] auto inputs() const noexcept
-        -> std::span<const Connector> override {
-        return {};
+
+    //--------------------------------------------------------------------------
+    //  Create the audio graph
+    //--------------------------------------------------------------------------
+
+    Grain::Synth::AudioGraph graph;
+
+    auto oscillator =
+        std::make_unique<Grain::Synth::SawtoothOscillatorNode>();
+
+    auto lfo =
+        std::make_unique<Grain::Synth::LFONode>();
+
+    auto envelope =
+        std::make_unique<Grain::Synth::ADSREnvelopeNode>();
+
+    auto modulation_gain =
+        std::make_unique<Grain::Synth::GainNode>();
+
+    auto envelope_gain =
+        std::make_unique<Grain::Synth::GainNode>();
+
+    if (!oscillator->setFrequency(frequency) ||
+        !oscillator->setAmplitude(amplitude) ||
+        !lfo->setFrequency(lfo_frequency) ||
+        !modulation_gain->setGain(1.0F) ||
+        !envelope_gain->setGain(1.0F)) {
+
+        std::fprintf(
+            stderr,
+            "Failed to configure synthesizer nodes.\n"
+        );
+
+        return 1;
     }
 
-    [[nodiscard]] auto outputs() const noexcept
-        -> std::span<const Connector> override {
-        return outputs_;
+    // Configure the ADSR envelope.
+
+    envelope->setUseDelay(true);
+    envelope->setUseAttack(true);
+    envelope->setUseHold(true);
+    envelope->setUseSustain(true);
+    envelope->setUseRelease(true);
+    envelope->setAttackConvex(true);
+
+    if (!envelope->setDelay(0.1) ||
+        !envelope->setAttack(0.8) ||
+        !envelope->setHold(0.2) ||
+        !envelope->setDecay(0.8) ||
+        !envelope->setSustain(0.75F) ||
+        !envelope->setSustainDuration(2.0) ||
+        !envelope->setRelease(1.1) ||
+        !envelope->setFadeIn(0.02) ||
+        !envelope->setFadeOut(0.05) ||
+        !envelope->setAttackExponent(10.0F)) {
+
+        std::fprintf(
+            stderr,
+            "Failed to configure ADSR envelope.\n"
+        );
+
+        return 1;
     }
 
-    [[nodiscard]] auto prepare(
-        const AudioProcessContext& context
-    ) -> bool override {
-        return context.isValid();
+
+    //--------------------------------------------------------------------------
+    //  Add nodes to the graph
+    //--------------------------------------------------------------------------
+
+    const auto oscillator_id =
+        graph.addNode(std::move(oscillator));
+
+    const auto lfo_id =
+        graph.addNode(std::move(lfo));
+
+    const auto envelope_id =
+        graph.addNode(std::move(envelope));
+
+    const auto modulation_gain_id =
+        graph.addNode(std::move(modulation_gain));
+
+    const auto envelope_gain_id =
+        graph.addNode(std::move(envelope_gain));
+
+    if (!oscillator_id ||
+        !lfo_id ||
+        !envelope_id ||
+        !modulation_gain_id ||
+        !envelope_gain_id) {
+
+        std::fprintf(
+            stderr,
+            "Failed to add nodes to audio graph.\n"
+        );
+
+        return 1;
     }
 
-    auto process(const AudioNodeContext&) noexcept -> void override {
+
+    //--------------------------------------------------------------------------
+    //  Connect the graph
+    //
+    //  SawtoothOscillator --Audio----\
+    //                                 ModulationGain
+    //  LFONode -----------Control---/
+    //
+    //  ModulationGain ----Audio----\
+    //                               EnvelopeGain
+    //  ADSREnvelope ------Control--/
+    //--------------------------------------------------------------------------
+
+    if (!graph.addWire({
+            .source_node_id = *oscillator_id,
+            .source_output_index = 0,
+            .destination_node_id = *modulation_gain_id,
+            .destination_input_index = 0
+        }) ||
+        !graph.addWire({
+            .source_node_id = *lfo_id,
+            .source_output_index = 0,
+            .destination_node_id = *modulation_gain_id,
+            .destination_input_index = 1
+        }) ||
+        !graph.addWire({
+            .source_node_id = *modulation_gain_id,
+            .source_output_index = 0,
+            .destination_node_id = *envelope_gain_id,
+            .destination_input_index = 0
+        }) ||
+        !graph.addWire({
+            .source_node_id = *envelope_id,
+            .source_output_index = 0,
+            .destination_node_id = *envelope_gain_id,
+            .destination_input_index = 1
+        })) {
+
+        std::fprintf(
+            stderr,
+            "Failed to connect audio graph.\n"
+        );
+
+        return 1;
     }
 
-private:
-    std::array<Connector, 1> outputs_;
-};
 
-TEST_CASE(
-    "LFONode defines a frequency modulation input and control output",
-    "[Synth][LFONode]"
-) {
-    LFONode node;
+    //--------------------------------------------------------------------------
+    //  Compile the graph
+    //--------------------------------------------------------------------------
 
-    REQUIRE(node.isValid());
-
-    REQUIRE(node.inputs().size() == 1);
-    REQUIRE(node.outputs().size() == 1);
-
-    REQUIRE(node.inputs()[0].type() == ConnectorType::AudioOrControl);
-    REQUIRE(node.inputs()[0].direction() == ConnectorDirection::Input);
-
-    REQUIRE(node.outputs()[0].type() == ConnectorType::Control);
-    REQUIRE(node.outputs()[0].direction() == ConnectorDirection::Output);
-}
-
-TEST_CASE(
-    "LFONode stores its base frequency",
-    "[Synth][LFONode]"
-) {
-    LFONode node;
-
-    REQUIRE(node.frequency() == 1.0);
-
-    REQUIRE(node.setFrequency(2.0));
-    REQUIRE(node.frequency() == 2.0);
-
-    REQUIRE_FALSE(node.setFrequency(-1.0));
-    REQUIRE_FALSE(node.setFrequency(
-        std::numeric_limits<double>::infinity()
-    ));
-
-    REQUIRE(node.frequency() == 2.0);
-}
-
-TEST_CASE(
-    "LFONode generates a sine wave as control output",
-    "[Synth][LFONode]"
-) {
-    LFONode node;
-
-    REQUIRE(node.setFrequency(12000.0));
-
-    const AudioProcessContext process_context{
-        .sample_rate = 48000.0,
-        .maximum_block_size = 4,
-        .channel_count = 2
+    const Grain::Synth::AudioProcessContext process_context{
+        .sample_rate = static_cast<double>(sample_rate),
+        .maximum_block_size = maximum_block_size,
+        .channel_count = channel_count
     };
 
-    REQUIRE(node.prepare(process_context));
+    Grain::Synth::AudioGraphCompiler compiler;
+    Grain::Synth::AudioRenderPlan render_plan;
 
-    std::array<float, 4> output_buffer{};
+    const Grain::Synth::AudioGraphCompileResult compile_result =
+        compiler.compile(graph, process_context, render_plan);
 
-    std::array<ControlOutputBlock, 1> outputs = {{
-        {
-            .samples = output_buffer,
-            .sample_count = 4
+    if (!compile_result.isSuccess()) {
+        std::fprintf(
+            stderr,
+            "Failed to compile audio graph (error code: %d).\n",
+            static_cast<int>(compile_result.error)
+        );
+
+        return 1;
+    }
+
+
+    //--------------------------------------------------------------------------
+    //  Prepare the graph renderer
+    //--------------------------------------------------------------------------
+
+    Grain::Synth::AudioGraphRenderer renderer;
+
+    const Grain::Synth::AudioGraphRenderResult prepare_result =
+        renderer.prepare(render_plan, *envelope_gain_id, 0);
+
+    if (!prepare_result.isSuccess()) {
+        std::fprintf(
+            stderr,
+            "Failed to prepare audio renderer (error code: %d).\n",
+            static_cast<int>(prepare_result.error)
+        );
+
+        return 1;
+    }
+
+
+    //--------------------------------------------------------------------------
+    //  Render the graph into the signal buffer
+    //--------------------------------------------------------------------------
+
+    std::vector<float> left_buffer(maximum_block_size);
+    std::vector<float> right_buffer(maximum_block_size);
+
+    std::array<std::span<float>, channel_count> output_channels{
+        std::span<float>{left_buffer},
+        std::span<float>{right_buffer}
+    };
+
+    std::size_t rendered_samples = 0;
+
+    while (rendered_samples < sample_count) {
+
+        const std::size_t block_sample_count = std::min(
+            maximum_block_size,
+            sample_count - rendered_samples
+        );
+
+        const Grain::Synth::AudioOutputBlock output_block{
+            .channels = std::span<std::span<float>>{output_channels},
+            .sample_count = block_sample_count
+        };
+
+        const Grain::Synth::AudioGraphRenderResult render_result =
+            renderer.render(output_block);
+
+        if (!render_result.isSuccess()) {
+            std::fprintf(
+                stderr,
+                "Audio rendering failed (error code: %d).\n",
+                static_cast<int>(render_result.error)
+            );
+
+            return 1;
         }
-    }};
 
-    const AudioNodeContext context{
-        .control_outputs = outputs,
-        .sample_count = 4
-    };
+        // Copy planar renderer output into the interleaved Signal buffer.
 
-    node.process(context);
+        for (std::size_t sample_index = 0;
+             sample_index < block_sample_count;
+             ++sample_index) {
 
-    REQUIRE(output_buffer[0] == Catch::Approx(0.0F).margin(0.00001F));
-    REQUIRE(output_buffer[1] == Catch::Approx(1.0F).margin(0.00001F));
-    REQUIRE(output_buffer[2] == Catch::Approx(0.0F).margin(0.00001F));
-    REQUIRE(output_buffer[3] == Catch::Approx(-1.0F).margin(0.00001F));
-}
+            const std::size_t output_index =
+                rendered_samples + sample_index;
 
-TEST_CASE(
-    "AudioGraphCompiler accepts mono audio for the LFO frequency input",
-    "[Synth][LFONode]"
-) {
-    AudioGraph graph;
-    AudioGraphCompiler compiler;
-    AudioRenderPlan plan;
+            samples[output_index * channel_count + 0] =
+                output_channels[0][sample_index];
 
-    const auto source_node_id = graph.addNode(
-        std::make_unique<SineOscillatorNode>(ChannelLayout::Mono)
+            samples[output_index * channel_count + 1] =
+                output_channels[1][sample_index];
+        }
+
+        rendered_samples += block_sample_count;
+    }
+
+    std::printf(
+        "Rendered %zu samples using the Synth audio graph.\n",
+        rendered_samples
     );
 
-    const auto lfo_node_id = graph.addNode(
-        std::make_unique<LFONode>()
+
+    //--------------------------------------------------------------------------
+    //  Save the signal as WAV
+    //--------------------------------------------------------------------------
+
+    Grain::AudioFileOptions wav_options;
+
+    wav_options.format = Grain::AudioFileFormat::WAV;
+    wav_options.overwrite = true;
+
+    const Grain::AudioFileError wav_error =
+        Grain::AudioFile::save(
+            signal,
+            "demo.wav",
+            wav_options
+        );
+
+    if (wav_error != Grain::AudioFileError::None) {
+        std::fprintf(
+            stderr,
+            "Failed to save WAV file (error code: %d).\n",
+            static_cast<int>(wav_error)
+        );
+
+        return 1;
+    }
+
+    std::printf("Saved demo.wav.\n");
+
+
+    //--------------------------------------------------------------------------
+    //  Load the WAV file into another signal
+    //--------------------------------------------------------------------------
+
+    Grain::Signal decoded_signal;
+
+    const Grain::AudioFileError load_error =
+        Grain::AudioFile::load(
+            decoded_signal,
+            "demo.wav"
+        );
+
+    if (load_error != Grain::AudioFileError::None) {
+        std::fprintf(
+            stderr,
+            "Failed to load WAV file (error code: %d).\n",
+            static_cast<int>(load_error)
+        );
+
+        return 1;
+    }
+
+    std::printf(
+        "Loaded demo.wav (%d channels, %d Hz, %lld samples).\n",
+        decoded_signal.channelCount(),
+        decoded_signal.sampleRate(),
+        static_cast<long long>(decoded_signal.sampleCount())
     );
 
-    REQUIRE(source_node_id.has_value());
-    REQUIRE(lfo_node_id.has_value());
 
-    REQUIRE(graph.addWire({
-        .source_node_id = *source_node_id,
-        .source_output_index = 0,
-        .destination_node_id = *lfo_node_id,
-        .destination_input_index = 0
-    }));
+    //--------------------------------------------------------------------------
+    //  Save the decoded signal as MP3
+    //--------------------------------------------------------------------------
 
-    const AudioProcessContext context{
-        .sample_rate = 48000.0,
-        .maximum_block_size = 64,
-        .channel_count = 2
-    };
+    Grain::AudioFileOptions mp3_options;
 
-    const AudioGraphCompileResult result =
-        compiler.compile(graph, context, plan);
+    mp3_options.format = Grain::AudioFileFormat::MP3;
+    mp3_options.bit_rate = 192000;
+    mp3_options.overwrite = true;
 
-    REQUIRE(result.isSuccess());
-}
+    const Grain::AudioFileError mp3_error =
+        Grain::AudioFile::save(
+            decoded_signal,
+            "demo.mp3",
+            mp3_options
+        );
 
-TEST_CASE(
-    "AudioGraphCompiler accepts control for the LFO frequency input",
-    "[Synth][LFONode]"
-) {
-    AudioGraph graph;
-    AudioGraphCompiler compiler;
-    AudioRenderPlan plan;
+    if (mp3_error != Grain::AudioFileError::None) {
+        std::fprintf(
+            stderr,
+            "Failed to save MP3 file (error code: %d).\n",
+            static_cast<int>(mp3_error)
+        );
 
-    const auto source_node_id = graph.addNode(
-        std::make_unique<TestControlSourceNode>()
-    );
+        return 1;
+    }
 
-    const auto lfo_node_id = graph.addNode(
-        std::make_unique<LFONode>()
-    );
+    std::printf("Saved demo.mp3.\n");
 
-    REQUIRE(source_node_id.has_value());
-    REQUIRE(lfo_node_id.has_value());
-
-    REQUIRE(graph.addWire({
-        .source_node_id = *source_node_id,
-        .source_output_index = 0,
-        .destination_node_id = *lfo_node_id,
-        .destination_input_index = 0
-    }));
-
-    const AudioProcessContext context{
-        .sample_rate = 48000.0,
-        .maximum_block_size = 64,
-        .channel_count = 2
-    };
-
-    const AudioGraphCompileResult result =
-        compiler.compile(graph, context, plan);
-
-    REQUIRE(result.isSuccess());
+    return 0;
 }

@@ -1,4 +1,4 @@
-
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,12 +17,12 @@
 #include <grain/Synth/AudioProcessContext.hpp>
 #include <grain/Synth/AudioRenderPlan.hpp>
 #include <grain/Synth/GainNode.hpp>
+#include <grain/Synth/LFONode.hpp>
 #include <grain/Synth/SawtoothOscillatorNode.hpp>
 #include <grain/Synth/Wire.hpp>
 
 
 int main() {
-
     constexpr std::size_t channel_count = 2;
     constexpr std::size_t sample_rate = 48000;
     constexpr std::size_t duration_seconds = 5;
@@ -32,7 +32,9 @@ int main() {
 
     constexpr std::size_t maximum_block_size = 512;
 
-    constexpr double frequency = 110.0;
+    constexpr double oscillator_frequency = 110.0;
+    constexpr double lfo_frequency = 2.0;
+
     constexpr float amplitude = 0.5F;
 
 
@@ -73,17 +75,54 @@ int main() {
 
     Grain::Synth::AudioGraph graph;
 
-    auto oscillator = std::make_unique<Grain::Synth::SawtoothOscillatorNode>();
-    auto envelope = std::make_unique<Grain::Synth::ADSREnvelopeNode>();
-    auto gain = std::make_unique<Grain::Synth::GainNode>();
+    auto oscillator =
+        std::make_unique<Grain::Synth::SawtoothOscillatorNode>();
 
-    if (!oscillator->setFrequency(frequency) ||
+    auto lfo =
+        std::make_unique<Grain::Synth::LFONode>();
+
+    auto modulation_gain =
+        std::make_unique<Grain::Synth::GainNode>();
+
+    auto envelope =
+        std::make_unique<Grain::Synth::ADSREnvelopeNode>();
+
+    auto envelope_gain =
+        std::make_unique<Grain::Synth::GainNode>();
+
+
+    //--------------------------------------------------------------------------
+    //  Configure the oscillator
+    //--------------------------------------------------------------------------
+
+    if (!oscillator->setFrequency(oscillator_frequency) ||
         !oscillator->setAmplitude(amplitude)) {
         std::fprintf(stderr, "Failed to configure oscillator.\n");
         return 1;
     }
 
-    // Configure the ADSR envelope.
+
+    //--------------------------------------------------------------------------
+    //  Configure the LFO
+    //--------------------------------------------------------------------------
+
+    if (!lfo->setFrequency(lfo_frequency)) {
+        std::fprintf(stderr, "Failed to configure LFO.\n");
+        return 1;
+    }
+
+
+    //--------------------------------------------------------------------------
+    //  Configure the gain stages
+    //--------------------------------------------------------------------------
+
+    modulation_gain->setGain(1.0F);
+    envelope_gain->setGain(1.0F);
+
+
+    //--------------------------------------------------------------------------
+    //  Configure the ADSR envelope
+    //--------------------------------------------------------------------------
 
     envelope->setUseDelay(true);
     envelope->setUseAttack(true);
@@ -111,11 +150,26 @@ int main() {
     //  Add nodes to the graph
     //--------------------------------------------------------------------------
 
-    const auto oscillator_id = graph.addNode(std::move(oscillator));
-    const auto envelope_id = graph.addNode(std::move(envelope));
-    const auto gain_id = graph.addNode(std::move(gain));
+    const auto oscillator_id =
+        graph.addNode(std::move(oscillator));
 
-    if (!oscillator_id || !envelope_id || !gain_id) {
+    const auto lfo_id =
+        graph.addNode(std::move(lfo));
+
+    const auto modulation_gain_id =
+        graph.addNode(std::move(modulation_gain));
+
+    const auto envelope_id =
+        graph.addNode(std::move(envelope));
+
+    const auto envelope_gain_id =
+        graph.addNode(std::move(envelope_gain));
+
+    if (!oscillator_id ||
+        !lfo_id ||
+        !modulation_gain_id ||
+        !envelope_id ||
+        !envelope_gain_id) {
         std::fprintf(stderr, "Failed to add nodes to audio graph.\n");
         return 1;
     }
@@ -125,20 +179,36 @@ int main() {
     //  Connect the graph
     //
     //  SawtoothOscillator --Audio----\
-    //                             GainNode --Audio--> Output
-    //  ADSREnvelope --Control---/
+    //                                ModulationGain --Audio----\
+    //  LFONode ------------Control--/                           \
+    //                                                            EnvelopeGain
+    //  ADSREnvelope -------Control------------------------------/     |
+    //                                                                  |
+    //                                                                Output
     //--------------------------------------------------------------------------
 
     if (!graph.addWire({
             .source_node_id = *oscillator_id,
             .source_output_index = 0,
-            .destination_node_id = *gain_id,
+            .destination_node_id = *modulation_gain_id,
+            .destination_input_index = 0
+        }) ||
+        !graph.addWire({
+            .source_node_id = *lfo_id,
+            .source_output_index = 0,
+            .destination_node_id = *modulation_gain_id,
+            .destination_input_index = 1
+        }) ||
+        !graph.addWire({
+            .source_node_id = *modulation_gain_id,
+            .source_output_index = 0,
+            .destination_node_id = *envelope_gain_id,
             .destination_input_index = 0
         }) ||
         !graph.addWire({
             .source_node_id = *envelope_id,
             .source_output_index = 0,
-            .destination_node_id = *gain_id,
+            .destination_node_id = *envelope_gain_id,
             .destination_input_index = 1
         })) {
         std::fprintf(stderr, "Failed to connect audio graph.\n");
@@ -180,7 +250,7 @@ int main() {
     Grain::Synth::AudioGraphRenderer renderer;
 
     const Grain::Synth::AudioGraphRenderResult prepare_result =
-        renderer.prepare(render_plan, *gain_id, 0);
+        renderer.prepare(render_plan, *envelope_gain_id, 0);
 
     if (!prepare_result.isSuccess()) {
         std::fprintf(
@@ -208,7 +278,6 @@ int main() {
     std::size_t rendered_samples = 0;
 
     while (rendered_samples < sample_count) {
-
         const std::size_t block_sample_count = std::min(
             maximum_block_size,
             sample_count - rendered_samples
@@ -237,8 +306,8 @@ int main() {
         for (std::size_t sample_index = 0;
              sample_index < block_sample_count;
              ++sample_index) {
-
-            const std::size_t output_index = rendered_samples + sample_index;
+            const std::size_t output_index =
+                rendered_samples + sample_index;
 
             samples[output_index * channel_count + 0] =
                 output_channels[0][sample_index];
