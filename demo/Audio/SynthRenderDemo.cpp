@@ -9,20 +9,29 @@
 
 #include "../../include/Grain.hpp"
 
-#include <grain/Synth/ADSREnvelopeNode.hpp>
-#include <grain/Synth/AudioGraph.hpp>
-#include <grain/Synth/AudioGraphCompiler.hpp>
-#include <grain/Synth/AudioGraphRenderer.hpp>
-#include <grain/Synth/AudioOutputBlock.hpp>
-#include <grain/Synth/AudioProcessContext.hpp>
-#include <grain/Synth/AudioRenderPlan.hpp>
-#include <grain/Synth/BiquadFilterNode.hpp>
-#include <grain/Synth/GainNode.hpp>
-#include <grain/Synth/LFONode.hpp>
-#include <grain/Synth/SawtoothOscillatorNode.hpp>
-#include <grain/Synth/Wire.hpp>
 
 int main() {
+
+    {
+        using namespace Grain::Synth;
+
+        SynthBuilder synth;
+
+        auto oscillator = synth.add<SawtoothOscillatorNode>();
+        auto filter = synth.add<BiquadFilterNode>();
+
+        if (!oscillator || !filter) {
+            return 1;
+        }
+
+        oscillator->setFrequency(110.0F);
+        filter->setFrequency(1800.0F);
+
+        if (!synth.connect(oscillator, gain)) {
+            return 1;
+        }
+    }
+
     constexpr std::size_t channel_count = 2;
     constexpr std::size_t sample_rate = 48000;
     constexpr std::size_t duration_seconds = 5;

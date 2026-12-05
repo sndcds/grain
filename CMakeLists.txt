@@ -528,6 +528,7 @@ target_sources(
         include/grain/Synth/ADSREnvelopeNode.hpp
         include/grain/Synth/LFONode.hpp
         include/grain/Synth/BiquadFilterNode.hpp
+        include/grain/Synth/SynthBuilder.hpp
 )
 
 
