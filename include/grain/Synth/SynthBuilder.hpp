@@ -172,6 +172,10 @@ public:
         return input("Modulation");
     }
 
+    [[nodiscard]] auto envelopeOutput() const noexcept -> SynthConnectorHandle {
+        return output("Envelope");
+    }
+
 private:
     friend class SynthBuilder;
 

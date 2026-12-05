@@ -1,49 +1,29 @@
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <memory>
 #include <span>
 #include <vector>
 
 #include "../../include/Grain.hpp"
 
-
 int main() {
+    using namespace Grain::Synth;
 
-    {
-        using namespace Grain::Synth;
-
-        SynthBuilder synth;
-
-        auto oscillator = synth.add<SawtoothOscillatorNode>();
-        auto filter = synth.add<BiquadFilterNode>();
-
-        if (!oscillator || !filter) {
-            return 1;
-        }
-
-        oscillator->setFrequency(110.0F);
-        filter->setFrequency(1800.0F);
-
-        if (!synth.connect(oscillator, gain)) {
-            return 1;
-        }
-    }
+    //--------------------------------------------------------------------------
+    //  Audio configuration
+    //--------------------------------------------------------------------------
 
     constexpr std::size_t channel_count = 2;
     constexpr std::size_t sample_rate = 48000;
     constexpr std::size_t duration_seconds = 5;
-
-    constexpr std::size_t sample_count =
-        sample_rate * duration_seconds;
-
+    constexpr std::size_t sample_count = sample_rate * duration_seconds;
     constexpr std::size_t maximum_block_size = 512;
 
     constexpr double oscillator_frequency = 110.0;
     constexpr double lfo_frequency = 0.5;
-
     constexpr float amplitude = 0.5F;
 
     //--------------------------------------------------------------------------
@@ -60,12 +40,7 @@ int main() {
     );
 
     if (configure_error != 0) {
-        std::fprintf(
-            stderr,
-            "Failed to configure signal (error code: %d).\n",
-            configure_error
-        );
-
+        std::fprintf(stderr, "Failed to configure signal (error code: %d).\n", configure_error);
         return 1;
     }
 
@@ -77,35 +52,13 @@ int main() {
     }
 
     //--------------------------------------------------------------------------
-    //  Create the audio graph
+    //  Create and configure the synth
     //--------------------------------------------------------------------------
 
-    Grain::Synth::AudioGraph graph;
+    SynthBuilder synth;
 
-    auto oscillator =
-        std::make_unique<Grain::Synth::SawtoothOscillatorNode>();
-
-    auto filter =
-        std::make_unique<Grain::Synth::BiquadFilterNode>(
-            Grain::Synth::ChannelLayout::Stereo,
-            Grain::Synth::BiquadFilterNode::Type::LowPass
-        );
-
-    auto lfo =
-        std::make_unique<Grain::Synth::LFONode>();
-
-    auto modulation_gain =
-        std::make_unique<Grain::Synth::GainNode>();
-
-    auto envelope =
-        std::make_unique<Grain::Synth::ADSREnvelopeNode>();
-
-    auto envelope_gain =
-        std::make_unique<Grain::Synth::GainNode>();
-
-    //--------------------------------------------------------------------------
-    //  Configure the oscillator
-    //--------------------------------------------------------------------------
+    auto oscillator = synth.add<SawtoothOscillatorNode>(ChannelLayout::Stereo);
+    if (!oscillator) return 1;
 
     if (!oscillator->setFrequency(oscillator_frequency) ||
         !oscillator->setAmplitude(amplitude)) {
@@ -115,9 +68,11 @@ int main() {
 
     oscillator->setVibratoDepth(0.7);
 
-    //--------------------------------------------------------------------------
-    //  Configure the filter
-    //--------------------------------------------------------------------------
+    auto filter = synth.add<BiquadFilterNode>(
+        ChannelLayout::Stereo,
+        BiquadFilterNode::Type::LowPass
+    );
+    if (!filter) return 1;
 
     if (!filter->setFrequency(1200.0F) ||
         !filter->setQ(3.70710678F)) {
@@ -127,26 +82,21 @@ int main() {
 
     filter->setFrequencyModulationDepth(36.0F);
 
-
-    //--------------------------------------------------------------------------
-    //  Configure the LFO
-    //--------------------------------------------------------------------------
+    auto lfo = synth.add<LFONode>();
+    if (!lfo) return 1;
 
     if (!lfo->setFrequency(lfo_frequency)) {
         std::fprintf(stderr, "Failed to configure LFO.\n");
         return 1;
     }
 
-    //--------------------------------------------------------------------------
-    //  Configure the gain stages
-    //--------------------------------------------------------------------------
+    auto modulation_gain = synth.add<GainNode>(ChannelLayout::Stereo);
+    if (!modulation_gain) return 1;
 
     modulation_gain->setGain(1.0F);
-    envelope_gain->setGain(1.0F);
 
-    //--------------------------------------------------------------------------
-    //  Configure the ADSR envelope
-    //--------------------------------------------------------------------------
+    auto envelope = synth.add<ADSREnvelopeNode>();
+    if (!envelope) return 1;
 
     envelope->setUseDelay(true);
     envelope->setUseAttack(true);
@@ -169,139 +119,47 @@ int main() {
         return 1;
     }
 
+    auto envelope_gain = synth.add<GainNode>(ChannelLayout::Stereo);
+    if (!envelope_gain) return 1;
+
+    envelope_gain->setGain(1.0F);
+
     //--------------------------------------------------------------------------
-    //  Add nodes to the graph
+    //  Connect the synth
     //--------------------------------------------------------------------------
 
-    const auto oscillator_id =
-        graph.addNode(std::move(oscillator));
-
-    const auto filter_id =
-        graph.addNode(std::move(filter));
-
-    const auto lfo_id =
-        graph.addNode(std::move(lfo));
-
-    const auto modulation_gain_id =
-        graph.addNode(std::move(modulation_gain));
-
-    const auto envelope_id =
-        graph.addNode(std::move(envelope));
-
-    const auto envelope_gain_id =
-        graph.addNode(std::move(envelope_gain));
-
-    if (!oscillator_id ||
-        !filter_id ||
-        !lfo_id ||
-        !modulation_gain_id ||
-        !envelope_id ||
-        !envelope_gain_id) {
-        std::fprintf(stderr, "Failed to add nodes to audio graph.\n");
+    if (!synth.connect(oscillator, filter) ||
+        !synth.connect(filter, modulation_gain) ||
+        !synth.connect(modulation_gain, envelope_gain) ||
+        !synth.connect(lfo.controlOutput(), oscillator.input(0)) ||
+        !synth.connect(lfo.controlOutput(), filter.frequencyInput()) ||
+        !synth.connect(envelope.output("Envelope"), envelope_gain.gainInput())) {
+        std::fprintf(stderr, "Failed to connect synth nodes.\n");
         return 1;
     }
 
     //--------------------------------------------------------------------------
-    //  Connect the graph
-    //
-    //  SawtoothOscillator --Audio--> BiquadFilter --Audio----\
-    //                                                         ModulationGain
-    //  LFONode ------------Control--> Oscillator              |
-    //                                                         |
-    //  ADSREnvelope -------Control----------------------------|
-    //                                                         |
-    //                                                   EnvelopeGain
-    //                                                         |
-    //                                                       Output
+    //  Build the synth
     //--------------------------------------------------------------------------
 
-    if (!graph.addWire({
-            .source_node_id = *oscillator_id,
-            .source_output_index = 0,
-            .destination_node_id = *filter_id,
-            .destination_input_index = 0
-        }) ||
-        !graph.addWire({
-            .source_node_id = *filter_id,
-            .source_output_index = 0,
-            .destination_node_id = *modulation_gain_id,
-            .destination_input_index = 0
-        }) ||
-        !graph.addWire({
-            .source_node_id = *lfo_id,
-            .source_output_index = 0,
-            .destination_node_id = *oscillator_id,
-            .destination_input_index = 0
-        }) ||
-        !graph.addWire({
-            .source_node_id = *lfo_id,
-            .source_output_index = 0,
-            .destination_node_id = *filter_id,
-            .destination_input_index = 1
-        }) ||
-        !graph.addWire({
-            .source_node_id = *modulation_gain_id,
-            .source_output_index = 0,
-            .destination_node_id = *envelope_gain_id,
-            .destination_input_index = 0
-        }) ||
-        !graph.addWire({
-            .source_node_id = *envelope_id,
-            .source_output_index = 0,
-            .destination_node_id = *envelope_gain_id,
-            .destination_input_index = 1
-        })) {
-        std::fprintf(stderr, "Failed to connect audio graph.\n");
-        return 1;
-    }
-
-    //--------------------------------------------------------------------------
-    //  Compile the graph
-    //--------------------------------------------------------------------------
-
-    const Grain::Synth::AudioProcessContext process_context{
+    const AudioProcessContext process_context{
         .sample_rate = static_cast<double>(sample_rate),
         .maximum_block_size = maximum_block_size,
         .channel_count = channel_count
     };
 
-    Grain::Synth::AudioGraphCompiler compiler;
-    Grain::Synth::AudioRenderPlan render_plan;
+    const SynthBuildResult build_result = synth.build(
+        envelope_gain.audioOutput(),
+        process_context
+    );
 
-    const Grain::Synth::AudioGraphCompileResult compile_result =
-        compiler.compile(graph, process_context, render_plan);
-
-    if (!compile_result.isSuccess()) {
-        std::fprintf(
-            stderr,
-            "Failed to compile audio graph (error code: %d).\n",
-            static_cast<int>(compile_result.error)
-        );
-
+    if (!build_result.isSuccess()) {
+        std::fprintf(stderr, "Failed to build synth.\n");
         return 1;
     }
 
     //--------------------------------------------------------------------------
-    //  Prepare the graph renderer
-    //--------------------------------------------------------------------------
-
-    Grain::Synth::AudioGraphRenderer renderer;
-
-    const Grain::Synth::AudioGraphRenderResult prepare_result =
-        renderer.prepare(render_plan, *envelope_gain_id, 0);
-
-    if (!prepare_result.isSuccess()) {
-        std::fprintf(
-            stderr,
-            "Failed to prepare audio renderer (error code: %d).\n",
-            static_cast<int>(prepare_result.error)
-        );
-
-        return 1;
-    }
-
-    //--------------------------------------------------------------------------
-    //  Render the graph into the signal buffer
+    //  Render the synth into the signal buffer
     //--------------------------------------------------------------------------
 
     std::vector<float> left_buffer(maximum_block_size);
@@ -320,13 +178,12 @@ int main() {
             sample_count - rendered_samples
         );
 
-        const Grain::Synth::AudioOutputBlock output_block{
+        const AudioOutputBlock output_block{
             .channels = std::span<std::span<float>>{output_channels},
             .sample_count = block_sample_count
         };
 
-        const Grain::Synth::AudioGraphRenderResult render_result =
-            renderer.render(output_block);
+        const AudioGraphRenderResult render_result = synth.render(output_block);
 
         if (!render_result.isSuccess()) {
             std::fprintf(
@@ -334,7 +191,6 @@ int main() {
                 "Audio rendering failed (error code: %d).\n",
                 static_cast<int>(render_result.error)
             );
-
             return 1;
         }
 
@@ -343,21 +199,17 @@ int main() {
         for (std::size_t sample_index = 0;
              sample_index < block_sample_count;
              ++sample_index) {
-            const std::size_t output_index =
-                rendered_samples + sample_index;
+            const std::size_t output_index = rendered_samples + sample_index;
 
-            samples[output_index * channel_count + 0] =
-                output_channels[0][sample_index];
-
-            samples[output_index * channel_count + 1] =
-                output_channels[1][sample_index];
+            samples[output_index * channel_count] = output_channels[0][sample_index];
+            samples[output_index * channel_count + 1] = output_channels[1][sample_index];
         }
 
         rendered_samples += block_sample_count;
     }
 
     std::printf(
-        "Rendered %zu samples using the Synth audio graph.\n",
+        "Rendered %zu samples using SynthBuilder.\n",
         rendered_samples
     );
 
@@ -366,16 +218,14 @@ int main() {
     //--------------------------------------------------------------------------
 
     Grain::AudioFileOptions wav_options;
-
     wav_options.format = Grain::AudioFileFormat::WAV;
     wav_options.overwrite = true;
 
-    const Grain::AudioFileError wav_error =
-        Grain::AudioFile::save(
-            signal,
-            "demo.wav",
-            wav_options
-        );
+    const Grain::AudioFileError wav_error = Grain::AudioFile::save(
+        signal,
+        "demo.wav",
+        wav_options
+    );
 
     if (wav_error != Grain::AudioFileError::None) {
         std::fprintf(
@@ -383,7 +233,6 @@ int main() {
             "Failed to save WAV file (error code: %d).\n",
             static_cast<int>(wav_error)
         );
-
         return 1;
     }
 
@@ -395,11 +244,10 @@ int main() {
 
     Grain::Signal decoded_signal;
 
-    const Grain::AudioFileError load_error =
-        Grain::AudioFile::load(
-            decoded_signal,
-            "demo.wav"
-        );
+    const Grain::AudioFileError load_error = Grain::AudioFile::load(
+        decoded_signal,
+        "demo.wav"
+    );
 
     if (load_error != Grain::AudioFileError::None) {
         std::fprintf(
@@ -407,7 +255,6 @@ int main() {
             "Failed to load WAV file (error code: %d).\n",
             static_cast<int>(load_error)
         );
-
         return 1;
     }
 
@@ -423,17 +270,15 @@ int main() {
     //--------------------------------------------------------------------------
 
     Grain::AudioFileOptions mp3_options;
-
     mp3_options.format = Grain::AudioFileFormat::MP3;
     mp3_options.bit_rate = 192000;
     mp3_options.overwrite = true;
 
-    const Grain::AudioFileError mp3_error =
-        Grain::AudioFile::save(
-            decoded_signal,
-            "demo.mp3",
-            mp3_options
-        );
+    const Grain::AudioFileError mp3_error = Grain::AudioFile::save(
+        decoded_signal,
+        "demo.mp3",
+        mp3_options
+    );
 
     if (mp3_error != Grain::AudioFileError::None) {
         std::fprintf(
@@ -441,7 +286,6 @@ int main() {
             "Failed to save MP3 file (error code: %d).\n",
             static_cast<int>(mp3_error)
         );
-
         return 1;
     }
 
