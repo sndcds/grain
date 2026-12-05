@@ -81,6 +81,7 @@ auto BiquadFilterNode::setFrequency(float frequency) noexcept -> bool {
         return false;
     }
 
+    parameters_dirty_ = true;
     frequency_ = frequency;
     return true;
 }
@@ -90,6 +91,7 @@ auto BiquadFilterNode::setQ(float q) noexcept -> bool {
         return false;
     }
 
+    parameters_dirty_ = true;
     q_ = q;
     return true;
 }
@@ -100,6 +102,7 @@ auto BiquadFilterNode::setGainDB(float gain_db) noexcept -> bool {
         return false;
     }
 
+    parameters_dirty_ = true;
     gain_db_ = gain_db;
     return true;
 }
@@ -111,6 +114,7 @@ auto BiquadFilterNode::setFrequencyModulationDepth(
         return false;
     }
 
+    parameters_dirty_ = true;
     frequency_modulation_depth_ = semitones;
     return true;
 }
@@ -120,6 +124,7 @@ auto BiquadFilterNode::setQModulationDepth(float depth) noexcept -> bool {
         return false;
     }
 
+    parameters_dirty_ = true;
     q_modulation_depth_ = depth;
     return true;
 }
@@ -131,6 +136,7 @@ auto BiquadFilterNode::setGainModulationDepth(
         return false;
     }
 
+    parameters_dirty_ = true;
     gain_modulation_depth_ = decibels;
     return true;
 }
@@ -191,6 +197,7 @@ auto BiquadFilterNode::prepare(
     }
 
     prepared_ = true;
+    parameters_dirty_ = false;
     return true;
 }
 
@@ -225,6 +232,7 @@ auto BiquadFilterNode::modulationValue(
     return 0.0F;
 }
 
+
 auto BiquadFilterNode::process(
     const AudioNodeContext& context
 ) noexcept -> void {
@@ -235,11 +243,46 @@ auto BiquadFilterNode::process(
     }
 
     const AudioInputBlock* audio_input = nullptr;
+    const AudioInputBlock* frequency_audio = nullptr;
+    const AudioInputBlock* q_audio = nullptr;
+    const AudioInputBlock* gain_audio = nullptr;
+
+    const ControlInputBlock* frequency_control = nullptr;
+    const ControlInputBlock* q_control = nullptr;
+    const ControlInputBlock* gain_control = nullptr;
 
     for (const AudioInputBlock& input : context.inputs) {
-        if (input.connector_index == 0) {
-            audio_input = &input;
-            break;
+        switch (input.connector_index) {
+            case 0:
+                audio_input = &input;
+                break;
+            case 1:
+                frequency_audio = &input;
+                break;
+            case 2:
+                q_audio = &input;
+                break;
+            case 3:
+                gain_audio = &input;
+                break;
+            default:
+                break;
+        }
+    }
+
+    for (const ControlInputBlock& input : context.control_inputs) {
+        switch (input.connector_index) {
+            case 1:
+                frequency_control = &input;
+                break;
+            case 2:
+                q_control = &input;
+                break;
+            case 3:
+                gain_control = &input;
+                break;
+            default:
+                break;
         }
     }
 
@@ -264,13 +307,16 @@ auto BiquadFilterNode::process(
     }
 
     const bool frequency_modulated =
-        frequency_modulation_depth_ > 0.0F;
+        frequency_modulation_depth_ > 0.0F &&
+        (frequency_audio != nullptr || frequency_control != nullptr);
 
     const bool q_modulated =
-        q_modulation_depth_ > 0.0F;
+        q_modulation_depth_ > 0.0F &&
+        (q_audio != nullptr || q_control != nullptr);
 
     const bool gain_modulated =
-        gain_modulation_depth_ > 0.0F;
+        gain_modulation_depth_ > 0.0F &&
+        (gain_audio != nullptr || gain_control != nullptr);
 
     const bool modulated =
         frequency_modulated || q_modulated || gain_modulated;
@@ -278,28 +324,64 @@ auto BiquadFilterNode::process(
     const float sample_rate =
         static_cast<float>(process_context_.sample_rate);
 
-    const float nyquist = sample_rate * 0.5F;
-
     const float maximum_frequency = std::nextafter(
-        nyquist,
+        sample_rate * 0.5F,
         0.0F
     );
+
+    if (!modulated && parameters_dirty_) {
+        for (std::size_t channel_index = 0;
+             channel_index < channel_count;
+             ++channel_index) {
+            static_cast<void>(filters_[channel_index].setParameters(
+                frequency_,
+                q_,
+                gain_db_
+            ));
+        }
+
+        parameters_dirty_ = false;
+    }
+
+    const auto read_modulation = [](
+        const AudioInputBlock* audio,
+        const ControlInputBlock* control,
+        std::size_t sample_index
+    ) noexcept -> float {
+        float value = 0.0F;
+
+        if (audio != nullptr &&
+            !audio->channels.empty() &&
+            sample_index < audio->channels[0].size()) {
+            value = audio->channels[0][sample_index];
+        } else if (control != nullptr &&
+                   sample_index < control->samples.size()) {
+            value = control->samples[sample_index];
+        }
+
+        return std::isfinite(value)
+            ? std::clamp(value, -1.0F, 1.0F)
+            : 0.0F;
+    };
 
     for (std::size_t sample_index = 0;
          sample_index < sample_count;
          ++sample_index) {
-
         if (modulated) {
             const float frequency_modulation = frequency_modulated
-                ? modulationValue(context, 1, sample_index)
+                ? read_modulation(
+                    frequency_audio,
+                    frequency_control,
+                    sample_index
+                )
                 : 0.0F;
 
             const float q_modulation = q_modulated
-                ? modulationValue(context, 2, sample_index)
+                ? read_modulation(q_audio, q_control, sample_index)
                 : 0.0F;
 
             const float gain_modulation = gain_modulated
-                ? modulationValue(context, 3, sample_index)
+                ? read_modulation(gain_audio, gain_control, sample_index)
                 : 0.0F;
 
             const float frequency = std::clamp(

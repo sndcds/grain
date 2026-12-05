@@ -79,6 +79,7 @@ private:
     float gain_modulation_depth_ = 6.0F;
 
     bool prepared_ = false;
+    bool parameters_dirty_ = true;
 };
 
 } // namespace Grain::Synth

@@ -16,11 +16,11 @@
 #include <grain/Synth/AudioOutputBlock.hpp>
 #include <grain/Synth/AudioProcessContext.hpp>
 #include <grain/Synth/AudioRenderPlan.hpp>
+#include <grain/Synth/BiquadFilterNode.hpp>
 #include <grain/Synth/GainNode.hpp>
 #include <grain/Synth/LFONode.hpp>
 #include <grain/Synth/SawtoothOscillatorNode.hpp>
 #include <grain/Synth/Wire.hpp>
-
 
 int main() {
     constexpr std::size_t channel_count = 2;
@@ -33,10 +33,9 @@ int main() {
     constexpr std::size_t maximum_block_size = 512;
 
     constexpr double oscillator_frequency = 110.0;
-    constexpr double lfo_frequency = 3.0;
+    constexpr double lfo_frequency = 0.5;
 
     constexpr float amplitude = 0.5F;
-
 
     //--------------------------------------------------------------------------
     //  Configure the output signal
@@ -68,7 +67,6 @@ int main() {
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
     //  Create the audio graph
     //--------------------------------------------------------------------------
@@ -77,6 +75,12 @@ int main() {
 
     auto oscillator =
         std::make_unique<Grain::Synth::SawtoothOscillatorNode>();
+
+    auto filter =
+        std::make_unique<Grain::Synth::BiquadFilterNode>(
+            Grain::Synth::ChannelLayout::Stereo,
+            Grain::Synth::BiquadFilterNode::Type::LowPass
+        );
 
     auto lfo =
         std::make_unique<Grain::Synth::LFONode>();
@@ -90,7 +94,6 @@ int main() {
     auto envelope_gain =
         std::make_unique<Grain::Synth::GainNode>();
 
-
     //--------------------------------------------------------------------------
     //  Configure the oscillator
     //--------------------------------------------------------------------------
@@ -103,6 +106,18 @@ int main() {
 
     oscillator->setVibratoDepth(0.7);
 
+    //--------------------------------------------------------------------------
+    //  Configure the filter
+    //--------------------------------------------------------------------------
+
+    if (!filter->setFrequency(1200.0F) ||
+        !filter->setQ(3.70710678F)) {
+        std::fprintf(stderr, "Failed to configure filter.\n");
+        return 1;
+    }
+
+    filter->setFrequencyModulationDepth(36.0F);
+
 
     //--------------------------------------------------------------------------
     //  Configure the LFO
@@ -113,14 +128,12 @@ int main() {
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
     //  Configure the gain stages
     //--------------------------------------------------------------------------
 
     modulation_gain->setGain(1.0F);
     envelope_gain->setGain(1.0F);
-
 
     //--------------------------------------------------------------------------
     //  Configure the ADSR envelope
@@ -147,13 +160,15 @@ int main() {
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
     //  Add nodes to the graph
     //--------------------------------------------------------------------------
 
     const auto oscillator_id =
         graph.addNode(std::move(oscillator));
+
+    const auto filter_id =
+        graph.addNode(std::move(filter));
 
     const auto lfo_id =
         graph.addNode(std::move(lfo));
@@ -168,6 +183,7 @@ int main() {
         graph.addNode(std::move(envelope_gain));
 
     if (!oscillator_id ||
+        !filter_id ||
         !lfo_id ||
         !modulation_gain_id ||
         !envelope_id ||
@@ -176,21 +192,28 @@ int main() {
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
     //  Connect the graph
     //
-    //  SawtoothOscillator --Audio----\
-    //                                ModulationGain --Audio----\
-    //  LFONode ------------Control--/                           \
-    //                                                            EnvelopeGain
-    //  ADSREnvelope -------Control------------------------------/     |
-    //                                                                  |
-    //                                                                Output
+    //  SawtoothOscillator --Audio--> BiquadFilter --Audio----\
+    //                                                         ModulationGain
+    //  LFONode ------------Control--> Oscillator              |
+    //                                                         |
+    //  ADSREnvelope -------Control----------------------------|
+    //                                                         |
+    //                                                   EnvelopeGain
+    //                                                         |
+    //                                                       Output
     //--------------------------------------------------------------------------
 
     if (!graph.addWire({
             .source_node_id = *oscillator_id,
+            .source_output_index = 0,
+            .destination_node_id = *filter_id,
+            .destination_input_index = 0
+        }) ||
+        !graph.addWire({
+            .source_node_id = *filter_id,
             .source_output_index = 0,
             .destination_node_id = *modulation_gain_id,
             .destination_input_index = 0
@@ -200,7 +223,13 @@ int main() {
             .source_output_index = 0,
             .destination_node_id = *oscillator_id,
             .destination_input_index = 0
-        });
+        }) ||
+        !graph.addWire({
+            .source_node_id = *lfo_id,
+            .source_output_index = 0,
+            .destination_node_id = *filter_id,
+            .destination_input_index = 1
+        }) ||
         !graph.addWire({
             .source_node_id = *modulation_gain_id,
             .source_output_index = 0,
@@ -216,7 +245,6 @@ int main() {
         std::fprintf(stderr, "Failed to connect audio graph.\n");
         return 1;
     }
-
 
     //--------------------------------------------------------------------------
     //  Compile the graph
@@ -244,7 +272,6 @@ int main() {
         return 1;
     }
 
-
     //--------------------------------------------------------------------------
     //  Prepare the graph renderer
     //--------------------------------------------------------------------------
@@ -263,7 +290,6 @@ int main() {
 
         return 1;
     }
-
 
     //--------------------------------------------------------------------------
     //  Render the graph into the signal buffer
@@ -326,7 +352,6 @@ int main() {
         rendered_samples
     );
 
-
     //--------------------------------------------------------------------------
     //  Save the signal as WAV
     //--------------------------------------------------------------------------
@@ -354,7 +379,6 @@ int main() {
     }
 
     std::printf("Saved demo.wav.\n");
-
 
     //--------------------------------------------------------------------------
     //  Load the WAV file into another signal
@@ -384,7 +408,6 @@ int main() {
         decoded_signal.sampleRate(),
         static_cast<long long>(decoded_signal.sampleCount())
     );
-
 
     //--------------------------------------------------------------------------
     //  Save the decoded signal as MP3
