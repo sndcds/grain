@@ -33,7 +33,7 @@ int main() {
     constexpr std::size_t maximum_block_size = 512;
 
     constexpr double oscillator_frequency = 110.0;
-    constexpr double lfo_frequency = 2.0;
+    constexpr double lfo_frequency = 3.0;
 
     constexpr float amplitude = 0.5F;
 
@@ -100,6 +100,8 @@ int main() {
         std::fprintf(stderr, "Failed to configure oscillator.\n");
         return 1;
     }
+
+    oscillator->setVibratoDepth(0.7);
 
 
     //--------------------------------------------------------------------------
@@ -196,9 +198,9 @@ int main() {
         !graph.addWire({
             .source_node_id = *lfo_id,
             .source_output_index = 0,
-            .destination_node_id = *modulation_gain_id,
-            .destination_input_index = 1
-        }) ||
+            .destination_node_id = *oscillator_id,
+            .destination_input_index = 0
+        });
         !graph.addWire({
             .source_node_id = *modulation_gain_id,
             .source_output_index = 0,

@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <grain/Synth/Node.hpp>
@@ -26,6 +27,9 @@ public:
     [[nodiscard]] auto setAmplitude(float amplitude) noexcept -> bool;
     [[nodiscard]] auto amplitude() const noexcept -> float;
 
+    [[nodiscard]] auto setVibratoDepth(double semitones) noexcept -> bool;
+    [[nodiscard]] auto vibratoDepth() const noexcept -> double;
+
     [[nodiscard]] auto prepare(
         const AudioProcessContext& context
     ) -> bool override;
@@ -33,6 +37,7 @@ public:
     auto process(const AudioNodeContext& context) noexcept -> void override;
 
 private:
+    std::array<Connector, 1> inputs_;
     std::array<Connector, 1> outputs_;
 
     AudioProcessContext process_context_;
@@ -40,6 +45,8 @@ private:
     ChannelLayout channel_layout_;
 
     double frequency_ = 440.0;
+    double vibrato_depth_ = 1.0;
+
     float amplitude_ = 1.0F;
 
     double phase_ = 0.0;

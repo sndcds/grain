@@ -19,8 +19,11 @@ TEST_CASE(
 
     REQUIRE(node.isValid());
 
-    REQUIRE(node.inputs().empty());
+    REQUIRE(node.inputs().size() == 1);
     REQUIRE(node.outputs().size() == 1);
+
+    REQUIRE(node.inputs()[0].type() == ConnectorType::AudioOrControl);
+    REQUIRE(node.inputs()[0].direction() == ConnectorDirection::Input);
 
     REQUIRE(node.outputs()[0].type() == ConnectorType::Audio);
     REQUIRE(node.outputs()[0].direction() == ConnectorDirection::Output);
@@ -324,4 +327,26 @@ TEST_CASE(
 
     REQUIRE(node.setFrequency(24000.0));
     REQUIRE(node.frequency() == 24000.0);
+}
+
+TEST_CASE(
+    "SawtoothOscillatorNode stores vibrato depth in semitones",
+    "[Synth][SawtoothOscillatorNode]"
+) {
+    SawtoothOscillatorNode node;
+
+    REQUIRE(node.vibratoDepth() == 1.0);
+
+    REQUIRE(node.setVibratoDepth(0.5));
+    REQUIRE(node.vibratoDepth() == 0.5);
+
+    REQUIRE(node.setVibratoDepth(12.0));
+    REQUIRE(node.vibratoDepth() == 12.0);
+
+    REQUIRE_FALSE(node.setVibratoDepth(-1.0));
+    REQUIRE_FALSE(node.setVibratoDepth(
+        std::numeric_limits<double>::infinity()
+    ));
+
+    REQUIRE(node.vibratoDepth() == 12.0);
 }
