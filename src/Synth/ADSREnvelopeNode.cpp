@@ -207,6 +207,126 @@ auto ADSREnvelopeNode::setFadeOut(double seconds) noexcept -> bool {
     return true;
 }
 
+auto ADSREnvelopeNode::configure(
+    const JSONAccessor& parameters
+) -> bool {
+    if (!parameters.isObject()) {
+        return false;
+    }
+
+    auto readDouble = [&](const char* name, double& value) -> bool {
+        const auto accessor = parameters.at(name);
+
+        if (!accessor.isValid()) {
+            return true;
+        }
+
+        if (!accessor.isNumber()) {
+            return false;
+        }
+
+        value = accessor.asDouble();
+        return std::isfinite(value);
+    };
+
+    auto readFloat = [&](const char* name, float& value) -> bool {
+        double number = value;
+
+        if (!readDouble(name, number)) {
+            return false;
+        }
+
+        value = static_cast<float>(number);
+        return std::isfinite(value);
+    };
+
+    auto readBool = [&](const char* name, bool& value) -> bool {
+        const auto accessor = parameters.at(name);
+
+        if (!accessor.isValid()) {
+            return true;
+        }
+
+        if (!accessor.isBoolean()) {
+            return false;
+        }
+
+        value = accessor.asBoolean();
+        return true;
+    };
+
+    double delay = delay_;
+    double attack = attack_;
+    double hold = hold_;
+    double decay = decay_;
+    double sustain_duration = sustain_duration_;
+    double release = release_;
+    double fade_in = fade_in_;
+    double fade_out = fade_out_;
+
+    float sustain = sustain_;
+    float speed = speed_;
+    float amount = amount_;
+    float attack_exponent = attack_exponent_;
+
+    bool use_delay = use_delay_;
+    bool use_attack = use_attack_;
+    bool use_hold = use_hold_;
+    bool use_sustain = use_sustain_;
+    bool use_release = use_release_;
+    bool one_shot = one_shot_;
+    bool attack_convex = attack_convex_;
+
+    if (!readDouble("delay", delay) ||
+        !readDouble("attack", attack) ||
+        !readDouble("hold", hold) ||
+        !readDouble("decay", decay) ||
+        !readDouble("sustainDuration", sustain_duration) ||
+        !readDouble("release", release) ||
+        !readDouble("fadeIn", fade_in) ||
+        !readDouble("fadeOut", fade_out) ||
+        !readFloat("sustain", sustain) ||
+        !readFloat("speed", speed) ||
+        !readFloat("amount", amount) ||
+        !readFloat("attackExponent", attack_exponent) ||
+        !readBool("useDelay", use_delay) ||
+        !readBool("useAttack", use_attack) ||
+        !readBool("useHold", use_hold) ||
+        !readBool("useSustain", use_sustain) ||
+        !readBool("useRelease", use_release) ||
+        !readBool("oneShot", one_shot) ||
+        !readBool("attackConvex", attack_convex)
+    ) {
+        return false;
+    }
+
+    if (!setDelay(delay) ||
+        !setAttack(attack) ||
+        !setHold(hold) ||
+        !setDecay(decay) ||
+        !setSustain(sustain) ||
+        !setSustainDuration(sustain_duration) ||
+        !setRelease(release) ||
+        !setSpeed(speed) ||
+        !setAmount(amount) ||
+        !setAttackExponent(attack_exponent) ||
+        !setFadeIn(fade_in) ||
+        !setFadeOut(fade_out)
+    ) {
+        return false;
+    }
+
+    setUseDelay(use_delay);
+    setUseAttack(use_attack);
+    setUseHold(use_hold);
+    setUseSustain(use_sustain);
+    setUseRelease(use_release);
+    setOneShot(one_shot);
+    setAttackConvex(attack_convex);
+
+    return true;
+}
+
 auto ADSREnvelopeNode::durationToSamples(double seconds) const noexcept
     -> std::size_t {
     const long double samples =

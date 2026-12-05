@@ -69,6 +69,7 @@ add_executable(
         Synth/SawtoothOscillatorNodeTests.cpp
         Synth/BiquadFilterNodeTests.cpp
         Synth/SynthBuilderTests.cpp
+        Synth/SynthNodeFactoryTests.cpp
 )
 
 target_link_libraries(

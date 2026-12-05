@@ -1,7 +1,7 @@
-
 #pragma once
 
 #include <grain/Synth/Node.hpp>
+#include <grain/JSON/JSONAccessor.hpp>
 
 #include <array>
 #include <cstddef>
@@ -62,6 +62,8 @@ public:
 
     [[nodiscard]] auto setFadeIn(double seconds) noexcept -> bool;
     [[nodiscard]] auto setFadeOut(double seconds) noexcept -> bool;
+
+    [[nodiscard]] auto configure(const JSONAccessor& parameters) -> bool;
 
     [[nodiscard]] auto stage() const noexcept -> Stage;
     [[nodiscard]] auto currentValue() const noexcept -> float;

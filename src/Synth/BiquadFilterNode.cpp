@@ -72,6 +72,16 @@ auto BiquadFilterNode::outputs() const noexcept
     return outputs_;
 }
 
+auto BiquadFilterNode::setType(Type type) noexcept -> bool {
+    if (prepared_) {
+        return false;
+    }
+
+    type_ = type;
+    parameters_dirty_ = true;
+    return true;
+}
+
 auto BiquadFilterNode::setFrequency(float frequency) noexcept -> bool {
     if (!std::isfinite(frequency) || frequency < kMinimumFrequency) {
         return false;
@@ -163,6 +173,91 @@ auto BiquadFilterNode::qModulationDepth() const noexcept -> float {
 
 auto BiquadFilterNode::gainModulationDepth() const noexcept -> float {
     return gain_modulation_depth_;
+}
+
+auto BiquadFilterNode::configure(
+    const JSONAccessor& parameters
+) -> bool {
+    if (!parameters.isObject()) {
+        return false;
+    }
+
+    auto type = type_;
+
+    const auto type_accessor = parameters.at("type");
+
+    if (type_accessor.isValid()) {
+        if (!type_accessor.isString()) {
+            return false;
+        }
+
+        const auto type_name = type_accessor.asString();
+
+        if (type_name == "LowPass") {
+            type = Type::LowPass;
+        } else if (type_name == "HighPass") {
+            type = Type::HighPass;
+        } else if (type_name == "BandPass") {
+            type = Type::BandPass;
+        } else if (type_name == "Notch") {
+            type = Type::Notch;
+        } else if (type_name == "Peak") {
+            type = Type::Peak;
+        } else if (type_name == "LowShelf") {
+            type = Type::LowShelf;
+        } else if (type_name == "HighShelf") {
+            type = Type::HighShelf;
+        } else {
+            return false;
+        }
+    }
+
+    auto readFloat = [&](const char* name, float& value) -> bool {
+        const auto accessor = parameters.at(name);
+
+        if (!accessor.isValid()) {
+            return true;
+        }
+
+        if (!accessor.isNumber()) {
+            return false;
+        }
+
+        const double number = accessor.asDouble();
+
+        if (!std::isfinite(number)) {
+            return false;
+        }
+
+        value = static_cast<float>(number);
+        return std::isfinite(value);
+    };
+
+    float frequency = frequency_;
+    float q = q_;
+    float gain_db = gain_db_;
+    float frequency_modulation_depth = frequency_modulation_depth_;
+    float q_modulation_depth = q_modulation_depth_;
+    float gain_modulation_depth = gain_modulation_depth_;
+
+    if (!readFloat("frequency", frequency) ||
+        !readFloat("q", q) ||
+        !readFloat("gainDB", gain_db) ||
+        !readFloat("frequencyModulationDepth", frequency_modulation_depth) ||
+        !readFloat("qModulationDepth", q_modulation_depth) ||
+        !readFloat("gainModulationDepth", gain_modulation_depth)
+    ) {
+        return false;
+    }
+
+    return
+        setType(type) &&
+        setFrequency(frequency) &&
+        setQ(q) &&
+        setGainDB(gain_db) &&
+        setFrequencyModulationDepth(frequency_modulation_depth) &&
+        setQModulationDepth(q_modulation_depth) &&
+        setGainModulationDepth(gain_modulation_depth);
 }
 
 auto BiquadFilterNode::prepare(

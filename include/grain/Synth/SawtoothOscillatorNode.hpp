@@ -1,7 +1,7 @@
-
 #pragma once
 
 #include <grain/Synth/Node.hpp>
+#include <grain/JSON/JSONAccessor.hpp>
 
 #include <array>
 
@@ -29,6 +29,8 @@ public:
 
     [[nodiscard]] auto setVibratoDepth(double semitones) noexcept -> bool;
     [[nodiscard]] auto vibratoDepth() const noexcept -> double;
+
+    [[nodiscard]] auto configure(const JSONAccessor& parameters) -> bool;
 
     [[nodiscard]] auto prepare(
         const AudioProcessContext& context

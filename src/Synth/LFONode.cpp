@@ -56,6 +56,32 @@ auto LFONode::frequency() const noexcept -> double {
     return frequency_;
 }
 
+auto LFONode::configure(
+    const JSONAccessor& parameters
+) -> bool {
+    if (!parameters.isObject()) {
+        return false;
+    }
+
+    double frequency = frequency_;
+
+    const auto accessor = parameters.at("frequency");
+
+    if (accessor.isValid()) {
+        if (!accessor.isNumber()) {
+            return false;
+        }
+
+        frequency = accessor.asDouble();
+
+        if (!std::isfinite(frequency)) {
+            return false;
+        }
+    }
+
+    return setFrequency(frequency);
+}
+
 auto LFONode::prepare(
     const AudioProcessContext& context
 ) -> bool {

@@ -40,6 +40,38 @@ auto GainNode::gain() const noexcept -> float {
     return gain_;
 }
 
+auto GainNode::configure(
+    const JSONAccessor& parameters
+) -> bool {
+    if (!parameters.isObject()) {
+        return false;
+    }
+
+    float gain = gain_;
+
+    const auto accessor = parameters.at("gain");
+
+    if (accessor.isValid()) {
+        if (!accessor.isNumber()) {
+            return false;
+        }
+
+        const double value = accessor.asDouble();
+
+        if (!std::isfinite(value)) {
+            return false;
+        }
+
+        gain = static_cast<float>(value);
+
+        if (!std::isfinite(gain)) {
+            return false;
+        }
+    }
+
+    return setGain(gain);
+}
+
 auto GainNode::prepare(const AudioProcessContext& context) -> bool {
     if (!context.isValid()) {
         return false;

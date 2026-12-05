@@ -1,8 +1,8 @@
-
 #pragma once
 
 #include <grain/DSP/BiquadFilter.hpp>
 #include <grain/Synth/Node.hpp>
+#include <grain/JSON/JSONAccessor.hpp>
 
 #include <array>
 #include <cstddef>
@@ -27,6 +27,8 @@ public:
     [[nodiscard]] auto outputs() const noexcept
         -> std::span<const Connector> override;
 
+    [[nodiscard]] auto setType(Type type) noexcept -> bool;
+
     [[nodiscard]] auto setFrequency(float frequency) noexcept -> bool;
     [[nodiscard]] auto setQ(float q) noexcept -> bool;
     [[nodiscard]] auto setGainDB(float gain_db) noexcept -> bool;
@@ -46,6 +48,8 @@ public:
     [[nodiscard]] auto frequencyModulationDepth() const noexcept -> float;
     [[nodiscard]] auto qModulationDepth() const noexcept -> float;
     [[nodiscard]] auto gainModulationDepth() const noexcept -> float;
+
+    [[nodiscard]] auto configure(const JSONAccessor& parameters) -> bool;
 
     [[nodiscard]] auto prepare(
         const AudioProcessContext& context

@@ -64,6 +64,53 @@ auto SineOscillatorNode::amplitude() const noexcept -> float {
     return amplitude_;
 }
 
+auto SineOscillatorNode::configure(
+    const JSONAccessor& parameters
+) -> bool {
+    if (!parameters.isObject()) {
+        return false;
+    }
+
+    double frequency = frequency_;
+    float amplitude = amplitude_;
+
+    const auto frequency_accessor = parameters.at("frequency");
+
+    if (frequency_accessor.isValid()) {
+        if (!frequency_accessor.isNumber()) {
+            return false;
+        }
+
+        frequency = frequency_accessor.asDouble();
+
+        if (!std::isfinite(frequency)) {
+            return false;
+        }
+    }
+
+    const auto amplitude_accessor = parameters.at("amplitude");
+
+    if (amplitude_accessor.isValid()) {
+        if (!amplitude_accessor.isNumber()) {
+            return false;
+        }
+
+        const double value = amplitude_accessor.asDouble();
+
+        if (!std::isfinite(value)) {
+            return false;
+        }
+
+        amplitude = static_cast<float>(value);
+
+        if (!std::isfinite(amplitude)) {
+            return false;
+        }
+    }
+
+    return setFrequency(frequency) && setAmplitude(amplitude);
+}
+
 auto SineOscillatorNode::prepare(
     const AudioProcessContext& context
 ) -> bool {
