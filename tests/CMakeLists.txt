@@ -70,6 +70,7 @@ add_executable(
         Synth/BiquadFilterNodeTests.cpp
         Synth/SynthBuilderTests.cpp
         Synth/SynthNodeFactoryTests.cpp
+        Synth/SynthJSONLoaderTests.cpp
 )
 
 target_link_libraries(

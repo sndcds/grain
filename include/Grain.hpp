@@ -159,3 +159,4 @@
 #include "grain/Synth/BiquadFilterNode.hpp"
 #include "grain/Synth/SynthBuilder.hpp"
 #include "grain/Synth/SynthNodeFactory.hpp"
+#include "grain/Synth/SynthJSONLoader.hpp"

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <grain/JSON/JSONAccessor.hpp>
-
 #include <grain/Synth/SynthBuilder.hpp>
 
 #include <grain/Synth/ADSREnvelopeNode.hpp>
@@ -11,10 +9,7 @@
 #include <grain/Synth/SawtoothOscillatorNode.hpp>
 #include <grain/Synth/SineOscillatorNode.hpp>
 
-#include <cmath>
-#include <string>
 #include <string_view>
-#include <type_traits>
 #include <variant>
 
 namespace Grain::Synth {
@@ -64,27 +59,6 @@ public:
         }
 
         return std::monostate{};
-    }
-
-private:
-    [[nodiscard]] static auto readNumber(
-        const Grain::JSONAccessor& parameters,
-        const char* name,
-        double& value
-    ) -> bool {
-        const auto parameter = parameters.at(name);
-
-        if (!parameter.isValid()) {
-            return true;
-        }
-
-        if (!parameter.isNumber()) {
-            return false;
-        }
-
-        value = parameter.asDouble();
-
-        return std::isfinite(value);
     }
 };
 
