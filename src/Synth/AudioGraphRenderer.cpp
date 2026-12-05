@@ -72,8 +72,6 @@ auto AudioGraphRenderer::prepare(
         runtime.audio_outputs.reserve(outputs.size());
         runtime.control_outputs.reserve(outputs.size());
 
-        // Build input blocks from the compiled wire connections.
-        bool unconnected_control_input_found = false;
 
         for (std::size_t input_index = 0;
              input_index < inputs.size();
@@ -149,22 +147,17 @@ auto AudioGraphRenderer::prepare(
 
                 runtime.audio_inputs.push_back({
                     .channels = std::span<const std::span<const float>>{channels},
-                    .sample_count = maximum_block_size
+                    .sample_count = maximum_block_size,
+                    .connector_index = input_index
                 });
             }
             else {
+                // An unconnected optional AudioOrControl input is valid.
                 if (connection == nullptr) {
-                    if (connector.type() == ConnectorType::Control ||
-                        connector.type() == ConnectorType::AudioOrControl
-                    ) {
-                        unconnected_control_input_found = true;
-                    }
-
                     continue;
                 }
 
-                if (unconnected_control_input_found ||
-                    connection->type != ConnectorType::Control ||
+                if (connection->type != ConnectorType::Control ||
                     connection->output_buffer_index >= output_buffers.size()
                 ) {
                     reset();
@@ -178,7 +171,8 @@ auto AudioGraphRenderer::prepare(
                     output_buffers[connection->output_buffer_index];
 
                 if (source.type != ConnectorType::Control ||
-                    source.offset + maximum_block_size > audio_buffer.size()) {
+                    source.offset + maximum_block_size > audio_buffer.size()
+                ) {
                     reset();
 
                     return {
@@ -191,7 +185,8 @@ auto AudioGraphRenderer::prepare(
                         audio_buffer.data() + source.offset,
                         maximum_block_size
                     },
-                    .sample_count = maximum_block_size
+                    .sample_count = maximum_block_size,
+                    .connector_index = input_index
                 });
             }
         }

@@ -116,6 +116,42 @@ auto BiquadFilter::setGainDB(float gain_db) noexcept -> Result {
     return result;
 }
 
+auto BiquadFilter::setParameters(
+    float frequency,
+    float q,
+    float gain_db
+) noexcept -> Result {
+    if (!std::isfinite(frequency) ||
+        !std::isfinite(q) ||
+        !std::isfinite(gain_db) ||
+        frequency < kMinimumFrequency ||
+        frequency >= sample_rate_ * 0.5f ||
+        q < kMinimumQ ||
+        std::abs(gain_db) > kMaximumGainDB ||
+        sample_rate_ <= 0.0f
+    ) {
+        return Result::InvalidArgument;
+    }
+
+    const float previous_frequency = frequency_;
+    const float previous_q = q_;
+    const float previous_gain_db = gain_db_;
+
+    frequency_ = frequency;
+    q_ = q;
+    gain_db_ = gain_db;
+
+    const Result result = updateCoefficients();
+
+    if (result != Result::Success) {
+        frequency_ = previous_frequency;
+        q_ = previous_q;
+        gain_db_ = previous_gain_db;
+    }
+
+    return result;
+}
+
 auto BiquadFilter::process(float input) noexcept -> float {
     const float output = b0_ * input + z1_;
 

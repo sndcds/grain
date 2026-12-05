@@ -353,6 +353,7 @@ target_sources(
         src/Synth/SawtoothOscillatorNode.cpp
         src/Synth/ADSREnvelopeNode.cpp
         src/Synth/LFONode.cpp
+        src/Synth/BiquadFilterNode.cpp
 
         external/mixbox/mixbox.cpp
 
@@ -526,6 +527,7 @@ target_sources(
         include/grain/Synth/SawtoothOscillatorNode.hpp
         include/grain/Synth/ADSREnvelopeNode.hpp
         include/grain/Synth/LFONode.hpp
+        include/grain/Synth/BiquadFilterNode.hpp
 )
 
 

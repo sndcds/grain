@@ -67,7 +67,7 @@ add_executable(
         Synth/AudioGraphRendererTests.cpp
         Synth/SineOscillatorNodeTests.cpp
         Synth/SawtoothOscillatorNodeTests.cpp
-        Synth/LFONodeTests.cpp
+        Synth/BiquadFilterNodeTests.cpp
 )
 
 target_link_libraries(
@@ -113,4 +113,7 @@ endif()
 
 include("${Catch2_SOURCE_DIR}/extras/Catch.cmake")
 
-catch_discover_tests(GrainTests)
+catch_discover_tests(
+        GrainTests
+        DISCOVERY_MODE PRE_TEST
+)

@@ -315,3 +315,34 @@ TEST_CASE(
 
     REQUIRE_FALSE(context.isValid());
 }
+
+TEST_CASE(
+    "AudioNodeContext preserves input connector indices",
+    "[Synth][AudioNodeContext]"
+) {
+    const std::array<float, 4> first_samples{1.0F, 2.0F, 3.0F, 4.0F};
+    const std::array<float, 4> second_samples{5.0F, 6.0F, 7.0F, 8.0F};
+
+    const std::array<ControlInputBlock, 2> control_inputs{
+        ControlInputBlock{
+            .samples = first_samples,
+            .sample_count = 4,
+            .connector_index = 2
+        },
+        ControlInputBlock{
+            .samples = second_samples,
+            .sample_count = 4,
+            .connector_index = 3
+        }
+    };
+
+    const AudioNodeContext context{
+        .control_inputs = control_inputs,
+        .sample_count = 4
+    };
+
+    REQUIRE(context.isValid());
+
+    REQUIRE(context.control_inputs[0].connector_index == 2);
+    REQUIRE(context.control_inputs[1].connector_index == 3);
+}

@@ -31,19 +31,19 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setFrequency(float frequency) noexcept -> Result;
+    [[nodiscard]] auto setFrequency(float frequency) noexcept -> Result;
+    [[nodiscard]] auto setQ(float q) noexcept -> Result;
+    [[nodiscard]] auto setGainDB(float gain_db) noexcept -> Result;
 
-    [[nodiscard]]
-    auto setQ(float q) noexcept -> Result;
-
-    [[nodiscard]]
-    auto setGainDB(float gain_db) noexcept -> Result;
+    [[nodiscard]] auto setParameters(
+        float frequency,
+        float q,
+        float gain_db
+    ) noexcept -> Result;
 
 private:
     [[nodiscard]]

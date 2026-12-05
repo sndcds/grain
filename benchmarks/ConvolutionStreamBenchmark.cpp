@@ -213,7 +213,7 @@ auto runBenchmark(
     using namespace Grain;
 
     ConvolutionStreamConfiguration configuration;
-    configuration.partitionSize = partitionSize;
+    configuration.partition_size = partitionSize;
     configuration.backend = FFTBackendType::Automatic;
 
     std::unique_ptr<ConvolutionStream> stream;
