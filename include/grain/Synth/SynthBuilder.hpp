@@ -1,10 +1,12 @@
-
 #pragma once
 
 #include <grain/Synth/AudioGraph.hpp>
+#include <grain/Synth/AudioGraphCompiler.hpp>
+#include <grain/Synth/AudioGraphRenderer.hpp>
 
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -39,15 +41,20 @@ private:
     SynthConnectorHandle(
         NodeId node_id,
         std::size_t connector_index,
+        ConnectorDirection direction,
         const AudioGraph* graph
     ) noexcept
         : node_id_(node_id),
           connector_index_(connector_index),
-          graph_(graph) {}
+          direction_(direction),
+          graph_(graph)
+    {
+    }
 
     NodeId node_id_ = 0;
     std::size_t connector_index_ = 0;
     const AudioGraph* graph_ = nullptr;
+    ConnectorDirection direction_ = ConnectorDirection::Input;
 };
 
 //------------------------------------------------------------------------------
@@ -80,7 +87,12 @@ public:
             return {};
         }
 
-        return {id_, index, graph_};
+        return {
+            id_,
+            index,
+            ConnectorDirection::Input,
+            graph_
+        };
     }
 
     [[nodiscard]] auto output(std::size_t index) const noexcept -> SynthConnectorHandle {
@@ -88,7 +100,12 @@ public:
             return {};
         }
 
-        return {id_, index, graph_};
+        return {
+            id_,
+            index,
+            ConnectorDirection::Output,
+            graph_
+        };
     }
 
     [[nodiscard]] auto input(std::string_view name) const noexcept -> SynthConnectorHandle {
@@ -131,8 +148,28 @@ public:
         return output("Audio");
     }
 
+    [[nodiscard]] auto controlOutput() const noexcept -> SynthConnectorHandle {
+        return output("Control");
+    }
+
     [[nodiscard]] auto gainInput() const noexcept -> SynthConnectorHandle {
         return input("Gain");
+    }
+
+    [[nodiscard]] auto frequencyInput() const noexcept -> SynthConnectorHandle {
+        return input("Frequency");
+    }
+
+    [[nodiscard]] auto qInput() const noexcept -> SynthConnectorHandle {
+        return input("Q");
+    }
+
+    [[nodiscard]] auto resonanceInput() const noexcept -> SynthConnectorHandle {
+        return input("Resonance");
+    }
+
+    [[nodiscard]] auto modulationInput() const noexcept -> SynthConnectorHandle {
+        return input("Modulation");
     }
 
 private:
@@ -152,9 +189,24 @@ private:
 //  SynthBuilder
 //------------------------------------------------------------------------------
 
+struct SynthBuildResult {
+    AudioGraphCompileResult compile_result;
+    AudioGraphRenderResult render_result;
+
+    [[nodiscard]] auto isSuccess() const noexcept -> bool {
+        return compile_result.isSuccess() &&
+               render_result.isSuccess();
+    }
+};
+
 class SynthBuilder {
 public:
     SynthBuilder() = default;
+
+    ~SynthBuilder() {
+        renderer_.reset();
+        plan_.unprepare();
+    }
 
     SynthBuilder(const SynthBuilder&) = delete;
     auto operator=(const SynthBuilder&) -> SynthBuilder& = delete;
@@ -176,6 +228,8 @@ public:
             return {};
         }
 
+        invalidateBuild();
+
         return SynthNodeHandle<T>(*node_id, node_ptr, &graph_);
     }
 
@@ -191,12 +245,23 @@ public:
             return false;
         }
 
-        return graph_.addWire({
+        if (source.direction_ != ConnectorDirection::Output ||
+            destination.direction_ != ConnectorDirection::Input) {
+            return false;
+        }
+
+        const bool connected = graph_.addWire({
             .source_node_id = source.node_id_,
             .source_output_index = source.connector_index_,
             .destination_node_id = destination.node_id_,
             .destination_input_index = destination.connector_index_
         });
+
+        if (connected) {
+            invalidateBuild();
+        }
+
+        return connected;
     }
 
     template <SynthNode Source, SynthNode Destination>
@@ -253,16 +318,87 @@ public:
         return false;
     }
 
-    [[nodiscard]] auto graph() noexcept -> AudioGraph& {
-        return graph_;
-    }
-
     [[nodiscard]] auto graph() const noexcept -> const AudioGraph& {
         return graph_;
     }
 
+    [[nodiscard]] auto build(
+    SynthConnectorHandle output,
+    const AudioProcessContext& context
+) -> SynthBuildResult {
+        renderer_.reset();
+        plan_.unprepare();
+
+        if (!output.isValid() ||
+            output.graph_ != &graph_ ||
+            output.direction_ != ConnectorDirection::Output) {
+            return {
+                .compile_result = {
+                    .error = AudioGraphCompileError::InvalidGraph
+                },
+                .render_result = {
+                    .error = AudioGraphRenderError::OutputNotFound
+                }
+            };
+            }
+
+        AudioGraphCompiler compiler;
+
+        const AudioGraphCompileResult compile_result =
+            compiler.compile(graph_, context, plan_);
+
+        if (!compile_result.isSuccess()) {
+            return {
+                .compile_result = compile_result
+            };
+        }
+
+        const AudioGraphRenderResult render_result =
+            renderer_.prepare(
+                plan_,
+                output.node_id_,
+                output.connector_index_
+            );
+
+        if (!render_result.isSuccess()) {
+            renderer_.reset();
+
+            return {
+                .compile_result = compile_result,
+                .render_result = render_result
+            };
+        }
+
+        return {
+            .compile_result = compile_result,
+            .render_result = render_result
+        };
+    }
+
+    [[nodiscard]] auto render(
+        const AudioOutputBlock& output
+    ) noexcept -> AudioGraphRenderResult {
+        return renderer_.render(output);
+    }
+
+    [[nodiscard]] auto isBuilt() const noexcept -> bool {
+        return renderer_.isPrepared();
+    }
+
+    auto invalidateBuild() noexcept -> void {
+        renderer_.reset();
+        plan_.unprepare();
+    }
+
+    auto clear() noexcept -> void {
+        invalidateBuild();
+        graph_.clear();
+    }
+
 private:
     AudioGraph graph_;
+    AudioRenderPlan plan_;
+    AudioGraphRenderer renderer_;
 };
 
 } // namespace Grain::Synth
