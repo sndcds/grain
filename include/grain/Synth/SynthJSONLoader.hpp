@@ -16,7 +16,15 @@ enum class SynthJSONLoadError : std::uint8_t {
     InvalidDocument,
     UnsupportedVersion,
     InvalidNodes,
+    InvalidNodeDefinition,
+    DuplicateNodeID,
+    UnknownNodeType,
+    InvalidNodeParameters,
     InvalidConnections,
+    InvalidConnectionDefinition,
+    UnknownConnectionNode,
+    UnknownConnectionConnector,
+    IncompatibleConnection,
     InvalidOutput,
     BuildFailed,
     None
@@ -46,16 +54,19 @@ public:
         const JSONAccessor& document,
         const AudioProcessContext& context
     ) -> SynthJSONLoadResult {
-        if (!loadNodes(document)) {
+
+        const SynthJSONLoadError node_error = loadNodes(document);
+
+        if (node_error != SynthJSONLoadError::None) {
             return {
-                .error = SynthJSONLoadError::InvalidNodes
+                .error = node_error
             };
         }
 
-        if (!loadConnections(document)) {
-            return {
-                .error = SynthJSONLoadError::InvalidConnections
-            };
+        const SynthJSONLoadError connection_error = loadConnections(document);
+
+        if (connection_error != SynthJSONLoadError::None) {
+            return {.error = connection_error};
         }
 
         const auto output = loadOutput(document);
@@ -83,20 +94,26 @@ public:
 
     [[nodiscard]] auto loadNodes(
         const JSONAccessor& document
-    ) -> bool {
+    ) -> SynthJSONLoadError {
+
         if (!document.isObject()) {
-            return false;
+            return SynthJSONLoadError::InvalidDocument;
         }
 
         const auto version = document.at("version");
+
+        if (!version.isValid() || !version.isInt()) {
+            return SynthJSONLoadError::InvalidDocument;
+        }
+
+        if (version.asInt32() != 1) {
+            return SynthJSONLoadError::UnsupportedVersion;
+        }
+
         const auto nodes = document.at("nodes");
 
-        if (!version.isValid() ||
-            !version.isInt() ||
-            version.asInt32() != 1 ||
-            !nodes.isValid() ||
-            !nodes.isArray()) {
-            return false;
+        if (!nodes.isValid() || !nodes.isArray()) {
+            return SynthJSONLoadError::InvalidNodes;
         }
 
         nodes_.clear();
@@ -105,7 +122,7 @@ public:
             const auto node_accessor = nodes.at(index);
 
             if (!node_accessor.isObject()) {
-                return false;
+                return SynthJSONLoadError::InvalidNodeDefinition;
             }
 
             const auto id_accessor = node_accessor.at("id");
@@ -114,7 +131,7 @@ public:
 
             if (!id_accessor.isString() ||
                 !type_accessor.isString()) {
-                return false;
+                return SynthJSONLoadError::InvalidNodeDefinition;
             }
 
             const auto id = id_accessor.asString();
@@ -123,7 +140,7 @@ public:
             const std::string id_key{id.view()};
 
             if (id.empty() || nodes_.contains(id_key)) {
-                return false;
+                return SynthJSONLoadError::InvalidNodeDefinition;
             }
 
             auto handle = SynthNodeFactory::create(
@@ -132,12 +149,12 @@ public:
             );
 
             if (std::holds_alternative<std::monostate>(handle)) {
-                return false;
+                return SynthJSONLoadError::UnknownNodeType;
             }
 
             if (parameters.isValid()) {
                 if (!parameters.isObject()) {
-                    return false;
+                    return SynthJSONLoadError::InvalidNodeParameters;
                 }
 
                 const bool configured = std::visit(
@@ -154,7 +171,7 @@ public:
                 );
 
                 if (!configured) {
-                    return false;
+                    return SynthJSONLoadError::InvalidNodeParameters;
                 }
             } else {
                 const auto empty_parameters = Grain::json::object();
@@ -175,35 +192,35 @@ public:
                 );
 
                 if (!configured) {
-                    return false;
+                    return SynthJSONLoadError::InvalidNodeParameters;
                 }
             }
 
             nodes_.emplace(id_key, SynthJSONNode{std::move(handle)});
         }
 
-        return true;
+        return SynthJSONLoadError::None;
     }
 
-    auto loadConnections(const Grain::JSONAccessor& document) -> bool {
+    auto loadConnections(const Grain::JSONAccessor& document) -> SynthJSONLoadError {
         const auto connections = document.at("connections");
 
         if (!connections.isArray()) {
-            return false;
+            return SynthJSONLoadError::InvalidConnections;
         }
 
         for (std::size_t index = 0; index < connections.size(); ++index) {
             const auto connection = connections.at(index);
 
             if (!connection.isObject()) {
-                return false;
+                return SynthJSONLoadError::InvalidConnectionDefinition;
             }
 
             const auto from = connection.at("from");
             const auto to = connection.at("to");
 
             if (!from.isObject() || !to.isObject()) {
-                return false;
+                return SynthJSONLoadError::InvalidConnectionDefinition;
             }
 
             const auto from_node = from.at("node");
@@ -216,7 +233,7 @@ public:
                 !to_node.isString() ||
                 !to_connector.isString()
             ) {
-                return false;
+                return SynthJSONLoadError::InvalidConnectionDefinition;
             }
 
             const std::string from_id{from_node.asString().view()};
@@ -226,7 +243,7 @@ public:
             const auto destination = nodes_.find(to_id);
 
             if (source == nodes_.end() || destination == nodes_.end()) {
-                return false;
+                return SynthJSONLoadError::UnknownConnectionNode;
             }
 
             const auto output = findOutput(
@@ -240,15 +257,15 @@ public:
             );
 
             if (!output.isValid() || !input.isValid()) {
-                return false;
+                return SynthJSONLoadError::UnknownConnectionConnector;
             }
 
             if (!synth_.connect(output, input)) {
-                return false;
+                return SynthJSONLoadError::IncompatibleConnection;
             }
         }
 
-        return true;
+        return SynthJSONLoadError::None;
     }
 
     auto loadOutput(const Grain::JSONAccessor& document) const

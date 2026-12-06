@@ -86,3 +86,32 @@ TEST_CASE("SynthJSONLoader loads and renders a synth", "[Synth][JSON]") {
     CHECK(left != std::array<float, 128>{});
     CHECK(right != std::array<float, 128>{});
 }
+
+
+TEST_CASE("SynthJSONLoader rejects unknown node types", "[Synth][JSON]") {
+    json document = {
+        {"version", 1},
+        {"nodes", {
+            {
+                {"id", "unknown"},
+                {"type", "UnknownNode"}
+            }
+        }}
+    };
+
+    SynthBuilder synth;
+    SynthJSONLoader loader{synth};
+
+    const JSONAccessor accessor{document};
+
+    const AudioProcessContext context{
+        .sample_rate = 48000.0,
+        .maximum_block_size = 128,
+        .channel_count = 2
+    };
+
+    const SynthJSONLoadResult load_result = loader.load(accessor, context);
+
+    CHECK_FALSE(load_result.isSuccess());
+    CHECK(load_result.error == SynthJSONLoadError::UnknownNodeType);
+}

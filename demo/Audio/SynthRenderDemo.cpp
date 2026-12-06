@@ -22,10 +22,6 @@ int main() {
     constexpr std::size_t sample_count = sample_rate * duration_seconds;
     constexpr std::size_t maximum_block_size = 512;
 
-    constexpr double oscillator_frequency = 110.0;
-    constexpr double lfo_frequency = 0.5;
-    constexpr float amplitude = 0.5F;
-
     //--------------------------------------------------------------------------
     //  Configure the output signal
     //--------------------------------------------------------------------------
@@ -52,94 +48,148 @@ int main() {
     }
 
     //--------------------------------------------------------------------------
-    //  Create and configure the synth
+    //  Define the synth using JSON
     //--------------------------------------------------------------------------
 
-    SynthBuilder synth;
+    const Grain::json synth_document = {
+        {"version", 1},
 
-    auto oscillator = synth.add<SawtoothOscillatorNode>(ChannelLayout::Stereo);
-    if (!oscillator) return 1;
+        {"nodes", {
+            {
+                {"id", "oscillator"},
+                {"type", "SawtoothOscillator"},
+                {"parameters", {
+                    {"frequency", 110.0},
+                    {"amplitude", 0.5},
+                    {"vibratoDepth", 12.0}
+                }}
+            },
+            {
+                {"id", "filter"},
+                {"type", "BiquadFilter"},
+                {"parameters", {
+                    {"type", "LowPass"},
+                    {"frequency", 1200.0},
+                    {"q", 3.70710678},
+                    {"frequencyModulationDepth", 36.0}
+                }}
+            },
+            {
+                {"id", "lfo"},
+                {"type", "LFO"},
+                {"parameters", {
+                    {"frequency", 3.0}
+                }}
+            },
+            {
+                {"id", "modulation_gain"},
+                {"type", "Gain"},
+                {"parameters", {
+                    {"gain", 1.0}
+                }}
+            },
+            {
+                {"id", "envelope"},
+                {"type", "ADSR"},
+                {"parameters", {
+                    {"useDelay", true},
+                    {"useAttack", true},
+                    {"useHold", true},
+                    {"useSustain", true},
+                    {"useRelease", true},
+                    {"attackConvex", true},
+                    {"delay", 0.1},
+                    {"attack", 0.8},
+                    {"hold", 0.2},
+                    {"decay", 0.8},
+                    {"sustain", 0.75},
+                    {"sustainDuration", 2.0},
+                    {"release", 1.1},
+                    {"fadeIn", 0.02},
+                    {"fadeOut", 0.05},
+                    {"attackExponent", 10.0}
+                }}
+            },
+            {
+                {"id", "envelope_gain"},
+                {"type", "Gain"},
+                {"parameters", {
+                    {"gain", 1.0}
+                }}
+            }
+        }},
 
-    if (!oscillator->setFrequency(oscillator_frequency) ||
-        !oscillator->setAmplitude(amplitude)) {
-        std::fprintf(stderr, "Failed to configure oscillator.\n");
-        return 1;
-    }
+        {"connections", {
+            {
+                {"from", {
+                    {"node", "oscillator"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
+                    {"node", "filter"},
+                    {"connector", "Audio"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "filter"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
+                    {"node", "modulation_gain"},
+                    {"connector", "Audio"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "modulation_gain"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
+                    {"node", "envelope_gain"},
+                    {"connector", "Audio"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "lfo"},
+                    {"connector", "Control"}
+                }},
+                {"to", {
+                    {"node", "oscillator"},
+                    {"connector", "Vibrato"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "lfo"},
+                    {"connector", "Control"}
+                }},
+                {"to", {
+                    {"node", "filter"},
+                    {"connector", "Frequency"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "envelope"},
+                    {"connector", "Envelope"}
+                }},
+                {"to", {
+                    {"node", "envelope_gain"},
+                    {"connector", "Gain"}
+                }}
+            }
+        }},
 
-    oscillator->setVibratoDepth(0.7);
-
-    auto filter = synth.add<BiquadFilterNode>(
-        ChannelLayout::Stereo,
-        BiquadFilterNode::Type::LowPass
-    );
-    if (!filter) return 1;
-
-    if (!filter->setFrequency(1200.0F) ||
-        !filter->setQ(3.70710678F)) {
-        std::fprintf(stderr, "Failed to configure filter.\n");
-        return 1;
-    }
-
-    filter->setFrequencyModulationDepth(36.0F);
-
-    auto lfo = synth.add<LFONode>();
-    if (!lfo) return 1;
-
-    if (!lfo->setFrequency(lfo_frequency)) {
-        std::fprintf(stderr, "Failed to configure LFO.\n");
-        return 1;
-    }
-
-    auto modulation_gain = synth.add<GainNode>(ChannelLayout::Stereo);
-    if (!modulation_gain) return 1;
-
-    modulation_gain->setGain(1.0F);
-
-    auto envelope = synth.add<ADSREnvelopeNode>();
-    if (!envelope) return 1;
-
-    envelope->setUseDelay(true);
-    envelope->setUseAttack(true);
-    envelope->setUseHold(true);
-    envelope->setUseSustain(true);
-    envelope->setUseRelease(true);
-    envelope->setAttackConvex(true);
-
-    if (!envelope->setDelay(0.1) ||
-        !envelope->setAttack(0.8) ||
-        !envelope->setHold(0.2) ||
-        !envelope->setDecay(0.8) ||
-        !envelope->setSustain(0.75F) ||
-        !envelope->setSustainDuration(2.0) ||
-        !envelope->setRelease(1.1) ||
-        !envelope->setFadeIn(0.02) ||
-        !envelope->setFadeOut(0.05) ||
-        !envelope->setAttackExponent(10.0F)) {
-        std::fprintf(stderr, "Failed to configure ADSR envelope.\n");
-        return 1;
-    }
-
-    auto envelope_gain = synth.add<GainNode>(ChannelLayout::Stereo);
-    if (!envelope_gain) return 1;
-
-    envelope_gain->setGain(1.0F);
+        {"output", {
+            {"node", "envelope_gain"},
+            {"connector", "Audio"}
+        }}
+    };
 
     //--------------------------------------------------------------------------
-    //  Connect the synth
-    //--------------------------------------------------------------------------
-
-    if (!synth.connect(oscillator, filter) ||
-        !synth.connect(filter, modulation_gain) ||
-        !synth.connect(modulation_gain, envelope_gain) ||
-        !synth.connect(lfo.controlOutput(), oscillator.input(0)) ||
-        !synth.connect(lfo.controlOutput(), filter.frequencyInput()) ||
-        !synth.connect(envelope.output("Envelope"), envelope_gain.gainInput())) {
-        std::fprintf(stderr, "Failed to connect synth nodes.\n");
-        return 1;
-    }
-
-    //--------------------------------------------------------------------------
-    //  Build the synth
+    //  Build the synth from JSON
     //--------------------------------------------------------------------------
 
     const AudioProcessContext process_context{
@@ -148,15 +198,24 @@ int main() {
         .channel_count = channel_count
     };
 
-    const SynthBuildResult build_result = synth.build(
-        envelope_gain.audioOutput(),
+    SynthBuilder synth;
+    SynthJSONLoader loader{synth};
+
+    const SynthJSONLoadResult load_result = loader.load(
+        Grain::JSONAccessor{synth_document},
         process_context
     );
 
-    if (!build_result.isSuccess()) {
-        std::fprintf(stderr, "Failed to build synth.\n");
+    if (!load_result.isSuccess()) {
+        std::fprintf(
+            stderr,
+            "Failed to load synth JSON (error code: %d).\n",
+            static_cast<int>(load_result.error)
+        );
         return 1;
     }
+
+    std::printf("Successfully loaded synth from JSON.\n");
 
     //--------------------------------------------------------------------------
     //  Render the synth into the signal buffer
