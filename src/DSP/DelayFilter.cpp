@@ -1,4 +1,3 @@
-
 #include <grain/DSP/DelayFilter.hpp>
 
 #include <algorithm>

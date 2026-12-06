@@ -30,10 +30,10 @@ public:
     }
 
     void reset() noexcept {
-        std::fill(input_partition_.begin(), input_partition_.end(), 0.0f);
-        std::fill(output_partition_.begin(), output_partition_.end(), 0.0f);
-        std::fill(overlap_.begin(), overlap_.end(), 0.0f);
-        std::fill(input_spectra_.begin(), input_spectra_.end(), std::complex<float>{});
+        std::ranges::fill(input_partition_, 0.0f);
+        std::ranges::fill(output_partition_, 0.0f);
+        std::ranges::fill(overlap_, 0.0f);
+        std::ranges::fill(input_spectra_, std::complex<float>{});
 
         input_partition_fill_ = 0;
         input_spectrum_write_index_ = 0;
@@ -72,8 +72,7 @@ public:
         }
 
         // Accumulate the frequency-domain products.
-        std::fill(spectrum_buffer_.begin(), spectrum_buffer_.end(),
-                  std::complex<float>{});
+        std::ranges::fill(spectrum_buffer_, std::complex<float>{});
 
         for (std::size_t partition_index = 0;
              partition_index < impulse_partition_count_;
@@ -122,7 +121,7 @@ public:
         input_spectrum_write_index_ =
             (input_spectrum_write_index_ + 1) % impulse_partition_count_;
 
-        std::fill(input_partition_.begin(), input_partition_.end(), 0.0f);
+        std::ranges::fill(input_partition_, 0.0f);
         input_partition_fill_ = 0;
 
         return Result::Success;
@@ -192,11 +191,9 @@ public:
     bool finished_ = false;
 };
 
-
 ConvolutionStream::ConvolutionStream(std::unique_ptr<Impl> impl) noexcept
     : impl_(std::move(impl)) {
 }
-
 
 ConvolutionStream::~ConvolutionStream() = default;
 
@@ -204,7 +201,6 @@ ConvolutionStream::ConvolutionStream(ConvolutionStream&&) noexcept = default;
 
 auto ConvolutionStream::operator = (ConvolutionStream&&) noexcept
     -> ConvolutionStream& = default;
-
 
 auto ConvolutionStream::create(
     const ConvolutionStreamConfiguration& configuration,
@@ -253,7 +249,6 @@ auto ConvolutionStream::create(
         return Result::Error;
     }
 }
-
 
 auto ConvolutionStream::setImpulseResponse(
     std::span<const float> impulse_response
@@ -309,7 +304,7 @@ auto ConvolutionStream::setImpulseResponse(
             );
 
             std::span<std::complex<float>> spectrum(
-                impulse_spectra.data() + partition_index * bin_count,
+                impulse_spectra.data() + (partition_index * bin_count),
                 bin_count
             );
 
@@ -344,7 +339,6 @@ auto ConvolutionStream::setImpulseResponse(
         return Result::Error;
     }
 }
-
 
 auto ConvolutionStream::process(
     std::span<const float> input,
@@ -437,7 +431,6 @@ auto ConvolutionStream::process(
 
     return Result::Success;
 }
-
 
 auto ConvolutionStream::finish(
     std::span<float> output,
@@ -548,23 +541,19 @@ auto ConvolutionStream::finish(
     return Result::Success;
 }
 
-
 void ConvolutionStream::reset() noexcept {
     if (impl_) {
         impl_->reset();
     }
 }
 
-
 auto ConvolutionStream::partitionSize() const noexcept -> std::size_t {
     return impl_ ? impl_->partition_size_ : 0;
 }
 
-
 auto ConvolutionStream::impulseResponseSize() const noexcept -> std::size_t {
     return impl_ ? impl_->impulse_response_size_ : 0;
 }
-
 
 auto ConvolutionStream::backend() const noexcept -> FFTBackendType {
     return impl_ ? impl_->fft_->backend() : FFTBackendType::Automatic;

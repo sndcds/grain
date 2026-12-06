@@ -164,7 +164,7 @@ int main() {
                 {"id", "lfo"},
                 {"type", "LFO"},
                 {"parameters", {
-                    {"frequency", 30.1}
+                    {"frequency", 0.06}
                 }}
             },
             {
