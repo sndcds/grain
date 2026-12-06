@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/Filter.hpp>
@@ -20,8 +19,7 @@ public:
      *
      * The delay line is allocated during configuration, never during processing.
      */
-    [[nodiscard]]
-    auto configure(
+    [[nodiscard]] auto configure(
         float sample_rate,
         float delay_time,
         float gain
@@ -29,25 +27,16 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setDelayTime(float delay_time) noexcept -> Result;
+    [[nodiscard]] auto setDelayTime(float delay_time) noexcept -> Result;
+    [[nodiscard]] auto setGain(float gain) noexcept -> Result;
 
-    [[nodiscard]]
-    auto setGain(float gain) noexcept -> Result;
-
-    [[nodiscard]]
-    auto delaySamples() const noexcept -> uint32_t;
-
-    [[nodiscard]]
-    auto delayTime() const noexcept -> float;
-
-    [[nodiscard]]
-    auto gain() const noexcept -> float;
+    [[nodiscard]] auto delaySamples() const noexcept -> uint32_t;
+    [[nodiscard]] auto delayTime() const noexcept -> float;
+    [[nodiscard]] auto gain() const noexcept -> float;
 
 private:
     std::vector<float> delay_line_;
@@ -55,8 +44,8 @@ private:
     uint32_t write_index_ = 0;
     uint32_t delay_samples_ = 0;
 
-    float sample_rate_ = 0.0f;
-    float gain_ = 0.0f;
+    float sample_rate_ = 0.0F;
+    float gain_ = 0.0F;
 };
 
 } // namespace Grain::DSP

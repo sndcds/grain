@@ -14,10 +14,11 @@ auto BandPassFilter::configure(
     if (!std::isfinite(sample_rate) ||
         !std::isfinite(low_frequency) ||
         !std::isfinite(high_frequency) ||
-        sample_rate <= 0.0f ||
-        low_frequency <= 0.0f ||
+        sample_rate <= 0.0F ||
+        low_frequency <= 0.0F ||
         high_frequency <= low_frequency ||
-        high_frequency >= sample_rate * 0.5f) {
+        high_frequency >= sample_rate * 0.5F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -29,7 +30,7 @@ auto BandPassFilter::configure(
 
     if (!std::isfinite(new_center_frequency) ||
         !std::isfinite(new_q) ||
-        new_q < 0.001f
+        new_q < 0.001F
     ) {
         return Result::InvalidArgument;
     }
@@ -52,30 +53,28 @@ auto BandPassFilter::configure(
     return Result::Success;
 }
 
-
 auto BandPassFilter::process(float input) noexcept -> float {
     return filter_.process(input);
 }
 
-
 void BandPassFilter::reset() noexcept {
     filter_.reset();
 }
-
 
 auto BandPassFilter::setFrequencyRange(
     float low_frequency,
     float high_frequency
 ) noexcept -> Result {
 
-    if (sample_rate_ <= 0.0f ||
+    if (sample_rate_ <= 0.0F||
         !std::isfinite(low_frequency) ||
         !std::isfinite(high_frequency) ||
-        low_frequency <= 0.0f ||
+        low_frequency <= 0.0F ||
         high_frequency <= low_frequency ||
-        high_frequency >= sample_rate_ * 0.5f) {
+        high_frequency >= sample_rate_ * 0.5F
+    ) {
         return Result::InvalidArgument;
-        }
+    }
 
     const float new_center_frequency =
         std::sqrt(low_frequency) * std::sqrt(high_frequency);
@@ -85,12 +84,12 @@ auto BandPassFilter::setFrequencyRange(
 
     if (!std::isfinite(new_center_frequency) ||
         !std::isfinite(new_q) ||
-        new_q < 0.001f) {
+        new_q < 0.001F
+    ) {
         return Result::InvalidArgument;
-        }
+    }
 
-    const Result frequencyResult =
-        filter_.setFrequency(new_center_frequency);
+    const Result frequencyResult = filter_.setFrequency(new_center_frequency);
 
     if (frequencyResult != Result::Success) {
         return frequencyResult;
@@ -108,29 +107,25 @@ auto BandPassFilter::setFrequencyRange(
     return Result::Success;
 }
 
-
 auto BandPassFilter::lowFrequency() const noexcept -> float {
     return low_frequency_;
 }
-
 
 auto BandPassFilter::highFrequency() const noexcept -> float {
     return high_frequency_;
 }
 
-
 auto BandPassFilter::centerFrequency() const noexcept -> float {
-    if (low_frequency_ <= 0.0f || high_frequency_ <= 0.0f) {
-        return 0.0f;
+    if (low_frequency_ <= 0.0F || high_frequency_ <= 0.0F) {
+        return 0.0F;
     }
 
     return std::sqrt(low_frequency_ * high_frequency_);
 }
 
-
 auto BandPassFilter::q() const noexcept -> float {
-    if (low_frequency_ <= 0.0f || high_frequency_ <= low_frequency_) {
-        return 0.0f;
+    if (low_frequency_ <= 0.0F || high_frequency_ <= low_frequency_) {
+        return 0.0F;
     }
 
     return centerFrequency() / (high_frequency_ - low_frequency_);

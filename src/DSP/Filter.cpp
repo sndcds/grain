@@ -1,4 +1,3 @@
-
 #include <grain/DSP/Filter.hpp>
 
 namespace Grain::DSP {

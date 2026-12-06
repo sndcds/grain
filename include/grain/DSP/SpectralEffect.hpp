@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -13,7 +12,7 @@ namespace Grain::DSP {
  * Describes the processing context of one spectral frame.
  */
 struct SpectralContext {
-    float sample_rate = 0.0f;
+    float sample_rate = 0.0F;
 
     std::size_t fft_size = 0;
     std::size_t hop_size = 0;
@@ -23,7 +22,6 @@ struct SpectralContext {
 
     int32_t channel_index = 0;
 };
-
 
 /**
  * Base interface for effects that modify FFT spectrum data.
@@ -43,8 +41,7 @@ public:
     /**
      * Processes one spectral frame in place.
      */
-    [[nodiscard]]
-    virtual auto process(
+    [[nodiscard]] virtual auto process(
         Partials& partials,
         const SpectralContext& context
     ) noexcept -> Result = 0;
@@ -52,8 +49,7 @@ public:
     /**
      * Resets internal effect state before a new processing run.
      */
-    virtual void reset() noexcept {
-    }
+    virtual void reset() noexcept {}
 };
 
 } // namespace Grain::DSP

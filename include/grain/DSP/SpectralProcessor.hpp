@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -29,8 +28,8 @@ struct SpectralProcessorConfiguration {
     DSPWindow::WindowType window_type = DSPWindow::WindowType::Hanning;
 
     /// Window parameters.
-    float alpha = 0.0f;
-    float beta = 0.0f;
+    float alpha = 0.0F;
+    float beta = 0.0F;
 
     /// Normalize the window to unity gain.
     bool unity_gain = false;
@@ -43,8 +42,7 @@ struct SpectralProcessorConfiguration {
  */
 class SpectralProcessor {
 public:
-    [[nodiscard]]
-    static auto create(
+    [[nodiscard]] static auto create(
         const SpectralProcessorConfiguration& configuration,
         std::unique_ptr<SpectralProcessor>& output
     ) noexcept -> Result;
@@ -63,18 +61,14 @@ public:
      * The output signal is configured to match the input signal.
      * The effect is applied independently to each spectral frame.
      */
-    [[nodiscard]]
-    auto process(
+    [[nodiscard]] auto process(
         const Signal& input,
         Signal& output,
         SpectralEffect& effect
     ) noexcept -> Result;
 
-    [[nodiscard]]
-    auto fftSize() const noexcept -> std::size_t;
-
-    [[nodiscard]]
-    auto hopSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto fftSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto hopSize() const noexcept -> std::size_t;
 
 private:
     class Impl;

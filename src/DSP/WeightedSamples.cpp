@@ -1,4 +1,3 @@
-
 #include <grain/DSP/WeightedSamples.hpp>
 #include <grain/Math/Vec2.hpp>
 
@@ -26,7 +25,6 @@ auto isValidResolution(int32_t resolution) -> bool {
 
 } // namespace
 
-
 WeightedSamples::WeightedSamples(int32_t resolution) {
     if (!isValidResolution(resolution)) {
         last_err_ = kErrResolutionNotAllowed;
@@ -35,7 +33,6 @@ WeightedSamples::WeightedSamples(int32_t resolution) {
 
     last_err_ = setResolution(resolution);
 }
-
 
 WeightedSamples::WeightedSamples(
     int32_t resolution,
@@ -55,13 +52,11 @@ WeightedSamples::WeightedSamples(
     use_extern_mem_ = true;
 }
 
-
 WeightedSamples::~WeightedSamples() {
     if (!use_extern_mem_) {
         std::free(samples_);
     }
 }
-
 
 auto WeightedSamples::setResolution(int32_t resolution) -> Error {
     if (!isValidResolution(resolution)) {
@@ -118,7 +113,7 @@ auto WeightedSamples::setResolution(int32_t resolution) -> Error {
         );
     }
     else {
-        std::fill_n(new_samples, new_capacity * 2, 0.0f);
+        std::fill_n(new_samples, new_capacity * 2, 0.0F);
     }
 
     // Initialize newly added samples and weights.
@@ -127,9 +122,9 @@ auto WeightedSamples::setResolution(int32_t resolution) -> Error {
             new_capacity - old_capacity
         );
 
-        std::fill_n(new_samples + old_capacity, added, 0.0f);
+        std::fill_n(new_samples + old_capacity, added, 0.0F);
         std::fill_n(new_samples + new_capacity + old_capacity,
-                    added, 0.0f);
+                    added, 0.0F);
     }
 
     samples_ = new_samples;
@@ -141,23 +136,20 @@ auto WeightedSamples::setResolution(int32_t resolution) -> Error {
     return last_err_;
 }
 
-
 void WeightedSamples::clear() {
     if (samples_ == nullptr || resolution_ <= 0) {
         return;
     }
 
-    std::fill_n(samples_, resolution_, 0.0f);
-    std::fill_n(weights_, resolution_, 0.0f);
+    std::fill_n(samples_, resolution_, 0.0F);
+    std::fill_n(weights_, resolution_, 0.0F);
 }
-
 
 void WeightedSamples::setSample(int32_t index, float value) {
     if (samples_ != nullptr && index >= 0 && index < resolution_) {
         samples_[index] = value;
     }
 }
-
 
 auto WeightedSamples::sampleAtIndex(int32_t index) const -> float {
     if (samples_ == nullptr || index < 0 || index >= resolution_) {
@@ -167,13 +159,11 @@ auto WeightedSamples::sampleAtIndex(int32_t index) const -> float {
     return samples_[index];
 }
 
-
 void WeightedSamples::setWeight(int32_t index,float weight) {
     if (weights_ != nullptr && index >= 0 && index < resolution_) {
         weights_[index] = weight;
     }
 }
-
 
 auto WeightedSamples::weightAtIndex(int32_t index) const -> float {
     if (weights_ == nullptr || index < 0 || index >= resolution_) {
@@ -182,7 +172,6 @@ auto WeightedSamples::weightAtIndex(int32_t index) const -> float {
 
     return weights_[index];
 }
-
 
 void WeightedSamples::addSample(float value, int32_t index, int32_t resolution) {
     if (samples_ == nullptr ||
@@ -200,7 +189,7 @@ void WeightedSamples::addSample(float value, int32_t index, int32_t resolution) 
     const auto index2 = index1 + 1;
 
     const float f2 = real_index - static_cast<float>(index1);
-    const float f1 = 1.0f - f2;
+    const float f1 = 1.0F - f2;
 
     if (index1 >= 0 && index1 < resolution_) {
         samples_[index1] += f1 * value;
@@ -213,7 +202,6 @@ void WeightedSamples::addSample(float value, int32_t index, int32_t resolution) 
     }
 }
 
-
 void WeightedSamples::addWeightedSample(int32_t index, float value, float weight) {
     if (samples_ == nullptr ||
         weights_ == nullptr ||
@@ -225,7 +213,6 @@ void WeightedSamples::addWeightedSample(int32_t index, float value, float weight
     samples_[index] += value;
     weights_[index] += weight;
 }
-
 
 void WeightedSamples::minMaxY(float* out_min_y, float* out_max_y) const {
     if (out_min_y == nullptr && out_max_y == nullptr) {
@@ -252,8 +239,8 @@ void WeightedSamples::minMaxY(float* out_min_y, float* out_max_y) const {
     }
 
     if (!found) {
-        min_y = 0.0f;
-        max_y = 0.0f;
+        min_y = 0.0F;
+        max_y = 0.0F;
     }
 
     if (out_min_y != nullptr) {
@@ -264,7 +251,6 @@ void WeightedSamples::minMaxY(float* out_min_y, float* out_max_y) const {
         *out_max_y = max_y;
     }
 }
-
 
 auto WeightedSamples::lookup(float t) const -> float {
     if (samples_ == nullptr || resolution_ <= 0 || !std::isfinite(t)) {
@@ -290,9 +276,8 @@ auto WeightedSamples::lookup(float t) const -> float {
 
     const float fraction = position - static_cast<float>(index0);
 
-    return (samples_[index0] * (1.0f - fraction)) + (samples_[index1] * fraction);
+    return (samples_[index0] * (1.0F - fraction)) + (samples_[index1] * fraction);
 }
-
 
 void WeightedSamples::addBezier(const Bezier& bezier, int32_t bezier_resolution) {
     if (samples_ == nullptr ||
@@ -315,7 +300,7 @@ void WeightedSamples::addBezier(const Bezier& bezier, int32_t bezier_resolution)
             static_cast<float>(resolution_);
 
         // Reject out-of-range values before converting to an integer.
-        if (position < 0.0f ||
+        if (position < 0.0F ||
             position >= static_cast<float>(resolution_)) {
             continue;
         }
@@ -326,7 +311,7 @@ void WeightedSamples::addBezier(const Bezier& bezier, int32_t bezier_resolution)
         const auto index2 = index1 + 1;
 
         const float f2 = position - static_cast<float>(index1);
-        const float f1 = 1.0f - f2;
+        const float f1 = 1.0F - f2;
 
         if (index1 >= 0 && index1 < resolution_) {
             samples_[index1] += f1 * static_cast<float>(sample.y);
@@ -339,7 +324,6 @@ void WeightedSamples::addBezier(const Bezier& bezier, int32_t bezier_resolution)
         }
     }
 }
-
 
 void WeightedSamples::finish() {
     if (samples_ == nullptr ||
@@ -370,7 +354,7 @@ void WeightedSamples::finish() {
 
     // No valid samples: initialize the entire output to zero.
     if (first_valid == resolution_) {
-        std::fill_n(samples_, resolution_, 0.0f);
+        std::fill_n(samples_, resolution_, 0.0F);
         return;
     }
 

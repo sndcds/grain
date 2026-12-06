@@ -10,8 +10,8 @@
 namespace Grain::DSP {
 
 struct DelayTap {
-    float delay_time = 0.0f;
-    float gain = 1.0f;
+    float delay_time = 0.0F;
+    float gain = 1.0F;
 };
 
 class MultiTapDelay final : public Filter {
@@ -43,7 +43,7 @@ public:
 private:
     struct TapState {
         uint32_t delay_samples = 0;
-        float gain = 0.0f;
+        float gain = 0.0F;
     };
 
     std::vector<float> delay_line_;
@@ -52,7 +52,7 @@ private:
     uint32_t write_index_ = 0;
     uint32_t max_delay_samples_ = 0;
 
-    float sample_rate_ = 0.0f;
+    float sample_rate_ = 0.0F;
     std::size_t tap_count_ = 0;
 };
 

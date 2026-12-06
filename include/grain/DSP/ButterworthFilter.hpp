@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/BiquadFilter.hpp>
@@ -20,8 +19,7 @@ public:
 
     ButterworthFilter() noexcept = default;
 
-    [[nodiscard]]
-    auto configure(
+    [[nodiscard]] auto configure(
         Type type,
         float sample_rate,
         float frequency,
@@ -30,25 +28,21 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setFrequency(float frequency) noexcept -> Result;
+    [[nodiscard]] auto setFrequency(float frequency) noexcept -> Result;
 
-    [[nodiscard]]
-    auto order() const noexcept -> uint32_t;
+    [[nodiscard]] auto order() const noexcept -> uint32_t;
 
 private:
-    [[nodiscard]]
-    auto updateCoefficients() noexcept -> Result;
+    [[nodiscard]] auto updateCoefficients() noexcept -> Result;
 
     Type type_ = Type::LowPass;
 
-    float sample_rate_ = 0.0f;
-    float frequency_ = 0.0f;
+    float sample_rate_ = 0.0F;
+    float frequency_ = 0.0F;
 
     uint32_t order_ = 0;
     uint32_t biquad_count_ = 0;

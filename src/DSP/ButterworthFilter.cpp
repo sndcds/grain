@@ -1,7 +1,7 @@
-
 #include <grain/DSP/ButterworthFilter.hpp>
 
 #include <cmath>
+#include <numbers>
 
 namespace Grain::DSP {
 
@@ -16,13 +16,14 @@ auto ButterworthFilter::configure(
         return Result::InvalidArgument;
     }
 
-    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0F) {
         return Result::InvalidArgument;
     }
 
     if (!std::isfinite(frequency) ||
-        frequency <= 0.0f ||
-        frequency >= sample_rate * 0.5f) {
+        frequency <= 0.0F ||
+        frequency >= sample_rate * 0.5F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -82,18 +83,18 @@ auto ButterworthFilter::updateCoefficients() noexcept -> Result {
         }
     }
 
-    constexpr float pi = 3.14159265358979323846f;
+    constexpr float pi = std::numbers::pi;
 
     for (uint32_t i = 0; i < new_biquad_count; ++i) {
         const float section_index =
-            2.0f * static_cast<float>(i) + (new_has_first_order ? 2.0f : 1.0f);
+            2.0F * static_cast<float>(i) + (new_has_first_order ? 2.0F : 1.0F);
 
         const float angle =
-            section_index * pi / (2.0f * static_cast<float>(order_));
+            section_index * pi / (2.0F * static_cast<float>(order_));
 
-        const float q = 1.0f / (2.0f * std::cos(angle));
+        const float q = 1.0F / (2.0F * std::cos(angle));
 
-        if (!std::isfinite(q) || q <= 0.0f) {
+        if (!std::isfinite(q) || q <= 0.0F) {
             return Result::InvalidArgument;
         }
 
@@ -142,9 +143,10 @@ void ButterworthFilter::reset() noexcept {
 
 auto ButterworthFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
-        frequency <= 0.0f ||
-        frequency >= sample_rate_ * 0.5f ||
-        order_ == 0) {
+        frequency <= 0.0F ||
+        frequency >= sample_rate_ * 0.5F ||
+        order_ == 0
+    ) {
         return Result::InvalidArgument;
     }
 

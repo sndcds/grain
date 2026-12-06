@@ -1,4 +1,3 @@
-
 #include <grain/DSP/FormantFilter.hpp>
 
 #include <algorithm>
@@ -11,8 +10,8 @@ namespace Grain::DSP {
 auto FormantFilter::configure(
     float sample_rate,
     std::span<const Formant> formants
-) noexcept -> Result {
-
+) noexcept -> Result
+{
     if (!std::isfinite(sample_rate) ||
         sample_rate <= 0.0f ||
         formants.empty() ||
@@ -30,14 +29,14 @@ auto FormantFilter::configure(
         if (!std::isfinite(formant.frequency) ||
             !std::isfinite(formant.bandwidth_cents) ||
             !std::isfinite(formant.gain_db) ||
-            formant.frequency <= 0.0f ||
-            formant.bandwidth_cents <= 0.0f ||
-            std::abs(formant.gain_db) > 120.0f
+            formant.frequency <= 0.0F ||
+            formant.bandwidth_cents <= 0.0F ||
+            std::abs(formant.gain_db) > 120.0F
         ) {
             return Result::InvalidArgument;
         }
 
-        const float exponent = formant.bandwidth_cents / 2400.0f;
+        const float exponent = formant.bandwidth_cents / 2400.0F;
         const float frequency_ratio = std::exp2(exponent);
 
         const float low_frequency = formant.frequency / frequency_ratio;
@@ -46,7 +45,7 @@ auto FormantFilter::configure(
         if (!std::isfinite(low_frequency) ||
             !std::isfinite(high_frequency) ||
             low_frequency <= 0.0f ||
-            high_frequency >= sample_rate * 0.5f
+            high_frequency >= sample_rate * 0.5F
         ) {
             return Result::InvalidArgument;
         }
@@ -61,7 +60,7 @@ auto FormantFilter::configure(
             return result;
         }
 
-        new_gains[index] = std::pow(10.0f, formant.gain_db / 20.0f);
+        new_gains[index] = std::pow(10.0F, formant.gain_db / 20.0F);
 
         if (!std::isfinite(new_gains[index])) {
             return Result::InvalidArgument;
@@ -78,9 +77,9 @@ auto FormantFilter::configure(
 
 auto FormantFilter::setFormants(
     std::span<const Formant> formants
-) noexcept -> Result {
-
-    if (sample_rate_ <= 0.0f || formants.size() != formant_count_) {
+) noexcept -> Result
+{
+    if (sample_rate_ <= 0.0F || formants.size() != formant_count_) {
         return Result::InvalidArgument;
     }
 
@@ -95,33 +94,27 @@ auto FormantFilter::setFormants(
         if (!std::isfinite(formant.frequency) ||
             !std::isfinite(formant.bandwidth_cents) ||
             !std::isfinite(formant.gain_db) ||
-            formant.frequency <= 0.0f ||
-            formant.bandwidth_cents <= 0.0f ||
-            std::abs(formant.gain_db) > 120.0f
+            formant.frequency <= 0.0F ||
+            formant.bandwidth_cents <= 0.0F ||
+            std::abs(formant.gain_db) > 120.0F
         ) {
             return Result::InvalidArgument;
         }
 
         const float frequency_ratio = std::exp2(
-            formant.bandwidth_cents / 2400.0f
+            formant.bandwidth_cents / 2400.0F
         );
 
-        low_frequencies[index] =
-            formant.frequency / frequency_ratio;
+        low_frequencies[index] = formant.frequency / frequency_ratio;
+        high_frequencies[index] = formant.frequency * frequency_ratio;
 
-        high_frequencies[index] =
-            formant.frequency * frequency_ratio;
-
-        new_gains[index] = std::pow(
-            10.0f,
-            formant.gain_db / 20.0f
-        );
+        new_gains[index] = std::pow(10.0F, formant.gain_db / 20.0F);
 
         if (!std::isfinite(low_frequencies[index]) ||
             !std::isfinite(high_frequencies[index]) ||
             !std::isfinite(new_gains[index]) ||
-            low_frequencies[index] <= 0.0f ||
-            high_frequencies[index] >= sample_rate_ * 0.5f
+            low_frequencies[index] <= 0.0F ||
+            high_frequencies[index] >= sample_rate_ * 0.5F
         ) {
             return Result::InvalidArgument;
         }
@@ -145,7 +138,7 @@ auto FormantFilter::setFormants(
 }
 
 auto FormantFilter::process(float input) noexcept -> float {
-    float output = 0.0f;
+    float output = 0.0F;
 
     for (std::size_t index = 0; index < formant_count_; ++index) {
         output += filters_[index].process(input) * gains_[index];
@@ -154,13 +147,11 @@ auto FormantFilter::process(float input) noexcept -> float {
     return output;
 }
 
-
 void FormantFilter::reset() noexcept {
     for (std::size_t index = 0; index < formant_count_; ++index) {
         filters_[index].reset();
     }
 }
-
 
 auto FormantFilter::formantCount() const noexcept -> std::size_t {
     return formant_count_;

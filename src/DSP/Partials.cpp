@@ -1,4 +1,3 @@
-
 #include <grain/DSP/Partials.hpp>
 
 #include <algorithm>
@@ -11,10 +10,9 @@ namespace Grain {
 
 Partials::Partials(std::size_t fft_size)
     : fft_size_(fft_size),
-      bins_(fft_size / 2 + 1, std::complex<float>{0.0f, 0.0f}
+      bins_((fft_size / 2) + 1, std::complex<float>{0.0F, 0.0F}
 ) {
 }
-
 
 Partials::Partials(Partials&& other) noexcept
     : fft_size_(std::exchange(other.fft_size_, 0)),
@@ -22,7 +20,6 @@ Partials::Partials(Partials&& other) noexcept
 ) {
     other.bins_.clear();
 }
-
 
 
 auto Partials::operator = (Partials&& other) noexcept -> Partials& {
@@ -34,7 +31,6 @@ auto Partials::operator = (Partials&& other) noexcept -> Partials& {
 
     return *this;
 }
-
 
 auto Partials::create(
     std::size_t fft_size,
@@ -63,53 +59,45 @@ auto Partials::create(
     return Result::Success;
 }
 
-
 auto Partials::fftSize() const noexcept -> std::size_t {
     return fft_size_;
 }
-
 
 auto Partials::binCount() const noexcept -> std::size_t {
     return bins_.size();
 }
 
-
 auto Partials::hasNyquistBin() const noexcept -> bool {
     return fft_size_ > 0 && fft_size_ % 2 == 0;
 }
 
-
 auto Partials::dc() const noexcept -> float {
-    return bins_.empty() ? 0.0f : bins_[0].real();
+    return bins_.empty() ? 0.0F : bins_[0].real();
 }
-
 
 auto Partials::nyquist() const noexcept -> float {
     if (!hasNyquistBin()) {
-        return 0.0f;
+        return 0.0F;
     }
 
     return bins_.back().real();
 }
 
-
 auto Partials::magnitude(std::size_t bin_index) const noexcept -> float {
     if (bin_index >= bins_.size()) {
-        return 0.0f;
+        return 0.0F;
     }
 
     return std::abs(bins_[bin_index]);
 }
 
-
 auto Partials::phase(std::size_t bin_index) const noexcept -> float {
     if (bin_index >= bins_.size()) {
-        return 0.0f;
+        return 0.0F;
     }
 
     return std::arg(bins_[bin_index]);
 }
-
 
 auto Partials::spectrum() const noexcept
     -> std::span<const std::complex<float>>
@@ -117,13 +105,11 @@ auto Partials::spectrum() const noexcept
     return bins_;
 }
 
-
 auto Partials::mutSpectrum() noexcept
     -> std::span<std::complex<float>>
 {
     return bins_;
 }
-
 
 auto Partials::setBin(
     std::size_t bin_index,
@@ -138,29 +124,27 @@ auto Partials::setBin(
     return Result::Success;
 }
 
-
 auto Partials::setMagnitude(
     std::size_t bin_index,
     float magnitude_value
 ) noexcept -> Result
 {
-    if (bin_index >= bins_.size() || magnitude_value < 0.0f) {
+    if (bin_index >= bins_.size() || magnitude_value < 0.0F) {
         return Result::InvalidArgument;
     }
 
     const std::complex<float> current = bins_[bin_index];
     const float current_magnitude = std::abs(current);
 
-    if (current_magnitude > 0.0f) {
+    if (current_magnitude > 0.0F) {
         bins_[bin_index] = current * (magnitude_value / current_magnitude);
     }
     else {
-        bins_[bin_index] = {magnitude_value, 0.0f};
+        bins_[bin_index] = {magnitude_value, 0.0F};
     }
 
     return Result::Success;
 }
-
 
 auto Partials::setPhase(
     std::size_t bin_index,
@@ -178,7 +162,6 @@ auto Partials::setPhase(
     return Result::Success;
 }
 
-
 auto Partials::setFromSpectrum(
     std::span<const std::complex<float>> spectrum
 ) noexcept -> Result
@@ -191,7 +174,6 @@ auto Partials::setFromSpectrum(
 
     return Result::Success;
 }
-
 
 auto Partials::copyToSpectrum(
     std::span<std::complex<float>> spectrum
@@ -206,15 +188,9 @@ auto Partials::copyToSpectrum(
     return Result::Success;
 }
 
-
 void Partials::clear() noexcept {
-    std::fill(
-        bins_.begin(),
-        bins_.end(),
-        std::complex<float>{0.0f, 0.0f}
-    );
+    std::ranges::fill(bins_, std::complex<float>{0.0F, 0.0F});
 }
-
 
 auto Partials::scale(float factor) noexcept -> Result {
     if (!std::isfinite(factor)) {
@@ -228,7 +204,6 @@ auto Partials::scale(float factor) noexcept -> Result {
     return Result::Success;
 }
 
-
 auto Partials::multiply(const Partials& other) noexcept -> Result {
     if (fft_size_ != other.fft_size_) {
         return Result::InvalidArgument;
@@ -241,7 +216,6 @@ auto Partials::multiply(const Partials& other) noexcept -> Result {
     return Result::Success;
 }
 
-
 auto Partials::interpolate(
     const Partials& other,
     float position
@@ -251,7 +225,7 @@ auto Partials::interpolate(
         return Result::InvalidArgument;
     }
 
-    if (position < 0.0f || position > 1.0f) {
+    if (position < 0.0F || position > 1.0F) {
         return Result::InvalidArgument;
     }
 
@@ -261,6 +235,5 @@ auto Partials::interpolate(
 
     return Result::Success;
 }
-
 
 } // namespace Grain

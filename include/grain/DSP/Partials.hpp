@@ -30,8 +30,7 @@ namespace Grain {
  */
 class Partials {
 public:
-    [[nodiscard]]
-    static auto create(
+    [[nodiscard]] static auto create(
         std::size_t fft_size,
         std::unique_ptr<Partials>& output
     ) noexcept -> Result;
@@ -44,32 +43,17 @@ public:
     Partials(Partials&& other) noexcept;
     auto operator = (Partials&& other) noexcept -> Partials&;
 
-    [[nodiscard]]
-    auto fftSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto fftSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto binCount() const noexcept -> std::size_t;
+    [[nodiscard]] auto hasNyquistBin() const noexcept -> bool;
+    [[nodiscard]] auto dc() const noexcept -> float;
+    [[nodiscard]] auto nyquist() const noexcept -> float;
 
-    [[nodiscard]]
-    auto binCount() const noexcept -> std::size_t;
+    [[nodiscard]] auto magnitude(std::size_t bin_index) const noexcept -> float;
+    [[nodiscard]] auto phase(std::size_t bin_index) const noexcept -> float;
 
-    [[nodiscard]]
-    auto hasNyquistBin() const noexcept -> bool;
-
-    [[nodiscard]]
-    auto dc() const noexcept -> float;
-
-    [[nodiscard]]
-    auto nyquist() const noexcept -> float;
-
-    [[nodiscard]]
-    auto magnitude(std::size_t bin_index) const noexcept -> float;
-
-    [[nodiscard]]
-    auto phase(std::size_t bin_index) const noexcept -> float;
-
-    [[nodiscard]]
-    auto spectrum() const noexcept -> std::span<const std::complex<float>>;
-
-    [[nodiscard]]
-    auto mutSpectrum() noexcept -> std::span<std::complex<float>>;
+    [[nodiscard]] auto spectrum() const noexcept -> std::span<const std::complex<float>>;
+    [[nodiscard]] auto mutSpectrum() noexcept -> std::span<std::complex<float>>;
 
     auto setBin(
         std::size_t bin_index,
@@ -90,7 +74,7 @@ public:
         std::span<const std::complex<float>> spectrum
     ) noexcept -> Result;
 
-    auto copyToSpectrum(
+    [[nodiscard]] auto copyToSpectrum(
         std::span<std::complex<float>> spectrum
     ) const noexcept -> Result;
 

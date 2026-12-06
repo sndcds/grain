@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -11,11 +10,9 @@ class Filter {
 public:
     virtual ~Filter() noexcept = default;
 
-    [[nodiscard]]
-    virtual auto process(float input) noexcept -> float = 0;
+    [[nodiscard]] virtual auto process(float input) noexcept -> float = 0;
 
-    [[nodiscard]]
-    virtual auto process(
+    [[nodiscard]] virtual auto process(
         std::span<const float> input,
         std::span<float> output
     ) noexcept -> Result;

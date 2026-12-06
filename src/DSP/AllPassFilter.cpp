@@ -15,7 +15,8 @@ auto AllPassFilter::configure(
     if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
         !std::isfinite(frequency) || frequency <= 0.0f ||
         frequency >= sample_rate * 0.5f ||
-        !std::isfinite(q) || q <= 0.001f) {
+        !std::isfinite(q) || q <= 0.001f
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -37,15 +38,16 @@ auto AllPassFilter::configure(
     }
 
     reset();
+
     return Result::Success;
 }
-
 
 auto AllPassFilter::updateCoefficients() noexcept -> Result {
     if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0f ||
         !std::isfinite(frequency_) || frequency_ <= 0.0f ||
         frequency_ >= sample_rate_ * 0.5f ||
-        !std::isfinite(q_) || q_ <= 0.001f) {
+        !std::isfinite(q_) || q_ <= 0.001f
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -70,7 +72,8 @@ auto AllPassFilter::updateCoefficients() noexcept -> Result {
 
     if (!std::isfinite(b0) || !std::isfinite(b1) ||
         !std::isfinite(b2) || !std::isfinite(a1) ||
-        !std::isfinite(a2)) {
+        !std::isfinite(a2)
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -82,7 +85,6 @@ auto AllPassFilter::updateCoefficients() noexcept -> Result {
 
     return Result::Success;
 }
-
 
 auto AllPassFilter::process(float input) noexcept -> float {
     const float output =
@@ -101,7 +103,6 @@ auto AllPassFilter::process(float input) noexcept -> float {
     return output;
 }
 
-
 void AllPassFilter::reset() noexcept {
     x1_ = 0.0f;
     x2_ = 0.0f;
@@ -109,11 +110,11 @@ void AllPassFilter::reset() noexcept {
     y2_ = 0.0f;
 }
 
-
 auto AllPassFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
-        frequency >= sample_rate_ * 0.5f) {
+        frequency >= sample_rate_ * 0.5f
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -129,7 +130,6 @@ auto AllPassFilter::setFrequency(float frequency) noexcept -> Result {
 
     return Result::Success;
 }
-
 
 auto AllPassFilter::setQ(float q) noexcept -> Result {
     if (!std::isfinite(q) || q <= 0.001f) {
@@ -149,11 +149,9 @@ auto AllPassFilter::setQ(float q) noexcept -> Result {
     return Result::Success;
 }
 
-
 auto AllPassFilter::frequency() const noexcept -> float {
     return frequency_;
 }
-
 
 auto AllPassFilter::q() const noexcept -> float {
     return q_;

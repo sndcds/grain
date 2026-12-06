@@ -1,4 +1,5 @@
 
+#include <algorithm>
 #include <grain/DSP/Convolution.hpp>
 
 #include <algorithm>
@@ -65,7 +66,6 @@ auto Convolution::process(
 
         const std::size_t bin_count = fft->binCount();
 
-
         //----------------------------------------------------------------------
         //  Validate allocation sizes
         //----------------------------------------------------------------------
@@ -73,14 +73,14 @@ auto Convolution::process(
         const std::vector<std::complex<float>> spectrum_storage;
 
         if (input_partition_count > spectrum_storage.max_size() / bin_count ||
-            ir_partition_count > spectrum_storage.max_size() / bin_count) {
+            ir_partition_count > spectrum_storage.max_size() / bin_count
+        ) {
             return Result::InvalidArgument;
-            }
+        }
 
         if (output_size > output.max_size()) {
             return Result::InvalidArgument;
         }
-
 
         //----------------------------------------------------------------------
         //  Allocate working memory
@@ -94,12 +94,12 @@ auto Convolution::process(
             ir_partition_count * bin_count
         );
 
-        std::vector<float> time_buffer(fft_size, 0.0f);
-        std::vector<float> inverse_buffer(fft_size, 0.0f);
+        std::vector<float> time_buffer(fft_size, 0.0F);
+        std::vector<float> inverse_buffer(fft_size, 0.0F);
 
         std::vector<std::complex<float>> spectrum_buffer(bin_count);
 
-        output.assign(output_size, 0.0f);
+        output.assign(output_size, 0.0F);
 
 
         //----------------------------------------------------------------------
@@ -108,9 +108,10 @@ auto Convolution::process(
 
         for (std::size_t partition = 0;
              partition < input_partition_count;
-             ++partition) {
+             ++partition
+        ) {
 
-            std::fill(time_buffer.begin(), time_buffer.end(), 0.0f);
+            std::ranges::fill(time_buffer, 0.0F);
 
             const std::size_t offset = partition * partition_size;
             const std::size_t count = std::min(
@@ -125,7 +126,7 @@ auto Convolution::process(
             );
 
             const std::span<std::complex<float>> spectrum(
-                input_spectra.data() + partition * bin_count,
+                input_spectra.data() + (partition * bin_count),
                 bin_count
             );
 
@@ -143,9 +144,9 @@ auto Convolution::process(
 
         for (std::size_t partition = 0;
              partition < ir_partition_count;
-             ++partition) {
-
-            std::fill(time_buffer.begin(), time_buffer.end(), 0.0f);
+             ++partition
+        ) {
+            std::ranges::fill(time_buffer, 0.0F);
 
             const std::size_t offset = partition * partition_size;
             const std::size_t count = std::min(
@@ -160,7 +161,7 @@ auto Convolution::process(
             );
 
             const std::span<std::complex<float>> spectrum(
-                ir_spectra.data() + partition * bin_count,
+                ir_spectra.data() + (partition * bin_count),
                 bin_count
             );
 
@@ -178,13 +179,9 @@ auto Convolution::process(
 
         for (std::size_t output_partition = 0;
              output_partition < output_partition_count;
-             ++output_partition) {
-
-            std::fill(
-                spectrum_buffer.begin(),
-                spectrum_buffer.end(),
-                std::complex<float>{0.0f, 0.0f}
-            );
+             ++output_partition
+        ) {
+            std::ranges::fill(spectrum_buffer, std::complex<float>{0.0F, 0.0F});
 
             const std::size_t first_ir_partition =
                 output_partition >= input_partition_count
@@ -200,8 +197,8 @@ auto Convolution::process(
 
             for (std::size_t ir_partition = first_ir_partition;
                  ir_partition <= last_ir_partition;
-                 ++ir_partition) {
-
+                 ++ir_partition
+            ) {
                 const std::size_t input_partition =
                     output_partition - ir_partition;
 

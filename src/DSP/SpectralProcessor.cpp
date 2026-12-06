@@ -1,4 +1,3 @@
-
 #include <grain/DSP/SpectralProcessor.hpp>
 
 #include <algorithm>
@@ -26,12 +25,10 @@ public:
     std::vector<float> normalization_buffer;
 };
 
-
 SpectralProcessor::SpectralProcessor(std::unique_ptr<Impl> impl) noexcept
     : impl_(std::move(impl))
 {
 }
-
 
 SpectralProcessor::~SpectralProcessor() = default;
 
@@ -39,7 +36,6 @@ SpectralProcessor::SpectralProcessor(SpectralProcessor&&) noexcept = default;
 
 auto SpectralProcessor::operator = (SpectralProcessor&&) noexcept
     -> SpectralProcessor& = default;
-
 
 auto SpectralProcessor::create(
     const SpectralProcessorConfiguration& configuration,
@@ -118,16 +114,13 @@ auto SpectralProcessor::create(
     }
 }
 
-
 auto SpectralProcessor::fftSize() const noexcept -> std::size_t {
     return impl_ ? impl_->configuration.fft_size : 0;
 }
 
-
 auto SpectralProcessor::hopSize() const noexcept -> std::size_t {
     return impl_ ? impl_->configuration.hop_size : 0;
 }
-
 
 auto SpectralProcessor::process(
     const Signal& input,
@@ -146,15 +139,14 @@ auto SpectralProcessor::process(
     const int64_t sample_count = input.sampleCount();
 
     if (sample_count <= 0 ||
-        static_cast<uint64_t>(sample_count) >
-            static_cast<uint64_t>(std::numeric_limits<std::size_t>::max())) {
+        std::cmp_greater(sample_count,std::numeric_limits<std::size_t>::max())) {
         return Result::InvalidArgument;
     }
 
     try {
         const std::size_t fft_size = impl_->configuration.fft_size;
         const std::size_t hop_size = impl_->configuration.hop_size;
-        const std::size_t sample_size = static_cast<std::size_t>(sample_count);
+        const auto sample_size = static_cast<std::size_t>(sample_count);
 
         const int32_t configure_result = output.configure(
             input.channelCount(),
@@ -182,8 +174,8 @@ auto SpectralProcessor::process(
 
         for (int32_t channel_index = 0;
              channel_index < input.channelCount();
-             ++channel_index) {
-
+             ++channel_index
+        ) {
             Result result = input.readChannel(
                 channel_index,
                 0,
@@ -197,13 +189,13 @@ auto SpectralProcessor::process(
             std::fill(
                 impl_->overlap_buffer.begin(),
                 impl_->overlap_buffer.end(),
-                0.0f
+                0.0F
             );
 
             std::fill(
                 impl_->normalization_buffer.begin(),
                 impl_->normalization_buffer.end(),
-                0.0f
+                0.0F
             );
 
             effect.reset();
@@ -221,7 +213,7 @@ auto SpectralProcessor::process(
                 std::fill(
                     impl_->input_frame.begin(),
                     impl_->input_frame.end(),
-                    0.0f
+                    0.0F
                 );
 
                 for (std::size_t i = 0; i < fft_size; ++i) {
@@ -276,7 +268,7 @@ auto SpectralProcessor::process(
                     if (destination_index >= 0 &&
                         destination_index < sample_count) {
 
-                        const std::size_t index =
+                        const auto index =
                             static_cast<std::size_t>(destination_index);
 
                         const float window_value = impl_->window[i];
@@ -299,7 +291,7 @@ auto SpectralProcessor::process(
                 const float normalization =
                     impl_->normalization_buffer[i];
 
-                if (normalization > 1.0e-12f) {
+                if (normalization > 1.0e-12F) {
                     channel_output[i] =
                         impl_->overlap_buffer[i] / normalization;
                 }
@@ -330,6 +322,5 @@ auto SpectralProcessor::process(
         return Result::Error;
     }
 }
-
 
 } // namespace Grain::DSP

@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -16,17 +15,16 @@ namespace Grain::DSP {
 class SpectralLowPass final : public SpectralEffect {
 public:
     explicit SpectralLowPass(
-        float cutoff_frequency = 20000.0f,
-        float transition_width = 0.0f
+        float cutoff_frequency = 20000.0F,
+        float transition_width = 0.0F
     ) noexcept
         : cutoff_frequency_(cutoff_frequency),
           transition_width_(transition_width)
     {
     }
 
-    [[nodiscard]]
-    auto setCutoffFrequency(float frequency) noexcept -> Result {
-        if (!std::isfinite(frequency) || frequency < 0.0f) {
+    [[nodiscard]] auto setCutoffFrequency(float frequency) noexcept -> Result {
+        if (!std::isfinite(frequency) || frequency < 0.0F) {
             return Result::InvalidArgument;
         }
 
@@ -34,14 +32,12 @@ public:
         return Result::Success;
     }
 
-    [[nodiscard]]
-    auto cutoffFrequency() const noexcept -> float {
+    [[nodiscard]] auto cutoffFrequency() const noexcept -> float {
         return cutoff_frequency_;
     }
 
-    [[nodiscard]]
-    auto setTransitionWidth(float width) noexcept -> Result {
-        if (!std::isfinite(width) || width < 0.0f) {
+    [[nodiscard]] auto setTransitionWidth(float width) noexcept -> Result {
+        if (!std::isfinite(width) || width < 0.0F) {
             return Result::InvalidArgument;
         }
 
@@ -49,24 +45,22 @@ public:
         return Result::Success;
     }
 
-    [[nodiscard]]
-    auto transitionWidth() const noexcept -> float {
+    [[nodiscard]] auto transitionWidth() const noexcept -> float {
         return transition_width_;
     }
 
-    [[nodiscard]]
-    auto process(
+    [[nodiscard]] auto process(
         Partials& partials,
         const SpectralContext& context
     ) noexcept -> Result override
     {
         if (
             !std::isfinite(cutoff_frequency_) ||
-            cutoff_frequency_ < 0.0f ||
+            cutoff_frequency_ < 0.0F ||
             !std::isfinite(transition_width_) ||
-            transition_width_ < 0.0f ||
+            transition_width_ < 0.0F ||
             !std::isfinite(context.sample_rate) ||
-            context.sample_rate <= 0.0f ||
+            context.sample_rate <= 0.0F ||
             context.fft_size == 0 ||
             partials.fftSize() != context.fft_size
         ) {
@@ -77,32 +71,32 @@ public:
             context.sample_rate / static_cast<float>(context.fft_size);
 
         const float transition_start =
-            cutoff_frequency_ - (transition_width_ * 0.5f);
+            cutoff_frequency_ - (transition_width_ * 0.5F);
 
         const float transition_end =
-            cutoff_frequency_ + (transition_width_ * 0.5f);
+            cutoff_frequency_ + (transition_width_ * 0.5F);
 
         auto spectrum = partials.mutSpectrum();
 
         for (std::size_t bin = 0; bin < spectrum.size(); ++bin) {
             const float frequency = static_cast<float>(bin) * bin_frequency;
 
-            float gain = 1.0f;
+            float gain = 1.0F;
 
-            if (transition_width_ == 0.0f) {
+            if (transition_width_ == 0.0F) {
                 if (frequency > cutoff_frequency_) {
-                    gain = 0.0f;
+                    gain = 0.0F;
                 }
             }
             else if (frequency >= transition_end) {
-                gain = 0.0f;
+                gain = 0.0F;
             }
             else if (frequency > transition_start) {
                 const float position =
                     (frequency - transition_start) / transition_width_;
 
                 gain = 0.5f * (
-                    1.0f + std::cos(std::numbers::pi_v<float> * position)
+                    1.0F + std::cos(std::numbers::pi_v<float> * position)
                 );
             }
 
@@ -113,8 +107,8 @@ public:
     }
 
 private:
-    float cutoff_frequency_ = 20000.0f;
-    float transition_width_ = 0.0f;
+    float cutoff_frequency_ = 20000.0F;
+    float transition_width_ = 0.0F;
 };
 
 } // namespace Grain::DSP

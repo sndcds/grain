@@ -21,18 +21,18 @@ public:
         : fft_(std::move(fft)),
           partition_size_(partition_size),
           bin_count_(bin_count),
-          input_partition_(partition_size, 0.0f),
-          output_partition_(partition_size, 0.0f),
-          overlap_(partition_size, 0.0f),
+          input_partition_(partition_size, 0.0F),
+          output_partition_(partition_size, 0.0F),
+          overlap_(partition_size, 0.0F),
           spectrum_buffer_(bin_count),
-          time_buffer_(partition_size * 2, 0.0f),
-          inverse_buffer_(partition_size * 2, 0.0f) {
+          time_buffer_(partition_size * 2, 0.0F),
+          inverse_buffer_(partition_size * 2, 0.0F) {
     }
 
     void reset() noexcept {
-        std::ranges::fill(input_partition_, 0.0f);
-        std::ranges::fill(output_partition_, 0.0f);
-        std::ranges::fill(overlap_, 0.0f);
+        std::ranges::fill(input_partition_, 0.0F);
+        std::ranges::fill(output_partition_, 0.0F);
+        std::ranges::fill(overlap_, 0.0F);
         std::ranges::fill(input_spectra_, std::complex<float>{});
 
         input_partition_fill_ = 0;
@@ -52,7 +52,8 @@ public:
 
     auto processPartition(std::size_t valid_output_samples) noexcept -> Result {
         if (impulse_partition_count_ == 0 ||
-            valid_output_samples > partition_size_) {
+            valid_output_samples > partition_size_
+        ) {
             return Result::InvalidArgument;
         }
 
@@ -121,7 +122,7 @@ public:
         input_spectrum_write_index_ =
             (input_spectrum_write_index_ + 1) % impulse_partition_count_;
 
-        std::ranges::fill(input_partition_, 0.0f);
+        std::ranges::fill(input_partition_, 0.0F);
         input_partition_fill_ = 0;
 
         return Result::Success;
@@ -294,7 +295,7 @@ auto ConvolutionStream::setImpulseResponse(
             std::fill(
                 impl_->time_buffer_.begin(),
                 impl_->time_buffer_.end(),
-                0.0f
+                0.0F
             );
 
             std::copy_n(
@@ -363,7 +364,8 @@ auto ConvolutionStream::process(
     }
 
     if (input.size() >
-        std::numeric_limits<std::size_t>::max() - impl_->input_samples_total_) {
+        std::numeric_limits<std::size_t>::max() - impl_->input_samples_total_
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -417,7 +419,7 @@ auto ConvolutionStream::process(
             impl_->time_buffer_.begin() +
                 static_cast<std::ptrdiff_t>(impl_->partition_size_),
             impl_->time_buffer_.end(),
-            0.0f
+            0.0F
         );
 
         const Result result = impl_->processPartition(impl_->partition_size_);
@@ -463,9 +465,10 @@ auto ConvolutionStream::finish(
         }
 
         if (impl_->impulse_response_size_ - 1 >
-            std::numeric_limits<std::size_t>::max() - impl_->input_samples_total_) {
+            std::numeric_limits<std::size_t>::max() - impl_->input_samples_total_
+        ) {
             return Result::InvalidArgument;
-            }
+        }
 
         impl_->finish_target_samples_ =
             impl_->input_samples_total_ + impl_->impulse_response_size_ - 1;
@@ -498,7 +501,7 @@ auto ConvolutionStream::finish(
                 impl_->input_partition_.begin() +
                     static_cast<std::ptrdiff_t>(impl_->input_partition_fill_),
                 impl_->input_partition_.end(),
-                0.0f
+                0.0F
             );
         }
 
@@ -512,7 +515,7 @@ auto ConvolutionStream::finish(
             impl_->time_buffer_.begin() +
                 static_cast<std::ptrdiff_t>(impl_->partition_size_),
             impl_->time_buffer_.end(),
-            0.0f
+            0.0F
         );
 
         const std::size_t remainingSamples =

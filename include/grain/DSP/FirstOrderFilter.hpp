@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/Filter.hpp>
@@ -16,8 +15,7 @@ public:
 
     FirstOrderFilter() noexcept = default;
 
-    [[nodiscard]]
-    auto configure(
+    [[nodiscard]] auto configure(
         Type type,
         float sample_rate,
         float frequency
@@ -25,29 +23,26 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setFrequency(float frequency) noexcept -> Result;
+    [[nodiscard]] auto setFrequency(float frequency) noexcept -> Result;
 
 private:
-    [[nodiscard]]
-    auto updateCoefficients() noexcept -> Result;
+    [[nodiscard]] auto updateCoefficients() noexcept -> Result;
 
     Type type_ = Type::LowPass;
 
-    float sample_rate_ = 0.0f;
-    float frequency_ = 0.0f;
+    float sample_rate_ = 0.0F;
+    float frequency_ = 0.0F;
 
-    float b0_ = 1.0f;
-    float b1_ = 0.0f;
-    float a1_ = 0.0f;
+    float b0_ = 1.0F;
+    float b1_ = 0.0F;
+    float a1_ = 0.0F;
 
-    float x1_ = 0.0f;
-    float y1_ = 0.0f;
+    float x1_ = 0.0F;
+    float y1_ = 0.0F;
 };
 
 } // namespace Grain::DSP

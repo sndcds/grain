@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <grain/DSP/DelayFilter.hpp>
 
 #include <algorithm>
@@ -14,8 +15,9 @@ auto DelayFilter::configure(
     float delay_time
 ) noexcept -> Result
 {
-    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
-        !std::isfinite(delay_time) || delay_time <= 0.0f) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0F ||
+        !std::isfinite(delay_time) || delay_time <= 0.0F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -25,14 +27,15 @@ auto DelayFilter::configure(
 
     if (!std::isfinite(sample_count) ||
         sample_count < 1.0 ||
-        sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())) {
+        sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())
+    ) {
         return Result::InvalidArgument;
     }
 
-    const uint32_t new_delay_samples = static_cast<uint32_t>(sample_count);
+    const auto new_delay_samples = static_cast<uint32_t>(sample_count);
 
     try {
-        std::vector<float> new_delay_line(new_delay_samples, 0.0f);
+        std::vector<float> new_delay_line(new_delay_samples, 0.0F);
 
         delay_line_ = std::move(new_delay_line);
         sample_rate_ = sample_rate;
@@ -48,7 +51,6 @@ auto DelayFilter::configure(
         return Result::InvalidArgument;
     }
 }
-
 
 auto DelayFilter::process(float input) noexcept -> float {
     if (delay_line_.empty()) {
@@ -68,16 +70,15 @@ auto DelayFilter::process(float input) noexcept -> float {
     return output;
 }
 
-
 void DelayFilter::reset() noexcept {
-    std::fill(delay_line_.begin(), delay_line_.end(), 0.0f);
+    std::ranges::fill(delay_line_, 0.0F);
     write_index_ = 0;
 }
 
-
 auto DelayFilter::setDelayTime(float delay_time) noexcept -> Result {
-    if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0f ||
-        !std::isfinite(delay_time) || delay_time <= 0.0f) {
+    if (!std::isfinite(sample_rate_) || sample_rate_ <= 0.0F ||
+        !std::isfinite(delay_time) || delay_time <= 0.0F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -87,14 +88,15 @@ auto DelayFilter::setDelayTime(float delay_time) noexcept -> Result {
 
     if (!std::isfinite(sample_count) ||
         sample_count < 1.0 ||
-        sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())) {
+        sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())
+    ) {
         return Result::InvalidArgument;
     }
 
-    const uint32_t new_delay_samples = static_cast<uint32_t>(sample_count);
+    const auto new_delay_samples = static_cast<uint32_t>(sample_count);
 
     try {
-        std::vector<float> new_delay_line(new_delay_samples, 0.0f);
+        std::vector<float> new_delay_line(new_delay_samples, 0.0F);
 
         delay_line_ = std::move(new_delay_line);
         delay_samples_ = new_delay_samples;
@@ -110,15 +112,13 @@ auto DelayFilter::setDelayTime(float delay_time) noexcept -> Result {
     }
 }
 
-
 auto DelayFilter::delaySamples() const noexcept -> uint32_t {
     return delay_samples_;
 }
 
-
 auto DelayFilter::delayTime() const noexcept -> float {
-    if (sample_rate_ <= 0.0f) {
-        return 0.0f;
+    if (sample_rate_ <= 0.0F) {
+        return 0.0F;
     }
 
     return static_cast<float>(delay_samples_) / sample_rate_;

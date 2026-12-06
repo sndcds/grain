@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/BiquadFilter.hpp>
@@ -18,32 +17,23 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setFrequencyRange(float low_frequency, float high_frequency) noexcept -> Result;
+    [[nodiscard]] auto setFrequencyRange(float low_frequency, float high_frequency) noexcept -> Result;
 
-    [[nodiscard]]
-    auto lowFrequency() const noexcept -> float;
-
-    [[nodiscard]]
-    auto highFrequency() const noexcept -> float;
-
-    [[nodiscard]]
-    auto centerFrequency() const noexcept -> float;
-
-    [[nodiscard]]
-    auto q() const noexcept -> float;
+    [[nodiscard]] auto lowFrequency() const noexcept -> float;
+    [[nodiscard]] auto highFrequency() const noexcept -> float;
+    [[nodiscard]] auto centerFrequency() const noexcept -> float;
+    [[nodiscard]] auto q() const noexcept -> float;
 
 private:
     BiquadFilter filter_;
 
-    float sample_rate_ = 0.0f;
-    float low_frequency_ = 0.0f;
-    float high_frequency_ = 0.0f;
+    float sample_rate_ = 0.0F;
+    float low_frequency_ = 0.0F;
+    float high_frequency_ = 0.0F;
 };
 
 } // namespace Grain::DSP

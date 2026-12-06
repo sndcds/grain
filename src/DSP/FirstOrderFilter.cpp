@@ -1,7 +1,7 @@
-
 #include <grain/DSP/FirstOrderFilter.hpp>
 
 #include <cmath>
+#include <numbers>
 
 namespace Grain::DSP {
 
@@ -15,13 +15,14 @@ auto FirstOrderFilter::configure(
         return Result::InvalidArgument;
     }
 
-    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0F) {
         return Result::InvalidArgument;
     }
 
     if (!std::isfinite(frequency) ||
         frequency <= 0.0f ||
-        frequency >= sample_rate * 0.5f) {
+        frequency >= sample_rate * 0.5F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -47,30 +48,30 @@ auto FirstOrderFilter::configure(
     return Result::Success;
 }
 
-
 auto FirstOrderFilter::updateCoefficients() noexcept -> Result {
     if (!std::isfinite(sample_rate_) ||
-        sample_rate_ <= 0.0f ||
+        sample_rate_ <= 0.0F ||
         !std::isfinite(frequency_) ||
-        frequency_ <= 0.0f ||
-        frequency_ >= sample_rate_ * 0.5f) {
+        frequency_ <= 0.0F ||
+        frequency_ >= sample_rate_ * 0.5F
+    ) {
         return Result::InvalidArgument;
     }
 
-    constexpr float pi = 3.14159265358979323846f;
+    constexpr float pi = std::numbers::pi;
 
     const float g = std::tan(pi * frequency_ / sample_rate_);
 
-    if (!std::isfinite(g) || g <= 0.0f) {
+    if (!std::isfinite(g) || g <= 0.0F) {
         return Result::InvalidArgument;
     }
 
-    const float denominator = 1.0f + g;
+    const float denominator = 1.0F + g;
 
-    const float new_a1 = (g - 1.0f) / denominator;
+    const float new_a1 = (g - 1.0F) / denominator;
 
-    float new_b0 = 0.0f;
-    float new_b1 = 0.0f;
+    float new_b0 = 0.0F;
+    float new_b1 = 0.0F;
 
     switch (type_) {
         case Type::LowPass:
@@ -79,7 +80,7 @@ auto FirstOrderFilter::updateCoefficients() noexcept -> Result {
             break;
 
         case Type::HighPass:
-            new_b0 = 1.0f / denominator;
+            new_b0 = 1.0F / denominator;
             new_b1 = -new_b0;
             break;
 
@@ -89,7 +90,8 @@ auto FirstOrderFilter::updateCoefficients() noexcept -> Result {
 
     if (!std::isfinite(new_a1) ||
         !std::isfinite(new_b0) ||
-        !std::isfinite(new_b1)) {
+        !std::isfinite(new_b1)
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -100,11 +102,11 @@ auto FirstOrderFilter::updateCoefficients() noexcept -> Result {
     return Result::Success;
 }
 
-
 auto FirstOrderFilter::setFrequency(float frequency) noexcept -> Result {
     if (!std::isfinite(frequency) ||
-        frequency <= 0.0f ||
-        frequency >= sample_rate_ * 0.5f) {
+        frequency <= 0.0F ||
+        frequency >= sample_rate_ * 0.5F
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -122,9 +124,8 @@ auto FirstOrderFilter::setFrequency(float frequency) noexcept -> Result {
     return Result::Success;
 }
 
-
 auto FirstOrderFilter::process(float input) noexcept -> float {
-    const float output = b0_ * input + b1_ * x1_ - a1_ * y1_;
+    const float output = (b0_ * input) + (b1_ * x1_) - (a1_ * y1_);
 
     x1_ = input;
     y1_ = output;
@@ -132,10 +133,9 @@ auto FirstOrderFilter::process(float input) noexcept -> float {
     return output;
 }
 
-
 void FirstOrderFilter::reset() noexcept {
-    x1_ = 0.0f;
-    y1_ = 0.0f;
+    x1_ = 0.0F;
+    y1_ = 0.0F;
 }
 
 } // namespace Grain::DSP

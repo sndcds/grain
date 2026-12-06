@@ -1,4 +1,4 @@
-
+#include <algorithm>
 #include <grain/DSP/MultiTapDelay.hpp>
 
 #include <algorithm>
@@ -16,8 +16,9 @@ auto MultiTapDelay::configure(
     std::size_t tap_count
 ) noexcept -> Result
 {
-    if (!std::isfinite(sample_rate) || sample_rate <= 0.0f ||
-        taps == nullptr || tap_count == 0 || tap_count > kMaxTapCount) {
+    if (!std::isfinite(sample_rate) || sample_rate <= 0.0F ||
+        taps == nullptr || tap_count == 0 || tap_count > kMaxTapCount
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -27,7 +28,7 @@ auto MultiTapDelay::configure(
     for (std::size_t index = 0; index < tap_count; ++index) {
         const DelayTap& tap = taps[index];
 
-        if (!std::isfinite(tap.delay_time) || tap.delay_time < 0.0f ||
+        if (!std::isfinite(tap.delay_time) || tap.delay_time < 0.0F ||
             !std::isfinite(tap.gain)) {
             return Result::InvalidArgument;
         }
@@ -38,11 +39,12 @@ auto MultiTapDelay::configure(
 
         if (!std::isfinite(sample_count) ||
             sample_count < 0.0 ||
-            sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())) {
+            sample_count > static_cast<double>(std::numeric_limits<uint32_t>::max())
+        ) {
             return Result::InvalidArgument;
         }
 
-        const uint32_t delay_samples = static_cast<uint32_t>(sample_count);
+        const auto delay_samples = static_cast<uint32_t>(sample_count);
 
         new_taps[index].delay_samples = delay_samples;
         new_taps[index].gain = tap.gain;
@@ -51,7 +53,7 @@ auto MultiTapDelay::configure(
     }
 
     try {
-        std::vector<float> newDelayLine(new_max_delay_samples + 1U, 0.0f);
+        std::vector<float> newDelayLine(new_max_delay_samples + 1U, 0.0F);
 
         delay_line_ = std::move(newDelayLine);
         taps_ = new_taps;
@@ -70,7 +72,6 @@ auto MultiTapDelay::configure(
     }
 }
 
-
 auto MultiTapDelay::process(float input) noexcept -> float {
     if (delay_line_.empty()) {
         return input;
@@ -78,7 +79,7 @@ auto MultiTapDelay::process(float input) noexcept -> float {
 
     delay_line_[write_index_] = input;
 
-    float output = 0.0f;
+    float output = 0.0F;
 
     for (std::size_t index = 0; index < tap_count_; ++index) {
         const TapState& tap = taps_[index];
@@ -104,17 +105,16 @@ auto MultiTapDelay::process(float input) noexcept -> float {
     return output;
 }
 
-
 void MultiTapDelay::reset() noexcept {
-    std::fill(delay_line_.begin(), delay_line_.end(), 0.0f);
+    std::ranges::fill(delay_line_, 0.0f);
     write_index_ = 0;
 }
 
-
 auto MultiTapDelay::setTap(std::size_t index, DelayTap tap) noexcept -> Result {
     if (index >= tap_count_ ||
-        !std::isfinite(tap.delay_time) || tap.delay_time < 0.0f ||
-        !std::isfinite(tap.gain)) {
+        !std::isfinite(tap.delay_time) || tap.delay_time < 0.0F ||
+        !std::isfinite(tap.gain)
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -124,11 +124,12 @@ auto MultiTapDelay::setTap(std::size_t index, DelayTap tap) noexcept -> Result {
 
     if (!std::isfinite(sample_count) ||
         sample_count < 0.0 ||
-        sample_count > static_cast<double>(max_delay_samples_)) {
+        sample_count > static_cast<double>(max_delay_samples_)
+    ) {
         return Result::InvalidArgument;
     }
 
-    const uint32_t delay_samples = static_cast<uint32_t>(sample_count);
+    const auto delay_samples = static_cast<uint32_t>(sample_count);
 
     taps_[index].delay_samples = delay_samples;
     taps_[index].gain = tap.gain;
@@ -136,23 +137,20 @@ auto MultiTapDelay::setTap(std::size_t index, DelayTap tap) noexcept -> Result {
     return Result::Success;
 }
 
-
 auto MultiTapDelay::tapCount() const noexcept -> std::size_t {
     return tap_count_;
 }
 
-
 auto MultiTapDelay::tap(std::size_t index) const noexcept -> DelayTap {
-    if (index >= tap_count_ || sample_rate_ <= 0.0f) {
+    if (index >= tap_count_ || sample_rate_ <= 0.0F) {
         return {};
     }
 
     return {
-        static_cast<float>(taps_[index].delay_samples) / sample_rate_,
-        taps_[index].gain
+        .delay_time=static_cast<float>(taps_[index].delay_samples) / sample_rate_,
+        .gain=taps_[index].gain
     };
 }
-
 
 auto MultiTapDelay::sampleRate() const noexcept -> float {
     return sample_rate_;

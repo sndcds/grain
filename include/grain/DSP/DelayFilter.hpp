@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/Filter.hpp>
@@ -38,7 +37,7 @@ private:
     uint32_t write_index_ = 0;
     uint32_t delay_samples_ = 0;
 
-    float sample_rate_ = 0.0f;
+    float sample_rate_ = 0.0F;
 };
 
 } // namespace Grain::DSP

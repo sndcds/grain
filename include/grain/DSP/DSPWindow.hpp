@@ -1,6 +1,7 @@
 #pragma once
 
 #include <grain/Core/Result.hpp>
+
 #include <cstdint>
 
 namespace Grain {
@@ -9,20 +10,20 @@ class DSPWindow {
 
 public:
     enum class WindowType : int8_t {
-        Kaiser, First = 0,
-        Sinc,       // Lanczos
-        Sine,       // Hanning if Beta = 2
-        Hanning,
-        Hamming,
-        Blackman,
-        FlatTop,
-        BlackmanHarris,
-        BlackmanNuttall,
-        Nuttall,
-        KaiserBessel,
-        Trapezoid,
-        Gauss,
-        Last
+        Kaiser = 0, First = 0,
+        Sinc = 1,       // Lanczos
+        Sine = 2,       // Hanning if Beta = 2
+        Hanning = 3,
+        Hamming = 4,
+        Blackman = 5,
+        FlatTop = 6,
+        BlackmanHarris = 7,
+        BlackmanNuttall = 8,
+        Nuttall = 9,
+        KaiserBessel = 10,
+        Trapezoid = 11,
+        Gauss = 12,
+        Last = 13
     };
 
     static auto hanningWindow(float t) -> float;

@@ -38,20 +38,13 @@ public:
 
     auto setResolution(int32_t resolution) -> int32_t;
 
-    [[nodiscard]]
-    auto resolution() const -> int32_t { return resolution_; }
+    [[nodiscard]] auto resolution() const -> int32_t { return resolution_; }
 
-    [[nodiscard]]
-    auto samplePtr() const -> const float* { return samples_; }
+    [[nodiscard]] auto samplePtr() const -> const float* { return samples_; }
+    [[nodiscard]] auto mutSamplePtr() const -> float* { return samples_; }
 
-    [[nodiscard]]
-    auto mutSamplePtr() const -> float* { return samples_; }
-
-    [[nodiscard]]
-    auto samplePtrAtIndex(int32_t index) const -> const float*;
-
-    [[nodiscard]]
-    auto mutSamplePtrAtIndex(int32_t index) const -> float*;
+    [[nodiscard]] auto samplePtrAtIndex(int32_t index) const -> const float*;
+    [[nodiscard]] auto mutSamplePtrAtIndex(int32_t index) const -> float*;
 
     void clear();
     void clear(float value);
@@ -108,43 +101,20 @@ public:
         float release
     );
 
-    [[nodiscard]]
-    auto countAbove(float value) const -> int32_t;
+    [[nodiscard]] auto countAbove(float value) const -> int32_t;
 
-    [[nodiscard]]
-    auto lookup(float t) const -> float;
+    [[nodiscard]] auto lookup(float t) const -> float;
+    [[nodiscard]] auto firstValue() const -> float;
+    [[nodiscard]] auto lastValue() const -> float;
+    [[nodiscard]] auto valueAtIndex(int32_t index) const -> float;
+    [[nodiscard]] auto valueAtRealIndex(float real_index) const -> float;
 
-    [[nodiscard]]
-    auto firstValue() const -> float;
-
-    [[nodiscard]]
-    auto lastValue() const -> float;
-
-    [[nodiscard]]
-    auto valueAtIndex(int32_t index) const -> float;
-
-    [[nodiscard]]
-    auto valueAtRealIndex(float real_index) const -> float;
-
-    [[nodiscard]]
-    auto tToIndex(float t) const -> int32_t {
+    [[nodiscard]] auto tToIndex(float t) const -> int32_t {
         return static_cast<int32_t>(round(t * last_index_));
     };
 };
 
-
-
 class ValueLUTStepper {
-
-private:
-    ValueLUT* lut_ = nullptr;
-    float pos_ = 0.0f;
-    float step_ = 1.0f;
-    float duration_ = 10.0f;
-    float min_ = 0.0f;
-    float max_ = 1.0f;
-    bool running_ = true;
-
 public:
     ValueLUTStepper(ValueLUT* lut, float duration, float step = 1);
 
@@ -156,8 +126,15 @@ public:
     void setDuration(float duration);
     void setDurationAndStep(float duration, float step);
     void setRange(float min, float max);
+
+private:
+    ValueLUT* lut_ = nullptr;
+    float pos_ = 0.0F;
+    float step_ = 1.0F;
+    float duration_ = 10.0F;
+    float min_ = 0.0F;
+    float max_ = 1.0F;
+    bool running_ = true;
 };
 
-
 } // End of namespace Grain
-

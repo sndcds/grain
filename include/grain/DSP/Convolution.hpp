@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -33,8 +32,7 @@ public:
      *
      * The output vector must not share storage with either input signal.
      */
-    [[nodiscard]]
-    static auto process(
+    [[nodiscard]] static auto process(
         std::span<const float> input,
         std::span<const float> impulse_response,
         std::vector<float>& output,

@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Core/Result.hpp>
@@ -52,8 +51,7 @@ public:
      * @param configuration Partition size and FFT backend.
      * @param output Receives the created processor.
      */
-    [[nodiscard]]
-    static auto create(
+    [[nodiscard]] static auto create(
         const ConvolutionStreamConfiguration& configuration,
         std::unique_ptr<ConvolutionStream>& output
     ) noexcept -> Result;
@@ -129,16 +127,13 @@ public:
     void reset() noexcept;
 
     /// Returns the configured FFT partition size.
-    [[nodiscard]]
-    auto partitionSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto partitionSize() const noexcept -> std::size_t;
 
     /// Returns the length of the configured impulse response.
-    [[nodiscard]]
-    auto impulseResponseSize() const noexcept -> std::size_t;
+    [[nodiscard]] auto impulseResponseSize() const noexcept -> std::size_t;
 
     /// Returns the FFT backend selected during creation.
-    [[nodiscard]]
-    auto backend() const noexcept -> FFTBackendType;
+    [[nodiscard]] auto backend() const noexcept -> FFTBackendType;
 
 private:
     class Impl;

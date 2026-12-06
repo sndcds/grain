@@ -1,69 +1,71 @@
 #include <grain/DSP/DSPWindow.hpp>
 #include <grain/Math/Math.hpp>
 
-
 namespace Grain {
 
-float DSPWindow::hanningWindow(float t) {
-    if (t <= 0.0f) {
-        return 0.0f;
+auto DSPWindow::hanningWindow(float t) -> float {
+    if (t <= 0.0F) {
+        return 0.0F;
     }
 
-    if (t >= 1.0f) {
-        return 0.0f;
+    if (t >= 1.0F) {
+        return 0.0F;
     }
 
-    return 0.5f * (1.0f - cosf(2.0f * std::numbers::pi_v<float> * t));
+    return 0.5F * (1.0F - cosf(2.0F * std::numbers::pi_v<float> * t));
 }
 
+auto DSPWindow::hanningLeft(float t) -> float {
+    if (t <= 0.0F) {
+        return 0.0F;
+    }
 
-float DSPWindow::hanningLeft(float t) {
-    if (t <= 0.0f) return 0.0f;
-    if (t >= 1.0f) return 1.0f;
-    return 0.5f * (1.0f - cosf(std::numbers::pi_v<float> * t));
+    if (t >= 1.0F) {
+        return 1.0F;
+    }
+
+    return 0.5F * (1.0F - cosf(std::numbers::pi_v<float> * t));
 }
 
-
-bool DSPWindow::hanningWindowSymmetric(int32_t window_size, float *out_data) {
-    if (window_size <= 1 || !out_data) {
+auto DSPWindow::hanningWindowSymmetric(int32_t window_size, float *out_data) -> bool {
+    if (window_size <= 1 || (out_data == nullptr)) {
         return false;
     }
 
     for (int32_t i = 0; i < window_size; i++) {
-        out_data[i] = 0.5f * (1.0f - cosf((2.0f * std::numbers::pi_v<float> * i) / (window_size - 1)));
+        out_data[i] = 0.5F * (1.0F - cosf((2.0F * std::numbers::pi_v<float> * i) / (window_size - 1)));
     }
 
     return true;
 }
 
-
-bool DSPWindow::hanningWindowPeriodic(int32_t window_size, float* out_data) {
-    if (window_size <= 0 || !out_data) {
+auto DSPWindow::hanningWindowPeriodic(int32_t window_size, float* out_data) -> bool {
+    if (window_size <= 0 || (out_data == nullptr)) {
         return false;
     }
 
     for (int32_t i = 0; i < window_size; i++) {
-        out_data[i] = 0.5f * (1.0f - cosf((2.0f * std::numbers::pi_v<float> * i) / window_size));
+        out_data[i] = 0.5F * (1.0F - cosf((2.0F * std::numbers::pi_v<float> * i) / window_size));
     }
 
     return true;
 }
 
-
-Result DSPWindow::window(
+auto DSPWindow::window(
     int32_t window_size,
     WindowType window_type,
     float alpha,
     float beta,
     bool unity_gain,
     float *out_data
-) {
+) -> Result {
     constexpr float pi = std::numbers::pi;
-    constexpr float tau = pi * 2.0f;
+    constexpr float tau = pi * 2.0F;
 
     if (window_type < WindowType::First ||
         window_type >= WindowType::Last ||
-        window_size < 2) {
+        window_size < 2
+    ) {
         return Result::InvalidArgument;
     }
 
@@ -71,16 +73,16 @@ Result DSPWindow::window(
         return Result::NullPtr;
     }
 
-
     if (window_type == WindowType::Kaiser ||
-        window_type == WindowType::FlatTop) {
-        alpha = 0.0f;
+        window_type == WindowType::FlatTop
+    ) {
+        alpha = 0.0F;
     }
     else {
-        alpha = std::clamp(alpha, 0.0f, 1.0f);
+        alpha = std::clamp(alpha, 0.0F, 1.0F);
     }
 
-    beta = std::clamp(beta, 0.0f, 10.0f);
+    beta = std::clamp(beta, 0.0F, 10.0F);
 
 
     float *win_coef = out_data;
@@ -134,7 +136,7 @@ Result DSPWindow::window(
 
         case WindowType::Hanning: {
             for (j = 0; j < m / 2; j++) {
-                win_coef[j] = 0.5f - 0.5f * std::cos(
+                win_coef[j] = 0.5F - 0.5F * std::cos(
                     tau * static_cast<float>(j) / static_cast<float>(m - 1)
                 );
             }
@@ -143,7 +145,7 @@ Result DSPWindow::window(
 
         case WindowType::Hamming: {
             for (j = 0; j < m / 2; j++) {
-                win_coef[j] = 0.54f - 0.46f * std::cos(static_cast<float>(j + 1) * tau / dm);
+                win_coef[j] = 0.54F - 0.46F * std::cos(static_cast<float>(j + 1) * tau / dm);
             }
             break;
         }
@@ -151,9 +153,9 @@ Result DSPWindow::window(
         case WindowType::Blackman: {
             for (j = 0; j < m / 2; j++) {
                 win_coef[j] =
-                        0.42f
-                        - 0.50f * std::cos(static_cast<float>(j + 1) * tau / dm)
-                        + 0.08f * std::cos(static_cast<float>(j + 1) * tau * 2.0f / dm);
+                        0.42F
+                        - 0.50F * std::cos(static_cast<float>(j + 1) * tau / dm)
+                        + 0.08F * std::cos(static_cast<float>(j + 1) * tau * 2.0F / dm);
             }
             break;
         }
@@ -161,11 +163,11 @@ Result DSPWindow::window(
         case WindowType::FlatTop: {
             for (j = 0; j <= m / 2; j++) {
                 win_coef[j] =
-                        1
-                        - 1.93293488969227f * std::cos(static_cast<float>(j + 1) * tau / dm)
-                        + 1.28349769674027f * std::cos(static_cast<float>(j + 1) * tau * 2.0f / dm)
-                        - 0.38130801681619f * std::cos(static_cast<float>(j + 1) * tau * 3.0f / dm)
-                        + 0.02929730258511f * std::cos(static_cast<float>(j + 1) * tau * 4.0f / dm);
+                        1.0F
+                        - 1.93293488969227F * std::cos(static_cast<float>(j + 1) * tau / dm)
+                        + 1.28349769674027F * std::cos(static_cast<float>(j + 1) * tau * 2.0F / dm)
+                        - 0.38130801681619F * std::cos(static_cast<float>(j + 1) * tau * 3.0F / dm)
+                        + 0.02929730258511F * std::cos(static_cast<float>(j + 1) * tau * 4.0F / dm);
             }
             break;
         }
@@ -173,10 +175,10 @@ Result DSPWindow::window(
         case WindowType::BlackmanHarris: {
             for (j = 0; j < m / 2; j++) {
                 win_coef[j] =
-                        0.35875f
-                        - 0.48829f * std::cos(static_cast<float>(j + 1) * tau / dm)
-                        + 0.14128f * std::cos(static_cast<float>(j + 1) * tau * 2.0f / dm)
-                        - 0.01168f * std::cos(static_cast<float>(j + 1) * tau * 3.0f / dm);
+                        0.35875F
+                        - 0.48829F * std::cos(static_cast<float>(j + 1) * tau / dm)
+                        + 0.14128F * std::cos(static_cast<float>(j + 1) * tau * 2.0F / dm)
+                        - 0.01168F * std::cos(static_cast<float>(j + 1) * tau * 3.0F / dm);
             }
             break;
         }
@@ -184,10 +186,10 @@ Result DSPWindow::window(
         case WindowType::BlackmanNuttall: {
             for (j = 0; j < m / 2; j++) {
                 win_coef[j] =
-                        0.3535819f
-                        - 0.4891775f * std::cos(static_cast<float>(j + 1) * tau / dm)
-                        + 0.1365995f * std::cos(static_cast<float>(j + 1) * tau * 2.0f / dm)
-                        - 0.0106411f * std::cos(static_cast<float>(j + 1) * tau * 3.0f / dm);
+                        0.3535819F
+                        - 0.4891775F * std::cos(static_cast<float>(j + 1) * tau / dm)
+                        + 0.1365995F * std::cos(static_cast<float>(j + 1) * tau * 2.0F / dm)
+                        - 0.0106411F * std::cos(static_cast<float>(j + 1) * tau * 3.0F / dm);
             }
             break;
         }
@@ -195,10 +197,10 @@ Result DSPWindow::window(
         case WindowType::Nuttall: {
             for (j = 0; j < m / 2; j++) {
                 win_coef[j] =
-                        0.355768f
-                        - 0.487396f * std::cos(static_cast<float>(j + 1) * tau / dm)
-                        + 0.144232f * std::cos(static_cast<float>(j + 1) * tau * 2.0f / dm)
-                        - 0.012604f * std::cos(static_cast<float>(j + 1) * tau * 3.0f / dm);
+                        0.355768F
+                        - 0.487396F * std::cos(static_cast<float>(j + 1) * tau / dm)
+                        + 0.144232F * std::cos(static_cast<float>(j + 1) * tau * 2.0F / dm)
+                        - 0.012604F * std::cos(static_cast<float>(j + 1) * tau * 3.0F / dm);
             }
             break;
         }
@@ -206,10 +208,10 @@ Result DSPWindow::window(
         case WindowType::KaiserBessel: {
             for (j = 0; j <= m / 2; j++) {
                 win_coef[j] =
-                        0.402f
-                        - 0.498f * std::cos(tau * static_cast<float>(j + 1) / dm)
-                        + 0.098f * std::cos(2.0f * tau * static_cast<float>(j + 1) / dm)
-                        + 0.001f * std::cos(3.0f * tau * static_cast<float>(j + 1) / dm);
+                        0.402F
+                        - 0.498F * std::cos(tau * static_cast<float>(j + 1) / dm)
+                        + 0.098F * std::cos(2.0F * tau * static_cast<float>(j + 1) / dm)
+                        + 0.001F * std::cos(3.0F * tau * static_cast<float>(j + 1) / dm);
             }
             break;
         }
@@ -234,7 +236,7 @@ Result DSPWindow::window(
             // alpha = 1.8 puts it quite close to the Hanning.
 
             for (j = 0; j < m / 2; j++) {
-                win_coef[j] = (static_cast<float>(j + 1) - static_cast<float>(dm) / 2.0f) / (dm / 2.0f) * static_cast<float>(std::numbers::e);
+                win_coef[j] = (static_cast<float>(j + 1) - static_cast<float>(dm) / 2.0F) / (dm / 2.0F) * static_cast<float>(std::numbers::e);
                 win_coef[j] *= win_coef[j];
                 win_coef[j] = std::exp(-win_coef[j]);
             }
@@ -258,7 +260,7 @@ Result DSPWindow::window(
 
     // This will set the gain of the window to 1. Only the Flattop window has unity gain by design
     if (unity_gain) {
-        float sum = 0.0f;
+        float sum = 0.0F;
 
         for (j = 0; j < window_size; j++) {
             sum += win_coef[j];

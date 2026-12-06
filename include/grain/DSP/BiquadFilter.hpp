@@ -20,13 +20,12 @@ public:
 
     BiquadFilter() noexcept = default;
 
-    [[nodiscard]]
-    auto configure(
+    [[nodiscard]] auto configure(
         Type type,
         float sample_rate,
         float frequency,
-        float q = 0.70710678f,
-        float gain_db = 0.0f
+        float q = 0.70710678F,
+        float gain_db = 0.0F
     ) noexcept -> Result;
 
     using Filter::process;
@@ -46,25 +45,24 @@ public:
     ) noexcept -> Result;
 
 private:
-    [[nodiscard]]
-    auto updateCoefficients() noexcept -> Result;
+    [[nodiscard]] auto updateCoefficients() noexcept -> Result;
 
     Type type_ = Type::LowPass;
-    float sample_rate_ = 0.0f;
-    float frequency_ = 0.0f;
-    float q_ = 0.70710678f;
-    float gain_db_ = 0.0f;
+    float sample_rate_ = 0.0F;
+    float frequency_ = 0.0F;
+    float q_ = 0.70710678F;
+    float gain_db_ = 0.0F;
 
     // Normalized coefficients (a0 = 1).
-    float b0_ = 1.0f;
-    float b1_ = 0.0f;
-    float b2_ = 0.0f;
-    float a1_ = 0.0f;
-    float a2_ = 0.0f;
+    float b0_ = 1.0F;
+    float b1_ = 0.0F;
+    float b2_ = 0.0F;
+    float a1_ = 0.0F;
+    float a2_ = 0.0F;
 
     // Direct Form II Transposed state.
-    float z1_ = 0.0f;
-    float z2_ = 0.0f;
+    float z1_ = 0.0F;
+    float z2_ = 0.0F;
 };
 
 } // namespace Grain::DSP
