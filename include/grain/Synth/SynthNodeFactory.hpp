@@ -8,13 +8,12 @@
 #include <grain/Synth/LFONode.hpp>
 #include <grain/Synth/SawtoothOscillatorNode.hpp>
 #include <grain/Synth/SineOscillatorNode.hpp>
+#include <grain/Synth/FormantFilterNode.hpp>
 
 #include <string_view>
 #include <variant>
 
 namespace Grain::Synth {
-
-//------------------------------------------------------------------------------
 
 using SynthNodeHandleVariant = std::variant<
     std::monostate,
@@ -23,10 +22,9 @@ using SynthNodeHandleVariant = std::variant<
     SynthNodeHandle<BiquadFilterNode>,
     SynthNodeHandle<GainNode>,
     SynthNodeHandle<ADSREnvelopeNode>,
-    SynthNodeHandle<LFONode>
+    SynthNodeHandle<LFONode>,
+    SynthNodeHandle<FormantFilterNode>
 >;
-
-//------------------------------------------------------------------------------
 
 class SynthNodeFactory {
 public:
@@ -56,6 +54,10 @@ public:
 
         if (type == "LFO") {
             return synth.add<LFONode>();
+        }
+
+        if (type == "FormantFilter") {
+            return synth.add<FormantFilterNode>();
         }
 
         return std::monostate{};

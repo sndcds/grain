@@ -9,8 +9,7 @@
 
 namespace Grain::DSPTests {
 
-TEST_CASE("FormantFilter configures a formant bank", "[DSP][FormantFilter]")
-{
+TEST_CASE("FormantFilter configures a formant bank", "[DSP][FormantFilter]") {
     Grain::DSP::FormantFilter filter;
 
     const std::array<Grain::DSP::Formant, 3> formants = {{
@@ -23,9 +22,7 @@ TEST_CASE("FormantFilter configures a formant bank", "[DSP][FormantFilter]")
     REQUIRE(filter.formantCount() == 3);
 }
 
-
-TEST_CASE("FormantFilter processes an impulse", "[DSP][FormantFilter]")
-{
+TEST_CASE("FormantFilter processes an impulse", "[DSP][FormantFilter]") {
     Grain::DSP::FormantFilter filter;
 
     const std::array<Grain::DSP::Formant, 2> formants = {{
@@ -55,9 +52,10 @@ TEST_CASE("FormantFilter processes an impulse", "[DSP][FormantFilter]")
     REQUIRE(has_non_zero_output);
 }
 
-
-TEST_CASE("FormantFilter reset reproduces its initial response", "[DSP][FormantFilter]")
-{
+TEST_CASE(
+    "FormantFilter reset reproduces its initial response",
+    "[DSP][FormantFilter]"
+) {
     Grain::DSP::FormantFilter filter;
 
     const std::array<Grain::DSP::Formant, 2> formants = {{
@@ -84,9 +82,7 @@ TEST_CASE("FormantFilter reset reproduces its initial response", "[DSP][FormantF
     }
 }
 
-
-TEST_CASE("FormantFilter supports block processing", "[DSP][FormantFilter]")
-{
+TEST_CASE("FormantFilter supports block processing", "[DSP][FormantFilter]") {
     Grain::DSP::FormantFilter scalar_filter;
     Grain::DSP::FormantFilter block_filter;
     Grain::DSP::FormantFilter in_place_filter;
@@ -124,9 +120,10 @@ TEST_CASE("FormantFilter supports block processing", "[DSP][FormantFilter]")
     }
 }
 
-
-TEST_CASE("FormantFilter rejects invalid configuration transactionally", "[DSP][FormantFilter]")
-{
+TEST_CASE(
+    "FormantFilter rejects invalid configuration transactionally",
+    "[DSP][FormantFilter]"
+) {
     Grain::DSP::FormantFilter filter;
 
     const std::array<Grain::DSP::Formant, 1> validFormants = {{
@@ -145,6 +142,29 @@ TEST_CASE("FormantFilter rejects invalid configuration transactionally", "[DSP][
 
     REQUIRE(filter.configure(48000.0f, {}) == Grain::Result::InvalidArgument);
     REQUIRE(filter.formantCount() == 1);
+}
+
+TEST_CASE(
+    "FormantFilter updates formants without resetting state",
+    "[DSP][FormantFilter]"
+) {
+    DSP::FormantFilter filter;
+
+    const std::array<DSP::Formant, 2> initial_formants{{
+        {800.0F, 100.0F, 0.0F},
+        {1200.0F, 120.0F, -3.0F}
+    }};
+
+    REQUIRE(filter.configure(48000.0F, initial_formants) == Grain::Result::Success);
+
+    const std::array<DSP::Formant, 2> updated_formants{{
+        {500.0F, 100.0F, 0.0F},
+        {1800.0F, 120.0F, -3.0F}
+    }};
+
+    REQUIRE(filter.setFormants(updated_formants) == Grain::Result::Success);
+
+    REQUIRE(filter.formantCount() == 2);
 }
 
 } // namespace Grain::DSPTests

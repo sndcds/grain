@@ -65,20 +65,106 @@ int main() {
                 }}
             },
             {
+                {"id", "formant"},
+                {"type", "FormantFilter"},
+                {"parameters", {
+                    {"mixMode", "Unipolar"},
+                    {"frequencyShiftDepth", 12.0},
+                    {"formantSets", Grain::json::array({
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 500.0},
+                                    {"bandwidthCents", 120.0},
+                                    {"gainDB", 0.0}
+                                },
+                                {
+                                    {"frequency", 1500.0},
+                                    {"bandwidthCents", 140.0},
+                                    {"gainDB", -3.0}
+                                },
+                                {
+                                    {"frequency", 2500.0},
+                                    {"bandwidthCents", 160.0},
+                                    {"gainDB", -6.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 400.0},
+                                    {"bandwidthCents", 120.0},
+                                    {"gainDB", 0.0}
+                                },
+                                {
+                                    {"frequency", 1200.0},
+                                    {"bandwidthCents", 140.0},
+                                    {"gainDB", -3.0}
+                                },
+                                {
+                                    {"frequency", 2600.0},
+                                    {"bandwidthCents", 160.0},
+                                    {"gainDB", -6.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 300.0},
+                                    {"bandwidthCents", 120.0},
+                                    {"gainDB", 0.0}
+                                },
+                                {
+                                    {"frequency", 900.0},
+                                    {"bandwidthCents", 140.0},
+                                    {"gainDB", -3.0}
+                                },
+                                {
+                                    {"frequency", 2300.0},
+                                    {"bandwidthCents", 160.0},
+                                    {"gainDB", -6.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 600.0},
+                                    {"bandwidthCents", 120.0},
+                                    {"gainDB", 0.0}
+                                },
+                                {
+                                    {"frequency", 1800.0},
+                                    {"bandwidthCents", 140.0},
+                                    {"gainDB", -3.0}
+                                },
+                                {
+                                    {"frequency", 2800.0},
+                                    {"bandwidthCents", 160.0},
+                                    {"gainDB", -6.0}
+                                }
+                            })}
+                        }
+                    })}
+                }}
+            },
+            {
                 {"id", "filter"},
                 {"type", "BiquadFilter"},
                 {"parameters", {
                     {"type", "LowPass"},
-                    {"frequency", 1200.0},
-                    {"q", 3.70710678},
-                    {"frequencyModulationDepth", 36.0}
+                    {"frequency", 8000.0},
+                    {"q", 0.70710678},
+                    {"frequencyModulationDepth", 1.0}
                 }}
             },
             {
                 {"id", "lfo"},
                 {"type", "LFO"},
                 {"parameters", {
-                    {"frequency", 3.0}
+                    {"frequency", 30.1}
                 }}
             },
             {
@@ -126,6 +212,16 @@ int main() {
                     {"connector", "Audio"}
                 }},
                 {"to", {
+                    {"node", "formant"},
+                    {"connector", "Audio"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "formant"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
                     {"node", "filter"},
                     {"connector", "Audio"}
                 }}
@@ -168,6 +264,16 @@ int main() {
                 {"to", {
                     {"node", "filter"},
                     {"connector", "Frequency"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "lfo"},
+                    {"connector", "Control"}
+                }},
+                {"to", {
+                    {"node", "formant"},
+                    {"connector", "Set Mix"}
                 }}
             },
             {

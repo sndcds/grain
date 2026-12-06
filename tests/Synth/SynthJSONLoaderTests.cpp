@@ -115,3 +115,113 @@ TEST_CASE("SynthJSONLoader rejects unknown node types", "[Synth][JSON]") {
     CHECK_FALSE(load_result.isSuccess());
     CHECK(load_result.error == SynthJSONLoadError::UnknownNodeType);
 }
+
+TEST_CASE("SynthJSONLoader loads FormantFilterNode", "[Synth][JSON]") {
+    SynthBuilder synth;
+    SynthJSONLoader loader{synth};
+
+    const Grain::json document = {
+        {"version", 1},
+        {"nodes", Grain::json::array({
+            {
+                {"id", "oscillator"},
+                {"type", "SineOscillator"},
+                {"parameters", {
+                    {"frequency", 220.0},
+                    {"amplitude", 0.5}
+                }}
+            },
+            {
+                {"id", "formant"},
+                {"type", "FormantFilter"},
+                {"parameters", {
+                    {"mixMode", "Unipolar"},
+                    {"frequencyShiftDepth", 12.0},
+                    {"formantSets", Grain::json::array({
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 500.0},
+                                    {"bandwidthCents", 100.0},
+                                    {"gainDB", 0.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 600.0},
+                                    {"bandwidthCents", 100.0},
+                                    {"gainDB", 0.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 700.0},
+                                    {"bandwidthCents", 100.0},
+                                    {"gainDB", 0.0}
+                                }
+                            })}
+                        },
+                        {
+                            {"formants", Grain::json::array({
+                                {
+                                    {"frequency", 800.0},
+                                    {"bandwidthCents", 100.0},
+                                    {"gainDB", 0.0}
+                                }
+                            })}
+                        }
+                    })}
+                }}
+            },
+            {
+                {"id", "gain"},
+                {"type", "Gain"}
+            }
+        })},
+        {"connections", Grain::json::array({
+            {
+                {"from", {
+                    {"node", "oscillator"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
+                    {"node", "formant"},
+                    {"connector", "Audio"}
+                }}
+            },
+            {
+                {"from", {
+                    {"node", "formant"},
+                    {"connector", "Audio"}
+                }},
+                {"to", {
+                    {"node", "gain"},
+                    {"connector", "Audio"}
+                }}
+            }
+        })},
+        {"output", {
+            {"node", "gain"},
+            {"connector", "Audio"}
+        }}
+    };
+
+    const AudioProcessContext context{
+        .sample_rate = 48000.0,
+        .maximum_block_size = 128,
+        .channel_count = 2
+    };
+
+    const SynthJSONLoadResult result = loader.load(
+        Grain::JSONAccessor{document},
+        context
+    );
+
+    REQUIRE(result.isSuccess());
+
+    REQUIRE(synth.isBuilt());
+}

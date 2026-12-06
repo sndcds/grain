@@ -28,15 +28,15 @@ public:
         std::span<const Formant> formants
     ) noexcept -> Result;
 
+    [[nodiscard]] auto setFormants(std::span<const Formant> formants) noexcept -> Result;
+
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto formantCount() const noexcept -> std::size_t;
+    [[nodiscard]] auto formantCount() const noexcept -> std::size_t;
 
 private:
     std::array<BandPassFilter, kMaxFormantCount> filters_;

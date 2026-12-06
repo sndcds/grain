@@ -354,6 +354,7 @@ target_sources(
         src/Synth/ADSREnvelopeNode.cpp
         src/Synth/LFONode.cpp
         src/Synth/BiquadFilterNode.cpp
+        src/Synth/FormantFilterNode.cpp
 
         external/mixbox/mixbox.cpp
 
@@ -531,6 +532,7 @@ target_sources(
         include/grain/Synth/SynthBuilder.hpp
         include/grain/Synth/SynthNodeFactory.hpp
         include/grain/Synth/SynthJSONLoader.hpp
+        include/grain/Synth/FormantFilterNode.hpp
 )
 
 

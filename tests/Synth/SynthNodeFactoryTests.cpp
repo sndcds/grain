@@ -258,3 +258,21 @@ TEST_CASE(
 
     REQUIRE_FALSE(envelope.configure(Grain::JSONAccessor{parameters}));
 }
+
+TEST_CASE(
+    "SynthNodeFactory creates FormantFilterNode",
+    "[Synth][Node]"
+) {
+    SynthBuilder synth;
+
+    const SynthNodeHandleVariant result =
+        SynthNodeFactory::create(synth, "FormantFilter");
+
+    REQUIRE(std::holds_alternative<SynthNodeHandle<FormantFilterNode>>(result));
+
+    const auto& node =
+        std::get<SynthNodeHandle<FormantFilterNode>>(result);
+
+    REQUIRE(node);
+    REQUIRE(node->name() == "FormantFilter");
+}
