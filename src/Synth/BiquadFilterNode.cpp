@@ -93,6 +93,7 @@ auto BiquadFilterNode::setFrequency(float frequency) noexcept -> bool {
 
     parameters_dirty_ = true;
     frequency_ = frequency;
+
     return true;
 }
 
@@ -103,6 +104,7 @@ auto BiquadFilterNode::setQ(float q) noexcept -> bool {
 
     parameters_dirty_ = true;
     q_ = q;
+
     return true;
 }
 
@@ -114,18 +116,21 @@ auto BiquadFilterNode::setGainDB(float gain_db) noexcept -> bool {
 
     parameters_dirty_ = true;
     gain_db_ = gain_db;
+
     return true;
 }
 
 auto BiquadFilterNode::setFrequencyModulationDepth(
     float semitones
-) noexcept -> bool {
+) noexcept -> bool
+{
     if (!std::isfinite(semitones) || semitones < 0.0F) {
         return false;
     }
 
     parameters_dirty_ = true;
     frequency_modulation_depth_ = semitones;
+
     return true;
 }
 
@@ -136,18 +141,18 @@ auto BiquadFilterNode::setQModulationDepth(float depth) noexcept -> bool {
 
     parameters_dirty_ = true;
     q_modulation_depth_ = depth;
+
     return true;
 }
 
-auto BiquadFilterNode::setGainModulationDepth(
-    float decibels
-) noexcept -> bool {
+auto BiquadFilterNode::setGainModulationDepth(float decibels) noexcept -> bool {
     if (!std::isfinite(decibels) || decibels < 0.0F) {
         return false;
     }
 
     parameters_dirty_ = true;
     gain_modulation_depth_ = decibels;
+
     return true;
 }
 
@@ -177,7 +182,8 @@ auto BiquadFilterNode::gainModulationDepth() const noexcept -> float {
 
 auto BiquadFilterNode::configure(
     const JSONAccessor& parameters
-) -> bool {
+) -> bool
+{
     if (!parameters.isObject()) {
         return false;
     }
@@ -262,7 +268,8 @@ auto BiquadFilterNode::configure(
 
 auto BiquadFilterNode::prepare(
     const AudioProcessContext& context
-) -> bool {
+) -> bool
+{
     if (!context.isValid() ||
         !std::isfinite(context.sample_rate) ||
         !inputs_[0].isValid() ||
@@ -330,7 +337,8 @@ auto BiquadFilterNode::modulationValue(
 
 auto BiquadFilterNode::process(
     const AudioNodeContext& context
-) noexcept -> void {
+) noexcept -> void
+{
     if (!prepared_ ||
         context.inputs.empty() ||
         context.outputs.empty()) {
@@ -427,7 +435,8 @@ auto BiquadFilterNode::process(
     if (!modulated && parameters_dirty_) {
         for (std::size_t channel_index = 0;
              channel_index < channel_count;
-             ++channel_index) {
+             ++channel_index
+        ) {
             static_cast<void>(filters_[channel_index].setParameters(
                 frequency_,
                 q_,

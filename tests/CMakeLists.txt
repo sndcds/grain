@@ -72,6 +72,7 @@ add_executable(
         Synth/SynthNodeFactoryTests.cpp
         Synth/SynthJSONLoaderTests.cpp
         Synth/FormantFilterNodeTests.cpp
+        Synth/LadderFilterNodeTests.cpp
 )
 
 target_link_libraries(

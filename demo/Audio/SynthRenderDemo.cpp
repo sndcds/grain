@@ -1,4 +1,3 @@
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -9,8 +8,15 @@
 
 #include "../../include/Grain.hpp"
 
-int main() {
+int main(int argc, char* argv[]) {
     using namespace Grain::Synth;
+
+    if (argc < 2) {
+        std::fprintf(stderr, "Usage: SynthRenderDemo <synth-json-file>\n");
+        return 1;
+    }
+
+    const Grain::String json_file_path{argv[1]};
 
     //--------------------------------------------------------------------------
     //  Audio configuration
@@ -47,256 +53,26 @@ int main() {
         return 1;
     }
 
-    //--------------------------------------------------------------------------
-    //  Define the synth using JSON
-    //--------------------------------------------------------------------------
+    //------------------------------------------------------------------------------
+    //  Load the synth definition from JSON
+    //------------------------------------------------------------------------------
 
-    const Grain::json synth_document = {
-        {"version", 1},
+    Grain::JSONWalker json_walker;
 
-        {"nodes", {
-            {
-                {"id", "oscillator"},
-                {"type", "SawtoothOscillator"},
-                {"parameters", {
-                    {"frequency", 110.0},
-                    {"amplitude", 0.5},
-                    {"vibratoDepth", 12.0}
-                }}
-            },
-            {
-                {"id", "formant"},
-                {"type", "FormantFilter"},
-                {"parameters", {
-                    {"mixMode", "Unipolar"},
-                    {"frequencyShiftDepth", 12.0},
-                    {"formantSets", Grain::json::array({
-                        {
-                            {"formants", Grain::json::array({
-                                {
-                                    {"frequency", 500.0},
-                                    {"bandwidthCents", 120.0},
-                                    {"gainDB", 0.0}
-                                },
-                                {
-                                    {"frequency", 1500.0},
-                                    {"bandwidthCents", 140.0},
-                                    {"gainDB", -3.0}
-                                },
-                                {
-                                    {"frequency", 2500.0},
-                                    {"bandwidthCents", 160.0},
-                                    {"gainDB", -6.0}
-                                }
-                            })}
-                        },
-                        {
-                            {"formants", Grain::json::array({
-                                {
-                                    {"frequency", 400.0},
-                                    {"bandwidthCents", 120.0},
-                                    {"gainDB", 0.0}
-                                },
-                                {
-                                    {"frequency", 1200.0},
-                                    {"bandwidthCents", 140.0},
-                                    {"gainDB", -3.0}
-                                },
-                                {
-                                    {"frequency", 2600.0},
-                                    {"bandwidthCents", 160.0},
-                                    {"gainDB", -6.0}
-                                }
-                            })}
-                        },
-                        {
-                            {"formants", Grain::json::array({
-                                {
-                                    {"frequency", 300.0},
-                                    {"bandwidthCents", 120.0},
-                                    {"gainDB", 0.0}
-                                },
-                                {
-                                    {"frequency", 900.0},
-                                    {"bandwidthCents", 140.0},
-                                    {"gainDB", -3.0}
-                                },
-                                {
-                                    {"frequency", 2300.0},
-                                    {"bandwidthCents", 160.0},
-                                    {"gainDB", -6.0}
-                                }
-                            })}
-                        },
-                        {
-                            {"formants", Grain::json::array({
-                                {
-                                    {"frequency", 600.0},
-                                    {"bandwidthCents", 120.0},
-                                    {"gainDB", 0.0}
-                                },
-                                {
-                                    {"frequency", 1800.0},
-                                    {"bandwidthCents", 140.0},
-                                    {"gainDB", -3.0}
-                                },
-                                {
-                                    {"frequency", 2800.0},
-                                    {"bandwidthCents", 160.0},
-                                    {"gainDB", -6.0}
-                                }
-                            })}
-                        }
-                    })}
-                }}
-            },
-            {
-                {"id", "filter"},
-                {"type", "BiquadFilter"},
-                {"parameters", {
-                    {"type", "LowPass"},
-                    {"frequency", 8000.0},
-                    {"q", 0.70710678},
-                    {"frequencyModulationDepth", 1.0}
-                }}
-            },
-            {
-                {"id", "lfo"},
-                {"type", "LFO"},
-                {"parameters", {
-                    {"frequency", 0.06}
-                }}
-            },
-            {
-                {"id", "modulation_gain"},
-                {"type", "Gain"},
-                {"parameters", {
-                    {"gain", 1.0}
-                }}
-            },
-            {
-                {"id", "envelope"},
-                {"type", "ADSR"},
-                {"parameters", {
-                    {"useDelay", true},
-                    {"useAttack", true},
-                    {"useHold", true},
-                    {"useSustain", true},
-                    {"useRelease", true},
-                    {"attackConvex", true},
-                    {"delay", 0.1},
-                    {"attack", 0.8},
-                    {"hold", 0.2},
-                    {"decay", 0.8},
-                    {"sustain", 0.75},
-                    {"sustainDuration", 2.0},
-                    {"release", 1.1},
-                    {"fadeIn", 0.02},
-                    {"fadeOut", 0.05},
-                    {"attackExponent", 10.0}
-                }}
-            },
-            {
-                {"id", "envelope_gain"},
-                {"type", "Gain"},
-                {"parameters", {
-                    {"gain", 1.0}
-                }}
-            }
-        }},
+    if (!json_walker.loadFromFile(json_file_path)) {
+        std::fprintf(
+            stderr,
+            "Failed to load synth-example.json: %s\n",
+            json_walker.lastError().c_str()
+        );
+        return 1;
+    }
 
-        {"connections", {
-            {
-                {"from", {
-                    {"node", "oscillator"},
-                    {"connector", "Audio"}
-                }},
-                {"to", {
-                    {"node", "formant"},
-                    {"connector", "Audio"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "formant"},
-                    {"connector", "Audio"}
-                }},
-                {"to", {
-                    {"node", "filter"},
-                    {"connector", "Audio"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "filter"},
-                    {"connector", "Audio"}
-                }},
-                {"to", {
-                    {"node", "modulation_gain"},
-                    {"connector", "Audio"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "modulation_gain"},
-                    {"connector", "Audio"}
-                }},
-                {"to", {
-                    {"node", "envelope_gain"},
-                    {"connector", "Audio"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "lfo"},
-                    {"connector", "Control"}
-                }},
-                {"to", {
-                    {"node", "oscillator"},
-                    {"connector", "Vibrato"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "lfo"},
-                    {"connector", "Control"}
-                }},
-                {"to", {
-                    {"node", "filter"},
-                    {"connector", "Frequency"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "lfo"},
-                    {"connector", "Control"}
-                }},
-                {"to", {
-                    {"node", "formant"},
-                    {"connector", "Set Mix"}
-                }}
-            },
-            {
-                {"from", {
-                    {"node", "envelope"},
-                    {"connector", "Envelope"}
-                }},
-                {"to", {
-                    {"node", "envelope_gain"},
-                    {"connector", "Gain"}
-                }}
-            }
-        }},
+    const Grain::JSONAccessor synth_document{json_walker.jsonRoot()};
 
-        {"output", {
-            {"node", "envelope_gain"},
-            {"connector", "Audio"}
-        }}
-    };
-
-    //--------------------------------------------------------------------------
+    //------------------------------------------------------------------------------
     //  Build the synth from JSON
-    //--------------------------------------------------------------------------
+    //------------------------------------------------------------------------------
 
     const AudioProcessContext process_context{
         .sample_rate = static_cast<double>(sample_rate),
@@ -308,7 +84,7 @@ int main() {
     SynthJSONLoader loader{synth};
 
     const SynthJSONLoadResult load_result = loader.load(
-        Grain::JSONAccessor{synth_document},
+        synth_document,
         process_context
     );
 

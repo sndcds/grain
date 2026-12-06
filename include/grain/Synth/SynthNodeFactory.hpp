@@ -9,6 +9,7 @@
 #include <grain/Synth/SawtoothOscillatorNode.hpp>
 #include <grain/Synth/SineOscillatorNode.hpp>
 #include <grain/Synth/FormantFilterNode.hpp>
+#include <grain/Synth/LadderFilterNode.hpp>
 
 #include <string_view>
 #include <variant>
@@ -23,7 +24,8 @@ using SynthNodeHandleVariant = std::variant<
     SynthNodeHandle<GainNode>,
     SynthNodeHandle<ADSREnvelopeNode>,
     SynthNodeHandle<LFONode>,
-    SynthNodeHandle<FormantFilterNode>
+    SynthNodeHandle<FormantFilterNode>,
+    SynthNodeHandle<LadderFilterNode>
 >;
 
 class SynthNodeFactory {
@@ -58,6 +60,10 @@ public:
 
         if (type == "FormantFilter") {
             return synth.add<FormantFilterNode>();
+        }
+
+        if (type == "LadderFilter") {
+            return synth.add<LadderFilterNode>();
         }
 
         return std::monostate{};

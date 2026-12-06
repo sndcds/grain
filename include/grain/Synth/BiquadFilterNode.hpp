@@ -33,13 +33,9 @@ public:
     [[nodiscard]] auto setQ(float q) noexcept -> bool;
     [[nodiscard]] auto setGainDB(float gain_db) noexcept -> bool;
 
-    [[nodiscard]] auto setFrequencyModulationDepth(float semitones) noexcept
-        -> bool;
-
+    [[nodiscard]] auto setFrequencyModulationDepth(float semitones) noexcept -> bool;
     [[nodiscard]] auto setQModulationDepth(float depth) noexcept -> bool;
-
-    [[nodiscard]] auto setGainModulationDepth(float decibels) noexcept
-        -> bool;
+    [[nodiscard]] auto setGainModulationDepth(float decibels) noexcept -> bool;
 
     [[nodiscard]] auto frequency() const noexcept -> float;
     [[nodiscard]] auto q() const noexcept -> float;

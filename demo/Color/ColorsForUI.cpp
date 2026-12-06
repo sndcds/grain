@@ -1,4 +1,3 @@
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -308,11 +307,9 @@ auto main() -> int {
     );
 
     if (result != Grain::ImageIO::Error::None) {
-
         std::cerr << "Could not save color_for_ui.png\n";
     }
     else {
-
         std::cout << "Saved color_for_ui.png\n";
     }
 

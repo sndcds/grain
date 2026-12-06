@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "oscillator",
+      "type": "SawtoothOscillator",
+      "parameters": {
+        "frequency": 55.0,
+        "amplitude": 0.8,
+        "vibratoDepth": 0.0
+      }
+    },
+    {
+      "id": "formant",
+      "type": "FormantFilter",
+      "parameters": {
+        "mixMode": "Unipolar",
+        "frequencyShiftDepth": 12.0,
+        "formantSets": [
+          {
+            "formants": [
+              { "frequency": 500.0, "bandwidthCents": 120.0, "gainDB": 0.0 },
+              { "frequency": 1500.0, "bandwidthCents": 140.0, "gainDB": -3.0 },
+              { "frequency": 2500.0, "bandwidthCents": 160.0, "gainDB": -6.0 }
+            ]
+          },
+          {
+            "formants": [
+              { "frequency": 400.0, "bandwidthCents": 120.0, "gainDB": 0.0 },
+              { "frequency": 1200.0, "bandwidthCents": 140.0, "gainDB": -3.0 },
+              { "frequency": 2600.0, "bandwidthCents": 160.0, "gainDB": -6.0 }
+            ]
+          },
+          {
+            "formants": [
+              { "frequency": 300.0, "bandwidthCents": 120.0, "gainDB": 0.0 },
+              { "frequency": 900.0, "bandwidthCents": 140.0, "gainDB": -3.0 },
+              { "frequency": 2300.0, "bandwidthCents": 160.0, "gainDB": -6.0 }
+            ]
+          },
+          {
+            "formants": [
+              { "frequency": 600.0, "bandwidthCents": 120.0, "gainDB": 0.0 },
+              { "frequency": 1800.0, "bandwidthCents": 140.0, "gainDB": -3.0 },
+              { "frequency": 2800.0, "bandwidthCents": 160.0, "gainDB": -6.0 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "filter",
+      "type": "BiquadFilter",
+      "parameters": {
+        "type": "LowPass",
+        "frequency": 8000.0,
+        "q": 0.70710678,
+        "frequencyModulationDepth": 1.0
+      }
+    },
+    {
+      "id": "ladder-filter",
+      "type": "LadderFilter",
+      "parameters": {
+        "frequency": 500.0,
+        "resonance": 0.9,
+        "drive": 0.5,
+        "frequencyModulationDepth": 48.0,
+        "resonanceModulationDepth": 0.5,
+        "driveModulationDepth": 1.0
+      }
+    },
+    {
+      "id": "lfo",
+      "type": "LFO",
+      "parameters": {
+        "frequency": 0.06
+      }
+    },
+    {
+      "id": "modulation-gain",
+      "type": "Gain",
+      "parameters": {
+        "gain": 1.0
+      }
+    },
+    {
+      "id": "envelope",
+      "type": "ADSR",
+      "parameters": {
+        "oneShot": true,
+        "useDelay": true,
+        "useAttack": true,
+        "useHold": true,
+        "useSustain": true,
+        "useRelease": true,
+        "attackConvex": true,
+        "delay": 0.01,
+        "attack": 0.01,
+        "hold": 3.6,
+        "decay": 0.1,
+        "sustain": 0.75,
+        "sustainDuration": 2.0,
+        "release": 1.1,
+        "fadeIn": 0.02,
+        "fadeOut": 0.05,
+        "attackExponent": 5.0
+      }
+    },
+    {
+      "id": "filter-envelope",
+      "type": "ADSR",
+      "parameters": {
+        "oneShot": true,
+        "useSustain": false,
+        "decay": 4.1,
+        "release": 4.1,
+        "sustain": 0.0
+      }
+    },
+    {
+      "id": "envelope-gain",
+      "type": "Gain",
+      "parameters": {
+        "gain": 1.0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": { "node": "oscillator", "connector": "Audio" },
+      "to": { "node": "filter", "connector": "Audio" }
+    },
+    {
+      "from": { "node": "oscillator", "connector": "Audio" },
+      "to": { "node": "formant", "connector": "Audio" }
+    },
+    {
+      "from": { "node": "oscillator", "connector": "Audio" },
+      "to": { "node": "ladder-filter", "connector": "Audio" }
+    },
+    {
+      "from": { "node": "filter-envelope", "connector": "Envelope" },
+      "to": { "node": "ladder-filter", "connector": "Frequency" }
+    },
+    {
+      "from": { "node": "ladder-filter", "connector": "Audio" },
+      "to": { "node": "modulation-gain", "connector": "Audio" }
+    },
+    {
+      "from": { "node": "modulation-gain", "connector": "Audio" },
+      "to": { "node": "envelope-gain", "connector": "Audio" }
+    },
+    {
+      "from": { "node": "lfo", "connector": "Control" },
+      "to": { "node": "oscillator", "connector": "Vibrato" }
+    },
+    {
+      "from": { "node": "lfo", "connector": "Control" },
+      "to": { "node": "filter", "connector": "Frequency" }
+    },
+    {
+      "from": { "node": "lfo", "connector": "Control" },
+      "to": { "node": "formant", "connector": "Set Mix" }
+    },
+    {
+      "from": { "node": "envelope", "connector": "Envelope" },
+      "to": { "node": "envelope-gain", "connector": "Gain" }
+    }
+  ],
+  "output": {
+    "node": "envelope-gain",
+    "connector": "Audio"
+  }
+}
