@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/DSP/Filter.hpp>
@@ -21,8 +20,7 @@ public:
 
     MultiTapDelay() noexcept = default;
 
-    [[nodiscard]]
-    auto configure(
+    [[nodiscard]] auto configure(
         float sample_rate,
         const DelayTap* taps,
         std::size_t tap_count
@@ -30,22 +28,17 @@ public:
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setTap(std::size_t index, DelayTap tap) noexcept -> Result;
+    [[nodiscard]] auto setTap(std::size_t index, DelayTap tap) noexcept -> Result;
 
-    [[nodiscard]]
-    auto tapCount() const noexcept -> std::size_t;
+    [[nodiscard]] auto tapCount() const noexcept -> std::size_t;
 
-    [[nodiscard]]
-    auto tap(std::size_t index) const noexcept -> DelayTap;
+    [[nodiscard]] auto tap(std::size_t index) const noexcept -> DelayTap;
 
-    [[nodiscard]]
-    auto sampleRate() const noexcept -> float;
+    [[nodiscard]] auto sampleRate() const noexcept -> float;
 
 private:
     struct TapState {

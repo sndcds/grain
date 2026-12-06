@@ -18,24 +18,19 @@ public:
      * delay_time is specified in seconds.
      * The delay line is allocated during configuration, never during processing.
      */
-    [[nodiscard]]
-    auto configure(float sample_rate, float delay_time) noexcept -> Result;
+    [[nodiscard]] auto configure(float sample_rate, float delay_time)
+        noexcept -> Result;
 
     using Filter::process;
 
-    [[nodiscard]]
-    auto process(float input) noexcept -> float override;
+    [[nodiscard]] auto process(float input) noexcept -> float override;
 
     void reset() noexcept override;
 
-    [[nodiscard]]
-    auto setDelayTime(float delay_time) noexcept -> Result;
+    [[nodiscard]] auto setDelayTime(float delay_time) noexcept -> Result;
 
-    [[nodiscard]]
-    auto delaySamples() const noexcept -> uint32_t;
-
-    [[nodiscard]]
-    auto delayTime() const noexcept -> float;
+    [[nodiscard]] auto delaySamples() const noexcept -> uint32_t;
+    [[nodiscard]] auto delayTime() const noexcept -> float;
 
 private:
     std::vector<float> delay_line_;
