@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "osc1",
+      "type": "SawtoothOscillator",
+      "parameters": {
+        "frequency": 55.0
+      }
+    },
+    {
+      "id": "mixer",
+      "type": "Mixer",
+      "parameters": {
+        "level1": 1.0,
+        "level2": 0.7
+      }
+    },
+    {
+      "id": "filter",
+      "type": "LadderFilter",
+      "parameters": {
+        "frequency": 500.0,
+        "frequencyModulationDepth": 48.0
+      }
+    },
+    {
+      "id": "amp",
+      "type": "Gain",
+      "parameters": {
+        "gain": 1.0
+      }
+    },
+    {
+      "id": "delay1",
+      "type": "Delay",
+      "parameters": {
+        "delayTime": 0.1,
+        "maximumDelayTime": 0.25,
+        "interpolation": "linear"
+      }
+    },
+    {
+      "id": "lfo1",
+      "type": "LFO",
+      "parameters": {
+        "frequency": 0.06
+      }
+    },
+    {
+      "id": "lfo2",
+      "type": "LFO",
+      "parameters": {
+        "frequency": 0.12
+      }
+    },
+    {
+      "id": "env1",
+      "type": "ADSR",
+      "parameters": {
+        "oneShot": true,
+        "decay": 3
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": {
+        "node": "osc1",
+        "connector": "Audio"
+      },
+      "to": {
+        "node": "mixer",
+        "connector": "Channel1"
+      }
+    },
+    {
+      "from": {
+        "node": "mixer",
+        "connector": "Audio"
+      },
+      "to": {
+        "node": "filter",
+        "connector": "Audio"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "connector": "Audio"
+      },
+      "to": {
+        "node": "amp",
+        "connector": "Audio"
+      }
+    },
+    {
+      "from": {
+        "node": "filter",
+        "connector": "Audio"
+      },
+      "to": {
+        "node": "delay1",
+        "connector": "Audio"
+      }
+    },
+    {
+      "from": {
+        "node": "delay1",
+        "connector": "Audio"
+      },
+      "to": {
+        "node": "mixer",
+        "connector": "Channel2"
+      }
+    },
+    {
+      "from": {
+        "node": "lfo1",
+        "connector": "Control"
+      },
+      "to": {
+        "node": "osc1",
+        "connector": "Vibrato"
+      }
+    },
+    {
+      "from": {
+        "node": "env1",
+        "connector": "Envelope"
+      },
+      "to": {
+        "node": "filter",
+        "connector": "Frequency"
+      }
+    },
+    {
+      "from": {
+        "node": "env1",
+        "connector": "Envelope"
+      },
+      "to": {
+        "node": "amp",
+        "connector": "Gain"
+      }
+    },
+    {
+      "from": {
+        "node": "lfo2",
+        "connector": "Control"
+      },
+      "to": {
+        "node": "delay1",
+        "connector": "Time"
+      }
+    }
+  ],
+  "output": {
+    "node": "amp",
+    "connector": "Audio"
+  }
+}
