@@ -18,7 +18,7 @@ x   │── Circle.hpp
     │   └── ValueGrid.hpp
 x   │── Delaunay.hpp
     │── Dimension.hpp
-    │── PoissonDisc.hpp
+x   │── PoissonDisc.hpp
     │── PosRect.hpp
     │── Ring.hpp
 x   │── Superellipse.hpp
@@ -96,12 +96,12 @@ x   └── PSQL.hpp
     ├── DBaseFile.hpp
     └── PostgreSQL.hpp
 ├── Extern
-    ├── nlohmann
+x   ├── nlohmann
     │   ├── json.hpp
     │   └── json_fwd.hpp
-    ├── qrcodegen.hpp
-    ├── tinyxml2.h
-    └── toml.hpp
+x   ├── qrcodegen.hpp
+x   ├── tinyxml2.h
+x   └── toml.hpp
 ├── File
     ├── File.hpp
     ├── PolygonsFile.hpp

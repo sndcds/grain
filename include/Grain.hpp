@@ -70,7 +70,7 @@
 #include "grain/Geometry/Delaunay.hpp"
 #include "grain/Geometry/PoissonDisc.hpp"
 #include "grain/Geometry/PoissonDiscDensity.hpp"
-
+#include "grain/Geometry/TreeMap.hpp"
 
 #include "grain/Database/PSQL.hpp"
 

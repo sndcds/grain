@@ -290,6 +290,7 @@ target_sources(
         src/Geometry/CatmullRomCurve.cpp
         src/Geometry/Delaunay.cpp
         src/Geometry/PoissonDisc.cpp
+        src/Geometry/TreeMap.cpp
 
         src/Color/Color.cpp
         src/Color/HSVColor.cpp
@@ -436,6 +437,7 @@ target_sources(
         include/grain/Geometry/Delaunay.hpp
         include/grain/Geometry/PoissonDisc.hpp
         include/grain/Geometry/PoissonDiscDensity.hpp
+        include/grain/Geometry/TreeMap.hpp
 
         include/grain/String/String.hpp
         include/grain/String/StringUtf8.hpp

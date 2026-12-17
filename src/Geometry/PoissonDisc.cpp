@@ -1,4 +1,3 @@
-
 #include <grain/Geometry/PoissonDisc.hpp>
 #include <grain/Geometry/PoissonDiscDensity.hpp>
 

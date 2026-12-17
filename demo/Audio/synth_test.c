@@ -307,15 +307,14 @@ static void gain_process_block(
 }
 
 
-/* ---------------------------------------------------------
-   Synth renderer
-
-   Three execution stages:
-
-   1. Generate independent full-block signals.
-   2. Process feedback region in smaller segments.
-   3. Process the completed output block.
-   --------------------------------------------------------- */
+//------------------------------------------------------------------------------
+//  Synth renderer
+//
+//  Three execution stages:
+//   1. Generate independent full-block signals.
+//   2. Process feedback region in smaller segments.
+//   3. Process the completed output block.
+//------------------------------------------------------------------------------
 
 static void synth_render(
     SynthState *state,
@@ -341,9 +340,9 @@ static void synth_render(
             block_count = HOST_BLOCK_SIZE;
         }
 
-        /* ---------------------------------------------
-           Stage 1: independent full-block processing
-           --------------------------------------------- */
+        //----------------------------------------------------------------------
+        //  Stage 1: independent full-block processing
+        //----------------------------------------------------------------------
 
         lfo_process_block(
             &state->lfo,
@@ -370,11 +369,11 @@ static void synth_render(
             block_count
         );
 
-        /* ---------------------------------------------
-           Stage 2: feedback region
-
-           Segment size is limited by the delay length.
-           --------------------------------------------- */
+        //----------------------------------------------------------------------
+        //  Stage 2: feedback region
+        //
+        //  Segment size is limited by the delay length.
+        //----------------------------------------------------------------------
 
         size_t region_offset = 0;
 
