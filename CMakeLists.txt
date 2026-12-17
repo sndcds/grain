@@ -426,7 +426,9 @@ target_sources(
         include/grain/Geometry/Circle.hpp
         include/grain/Geometry/Superellipse.hpp
         include/grain/Geometry/CatmullRomCurve.hpp
+        include/grain/Geometry/Line.hpp
         include/grain/Geometry/Rect.hpp
+        include/grain/Geometry/Triangle.hpp
         include/grain/Geometry/Size.hpp
         include/grain/Geometry/Bounds.hpp
         include/grain/Geometry/RemapRect.hpp

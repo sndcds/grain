@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <utility>
 
 
 namespace Grain {
@@ -13,12 +15,19 @@ void TreeMap::addRect(const char* label, double area) {
         return;
     }
 
+    const double new_total_area = total_area_ + area;
+
+    // Reject values that would overflow the accumulated total.
+    if (!std::isfinite(new_total_area)) {
+        return;
+    }
+
     TreeMapRect rect;
     rect.label = label;
     rect.area = area;
 
     rects_.push_back(std::move(rect));
-    total_area_ += area;
+    total_area_ = new_total_area;
 }
 
 
@@ -29,18 +38,35 @@ void TreeMap::clear() {
 
 
 void TreeMap::layout(const Rectd& bounds, double padding) {
-    if (rects_.empty() || total_area_ <= 0.0) {
+    // Clear previous geometry even when the new bounds are invalid.
+    for (auto& rect : rects_) {
+        rect.normalized_area = 0.0;
+        rect.rect = {};
+    }
+
+    if (rects_.empty() ||
+        !std::isfinite(total_area_) ||
+        total_area_ <= 0.0) {
+        return;
+    }
+
+    if (!std::isfinite(bounds.x) ||
+        !std::isfinite(bounds.y) ||
+        !std::isfinite(bounds.width) ||
+        !std::isfinite(bounds.height) ||
+        bounds.width <= 0.0 ||
+        bounds.height <= 0.0) {
+        return;
+    }
+
+    const double bounds_area = bounds.area();
+
+    if (!std::isfinite(bounds_area) || bounds_area <= 0.0) {
         return;
     }
 
     if (!std::isfinite(padding) || padding < 0.0) {
         padding = 0.0;
-    }
-
-    const double bounds_area = std::abs(bounds.area());
-
-    if (!std::isfinite(bounds_area) || bounds_area <= 0.0) {
-        return;
     }
 
     std::stable_sort(
@@ -52,62 +78,64 @@ void TreeMap::layout(const Rectd& bounds, double padding) {
     );
 
     for (auto& rect : rects_) {
-        rect.normalized_area =
-            rect.area / total_area_ * bounds_area;
-
-        rect.rect = {};
+        rect.normalized_area = (rect.area / total_area_) * bounds_area;
     }
 
-    Rectd container = bounds;
+    Rectd remaining = bounds;
 
     std::vector<double> row;
     row.reserve(rects_.size());
 
-    int32_t start = 0;
+    std::size_t row_start = 0;
+    std::size_t index = 0;
 
-    for (int32_t i = 0; i < rectCount(); ++i) {
+    while (index < rects_.size()) {
+        const double next_area = rects_[index].normalized_area;
+
+        if (row.empty()) {
+            row.push_back(next_area);
+            ++index;
+            continue;
+        }
+
         const double side = std::min(
-            container.width,
-            container.height
+            remaining.width,
+            remaining.height
         );
-
-        const double next_area = rects_[i].normalized_area;
 
         row.push_back(next_area);
 
-        const bool is_last = i == rectCount() - 1;
+        const double candidate_ratio = calculateWorstRatio(row, side);
 
-        if (is_last ||
-            calculateWorstRatio(row, side) >
-            calculateWorstRatio(
-                [&]() {
-                    std::vector<double> previous(row.begin(), row.end() - 1);
-                    return previous;
-                }(),
-                side
-            )) {
+        row.pop_back();
 
-            row.pop_back();
+        const double current_ratio = calculateWorstRatio(row, side);
 
-            layoutRow(row, start, container, rects_);
-
+        if (candidate_ratio > current_ratio) {
+            // Commit the current row. Do not advance index: the candidate
+            // belongs to the next row and must be considered again there.
             double row_area = 0.0;
 
             for (double area : row) {
                 row_area += area;
             }
 
-            container = cutArea(container, row_area);
+            layoutRow(row, row_start, remaining, rects_, false);
+            remaining = cutArea(remaining, row_area);
 
-            start += static_cast<int32_t>(row.size());
-
+            row_start += row.size();
             row.clear();
-
-            if (is_last) {
-                row.push_back(next_area);
-                layoutRow(row, start, container, rects_);
-            }
+            continue;
         }
+
+        row.push_back(next_area);
+        ++index;
+    }
+
+    // The final row consumes the complete remaining bounds. This avoids
+    // leaving a thin residual strip due to floating-point rounding.
+    if (!row.empty()) {
+        layoutRow(row, row_start, remaining, rects_, true);
     }
 
     if (padding > 0.0) {
@@ -118,46 +146,50 @@ void TreeMap::layout(const Rectd& bounds, double padding) {
 }
 
 
-int32_t TreeMap::rectCount() const noexcept {
+auto TreeMap::rectCount() const noexcept -> int32_t {
     return static_cast<int32_t>(rects_.size());
 }
 
 
-const TreeMapRect& TreeMap::rectAt(int32_t index) const {
+auto TreeMap::rectAt(int32_t index) const -> const TreeMapRect& {
     if (index < 0 || index >= rectCount()) {
         throw std::out_of_range("TreeMap rectangle index out of range");
     }
 
-    return rects_[index];
+    return rects_[static_cast<std::size_t>(index)];
 }
 
 
-const std::vector<TreeMapRect>& TreeMap::rects() const noexcept {
+auto TreeMap::rects() const noexcept -> const std::vector<TreeMapRect>& {
     return rects_;
 }
 
 
-double TreeMap::totalArea() const noexcept {
+auto TreeMap::totalArea() const noexcept -> double {
     return total_area_;
 }
 
 
-double TreeMap::calculateWorstRatio(
+auto TreeMap::calculateWorstRatio(
     const std::vector<double>& row,
     double side
-) {
-    if (row.empty() || side <= 0.0) {
+) -> double {
+    if (row.empty() || !std::isfinite(side) || side <= 0.0) {
         return std::numeric_limits<double>::infinity();
     }
 
     double sum = 0.0;
-    double min_area = row.front();
-    double max_area = row.front();
+    double min_area = std::numeric_limits<double>::max();
+    double max_area = 0.0;
 
     for (double area : row) {
         sum += area;
         min_area = std::min(min_area, area);
         max_area = std::max(max_area, area);
+    }
+
+    if (sum <= 0.0 || min_area <= 0.0) {
+        return std::numeric_limits<double>::infinity();
     }
 
     const double sum_squared = sum * sum;
@@ -172,11 +204,14 @@ double TreeMap::calculateWorstRatio(
 
 void TreeMap::layoutRow(
     const std::vector<double>& row,
-    int32_t offset,
+    std::size_t offset,
     const Rectd& container,
-    std::vector<TreeMapRect>& rects
+    std::vector<TreeMapRect>& rects,
+    bool fill_container
 ) {
-    if (row.empty()) {
+    if (row.empty() ||
+        container.width <= 0.0 ||
+        container.height <= 0.0) {
         return;
     }
 
@@ -186,8 +221,7 @@ void TreeMap::layoutRow(
         row_area += area;
     }
 
-    const bool vertical_strip =
-        container.width >= container.height;
+    const bool vertical_strip = container.width >= container.height;
 
     const double side = vertical_strip
         ? container.height
@@ -197,28 +231,46 @@ void TreeMap::layoutRow(
         return;
     }
 
-    const double strip_width = row_area / side;
+    const double strip_extent = fill_container
+        ? (vertical_strip ? container.width : container.height)
+        : row_area / side;
+
+    if (strip_extent <= 0.0) {
+        return;
+    }
 
     double cursor = vertical_strip
         ? container.y
         : container.x;
 
-    for (int32_t i = 0; i < static_cast<int32_t>(row.size()); ++i) {
-        const double length = row[i] / strip_width;
+    const double end = vertical_strip
+        ? container.bottom()
+        : container.right();
+
+    for (std::size_t i = 0; i < row.size(); ++i) {
+        // Set the final edge explicitly so each strip closes without a
+        // floating-point gap or overlap.
+        const double length = i + 1 == row.size()
+            ? end - cursor
+            : row[i] / strip_extent;
 
         Rectd rect;
 
         if (vertical_strip) {
-            rect.x = container.x;
-            rect.y = cursor;
-            rect.width = strip_width;
-            rect.height = length;
+            rect = {
+                container.x,
+                cursor,
+                strip_extent,
+                length
+            };
         }
         else {
-            rect.x = cursor;
-            rect.y = container.y;
-            rect.width = length;
-            rect.height = strip_width;
+            rect = {
+                cursor,
+                container.y,
+                length,
+                strip_extent
+            };
         }
 
         rects[offset + i].rect = rect;
@@ -227,17 +279,17 @@ void TreeMap::layoutRow(
 }
 
 
-Rectd TreeMap::cutArea(
+auto TreeMap::cutArea(
     const Rectd& container,
     double area
-) {
+) -> Rectd {
     if (container.width >= container.height) {
         const double strip_width = area / container.height;
 
         return {
             container.x + strip_width,
             container.y,
-            container.width - strip_width,
+            std::max(0.0, container.width - strip_width),
             container.height
         };
     }
@@ -248,15 +300,15 @@ Rectd TreeMap::cutArea(
         container.x,
         container.y + strip_height,
         container.width,
-        container.height - strip_height
+        std::max(0.0, container.height - strip_height)
     };
 }
 
 
-Rectd TreeMap::applyPadding(
+auto TreeMap::applyPadding(
     const Rectd& rect,
     double padding
-) {
+) -> Rectd {
     const double horizontal_padding =
         std::min(padding, rect.width * 0.5);
 
@@ -266,8 +318,8 @@ Rectd TreeMap::applyPadding(
     return {
         rect.x + horizontal_padding,
         rect.y + vertical_padding,
-        rect.width - horizontal_padding * 2.0,
-        rect.height - vertical_padding * 2.0
+        std::max(0.0, rect.width - horizontal_padding * 2.0),
+        std::max(0.0, rect.height - vertical_padding * 2.0)
     };
 }
 
