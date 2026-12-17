@@ -25,6 +25,15 @@ public:
     [[nodiscard]] auto area() const noexcept -> double;
     [[nodiscard]] auto altitude(std::int16_t side_index) const noexcept -> double;
 
+    [[nodiscard]] auto isDegenerate() const noexcept -> bool;
+    [[nodiscard]] auto angle(std::int16_t vertex_index) const noexcept -> double;
+
+    [[nodiscard]] auto circumcenter() const noexcept -> Vec2d;
+    [[nodiscard]] auto circumradius() const noexcept -> double;
+
+    [[nodiscard]] auto incenter() const noexcept -> Vec2d;
+    [[nodiscard]] auto inradius() const noexcept -> double;
+
     [[nodiscard]] auto centroid() const noexcept -> Vec2<T>;
 
     // Positive distance offsets outward, independent of vertex winding.

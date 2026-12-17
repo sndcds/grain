@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 
 namespace Grain {
@@ -30,8 +31,6 @@ Triangle<T>::Triangle(
     points_[2] = p3;
 }
 
-
-// MARK: - Measurements
 
 template <typename T>
 auto Triangle<T>::sideLength(std::int16_t side_index) const noexcept -> double {
@@ -89,7 +88,162 @@ auto Triangle<T>::altitude(std::int16_t side_index) const noexcept -> double {
 }
 
 
-// MARK: - Center
+
+template <typename T>
+auto Triangle<T>::isDegenerate() const noexcept -> bool {
+    const double dx1 =
+        static_cast<double>(points_[1].x) - points_[0].x;
+
+    const double dy1 =
+        static_cast<double>(points_[1].y) - points_[0].y;
+
+    const double dx2 =
+        static_cast<double>(points_[2].x) - points_[0].x;
+
+    const double dy2 =
+        static_cast<double>(points_[2].y) - points_[0].y;
+
+    const double cross = dx1 * dy2 - dy1 * dx2;
+
+    return !std::isfinite(cross) || cross == 0.0;
+}
+
+
+template <typename T>
+auto Triangle<T>::angle(std::int16_t vertex_index) const noexcept -> double {
+    if (vertex_index < 0 || vertex_index > 2) {
+        return 0.0;
+    }
+
+    const int next_index = (vertex_index + 1) % 3;
+    const int previous_index = (vertex_index + 2) % 3;
+
+    const double ax =
+        static_cast<double>(points_[next_index].x) -
+        points_[vertex_index].x;
+
+    const double ay =
+        static_cast<double>(points_[next_index].y) -
+        points_[vertex_index].y;
+
+    const double bx =
+        static_cast<double>(points_[previous_index].x) -
+        points_[vertex_index].x;
+
+    const double by =
+        static_cast<double>(points_[previous_index].y) -
+        points_[vertex_index].y;
+
+    const double cross = ax * by - ay * bx;
+    const double dot = ax * bx + ay * by;
+
+    if ((ax == 0.0 && ay == 0.0) ||
+        (bx == 0.0 && by == 0.0)) {
+        return 0.0;
+    }
+
+    return std::atan2(std::abs(cross), dot) *
+           180.0 / std::numbers::pi;
+}
+
+
+template <typename T>
+auto Triangle<T>::circumcenter() const noexcept -> Vec2d {
+    const double x0 = static_cast<double>(points_[0].x);
+    const double y0 = static_cast<double>(points_[0].y);
+
+    const double dx1 = static_cast<double>(points_[1].x) - x0;
+    const double dy1 = static_cast<double>(points_[1].y) - y0;
+
+    const double dx2 = static_cast<double>(points_[2].x) - x0;
+    const double dy2 = static_cast<double>(points_[2].y) - y0;
+
+    const double cross = dx1 * dy2 - dy1 * dx2;
+    const double denominator = 2.0 * cross;
+
+    if (denominator == 0.0 || !std::isfinite(denominator)) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return Vec2d(nan, nan);
+    }
+
+    const double length1 = dx1 * dx1 + dy1 * dy1;
+    const double length2 = dx2 * dx2 + dy2 * dy2;
+
+    const double x =
+        x0 + (dy2 * length1 - dy1 * length2) / denominator;
+
+    const double y =
+        y0 + (dx1 * length2 - dx2 * length1) / denominator;
+
+    if (!std::isfinite(x) || !std::isfinite(y)) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return Vec2d(nan, nan);
+    }
+
+    return Vec2d(x, y);
+}
+
+
+template <typename T>
+auto Triangle<T>::circumradius() const noexcept -> double {
+    if (isDegenerate()) {
+        return 0.0;
+    }
+
+    const double a = sideLength(0);
+    const double b = sideLength(1);
+    const double c = sideLength(2);
+
+    return (a * b * c) / (4.0 * area());
+}
+
+
+template <typename T>
+auto Triangle<T>::incenter() const noexcept -> Vec2d {
+    if (isDegenerate()) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return Vec2d(nan, nan);
+    }
+
+    // Each vertex is weighted by the length of its opposite side.
+    const double a = sideLength(1); // Opposite P0
+    const double b = sideLength(2); // Opposite P1
+    const double c = sideLength(0); // Opposite P2
+
+    const double perimeter = a + b + c;
+
+    if (perimeter <= 0.0 || !std::isfinite(perimeter)) {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        return Vec2d(nan, nan);
+    }
+
+    const double x =
+        (a * static_cast<double>(points_[0].x) +
+         b * static_cast<double>(points_[1].x) +
+         c * static_cast<double>(points_[2].x)) / perimeter;
+
+    const double y =
+        (a * static_cast<double>(points_[0].y) +
+         b * static_cast<double>(points_[1].y) +
+         c * static_cast<double>(points_[2].y)) / perimeter;
+
+    return Vec2d(x, y);
+}
+
+
+template <typename T>
+auto Triangle<T>::inradius() const noexcept -> double {
+    const double triangle_perimeter = perimeter();
+
+    if (triangle_perimeter <= 0.0 ||
+        !std::isfinite(triangle_perimeter) ||
+        isDegenerate()) {
+        return 0.0;
+    }
+
+    return (2.0 * area()) / triangle_perimeter;
+}
+
 
 template <typename T>
 auto Triangle<T>::centroid() const noexcept -> Vec2<T> {
@@ -113,8 +267,6 @@ auto Triangle<T>::centroid() const noexcept -> Vec2<T> {
     );
 }
 
-
-// MARK: - Offset
 
 template <typename T>
 auto Triangle<T>::offsetTriangle(double distance) const noexcept -> Triangle<T> {
@@ -252,8 +404,6 @@ auto Triangle<T>::offsetTriangle(double distance) const noexcept -> Triangle<T> 
     );
 }
 
-
-// MARK: - Template instantiation
 
 template class Triangle<int32_t>;
 template class Triangle<int64_t>;
