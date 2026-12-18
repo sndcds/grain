@@ -74,7 +74,7 @@ inline auto create(UIStyles& styles) -> void {
     viewport.element.sizing.height.type = LayoutSizingType::Grow;
 
     styles.defineViewStyle("viewport", viewport);
-    
+
 
     // Right palette area.
     LayoutViewStyle palette;
@@ -339,17 +339,21 @@ public:
         //  Center viewport
         //----------------------------------------------------------------------
 
+
         auto& viewport = main.addChild<Viewport>();
 
         viewport.setStyle(styles_.viewStyle("viewport"));
 
+        // Define the virtual content area.
+        viewport.setContentSize({1000.0, 800.0});
+
         // The triangle is a child of the viewport's content view.
-        // Viewport handles clipping and scrolling.
         auto& triangle = viewport.contentView().addChild<TriangleView>();
 
         LayoutViewStyle triangle_style;
         triangle_style.direction = LayoutDirection::TopToBottom;
         triangle_style.element.padding = {0, 0, 0, 0};
+
         triangle_style.element.sizing.width.type = LayoutSizingType::Grow;
         triangle_style.element.sizing.height.type = LayoutSizingType::Grow;
 

@@ -303,31 +303,38 @@ void Viewport::updateScrollPosition() {
 }
 
 
+
 void Viewport::updateContentBounds() {
 
     const Rectd& bounds = this->bounds();
-
     const Sized visible_size = contentViewportSize();
 
-    // The clipping View remains stationary.
-    clip_view_->layoutPositioning({
+    // Allocate the clipping View to the visible viewport area.
+    clip_view_->setLayoutBounds({
         bounds.x,
         bounds.y,
         visible_size.width,
         visible_size.height
     });
 
-    // The content View moves underneath the clipping View.
-    //
-    // Its allocated size remains the natural content size, while
-    // its actual bounds define the virtual content rectangle.
-    content_view_->layoutPositioning({
+    // Allocate the content View to its virtual content dimensions.
+    const Rectd content_bounds{
         bounds.x - scroll_position_.x,
         bounds.y - scroll_position_.y,
         content_size_.width,
         content_size_.height
-    });
+    };
+
+    content_view_->setLayoutBounds(content_bounds);
+
+    // Distribute the available content space to Grow-sized children.
+    // This also recursively handles nested Views.
+    content_view_->layoutGrow();
+
+    // Position the content and its descendants.
+    content_view_->layoutPositioning(content_bounds);
 }
+
 
 
 //------------------------------------------------------------------------------
