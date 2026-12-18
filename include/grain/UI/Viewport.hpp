@@ -172,7 +172,10 @@ private:
     };
 
 
-    void updateGeometry();
+    void updateGeometry(
+        const std::optional<Vec2d>& preserved_center = std::nullopt
+    );
+
     void updateContentBounds();
 
     void updateScrollPosition();
@@ -213,12 +216,12 @@ private:
     // Scrolling
     Vec2d scroll_position_{};
 
-    double scroll_step_ = 40.0;
+    double scroll_step_ = 1.0;
 
     // Zoom
     double zoom_ = 1.0;
     double min_zoom_ = 0.1;
-    double max_zoom_ = 8.0;
+    double max_zoom_ = 20.0;
 
     // Scrollbars
     ScrollBarVisibility horizontal_scrollbar_visibility_ =

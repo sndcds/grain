@@ -479,7 +479,7 @@ public:
         auto& viewport = main.addChild<DemoViewport>();
         viewport_ = &viewport;
 
-        viewport->setResizeMode(ViewportResizeMode::KeepVisibleCenter);
+		viewport.setResizeMode(ViewportResizeMode::KeepVisibleCenter);
         viewport.setStyle(styles_.viewStyle("viewport"));
 
         // Virtual content area.

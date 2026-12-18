@@ -374,40 +374,29 @@ void Viewport::layoutGrow() {
 auto Viewport::layoutPositioning(const Rectd& bounds)
     -> LayoutResult&
 {
-    // Remember the logical center of the currently visible content
-    // before changing the viewport dimensions.
-    Vec2d visible_center{};
+    std::optional<Vec2d> preserved_center;
 
-    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter &&
+        this->bounds().width > 0.0 &&
+        this->bounds().height > 0.0) {
+
         const Sized old_viewport_size = contentViewportSize();
 
-        visible_center = {
+        preserved_center = Vec2d{
             scroll_position_.x +
                 old_viewport_size.width / (2.0 * zoom_),
 
             scroll_position_.y +
                 old_viewport_size.height / (2.0 * zoom_)
         };
-    }
+        }
 
-    // Position the Viewport itself.
+    // Position the viewport itself.
     View::layoutPositioning(bounds);
 
-    // Recalculate scrollbar visibility and content geometry.
-    updateGeometry();
-
-    // Restore the previously visible center.
-    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
-        const Sized new_viewport_size = contentViewportSize();
-
-        setScrollPosition({
-            visible_center.x -
-                new_viewport_size.width / (2.0 * zoom_),
-
-            visible_center.y -
-                new_viewport_size.height / (2.0 * zoom_)
-        });
-    }
+    // Recalculate all geometry and restore the center as part
+    // of the same update.
+    updateGeometry(preserved_center);
 
     return layout_result_;
 }
@@ -441,17 +430,16 @@ auto Viewport::contentViewportSize() const -> Sized {
 }
 
 
-void Viewport::updateGeometry() {
-
+void Viewport::updateGeometry(
+    const std::optional<Vec2d>& preserved_center
+) {
     // The content View's preferred size is the natural content size.
     const Sized preferred = content_view_->preferredSize();
 
     content_size_ = explicit_content_size_.value_or(preferred);
 
-    // Explicit size is an exact virtual content size.
     content_size_.width = std::max(0.0, content_size_.width);
     content_size_.height = std::max(0.0, content_size_.height);
-
 
     const Rectd& bounds = this->bounds();
 
@@ -506,7 +494,25 @@ void Viewport::updateGeometry() {
     horizontal_scrollbar_visible_ = horizontal;
     vertical_scrollbar_visible_ = vertical;
 
+    // Restore the logical center after the final viewport dimensions
+    // are known, but before clamping the scroll position.
+    if (preserved_center.has_value()) {
+
+        const Sized viewport_size = contentViewportSize();
+
+        scroll_position_ = {
+            preserved_center->x -
+                viewport_size.width / (2.0 * zoom_),
+
+            preserved_center->y -
+                viewport_size.height / (2.0 * zoom_)
+        };
+    }
+
+    // Clamp only once, using the final geometry.
     updateScrollPosition();
+
+    // Position the clipping and content Views using the final position.
     updateContentBounds();
 }
 
