@@ -118,6 +118,7 @@
 
 #include "grain/UI/Component.hpp"
 #include "grain/UI/View.hpp"
+#include "grain/UI/Viewport.hpp"
 #include "grain/UI/Popup.hpp"
 #include "grain/UI/MenuPopup.hpp"
 #include "grain/UI/Label.hpp"

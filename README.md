@@ -6,7 +6,7 @@ A modern C++ framework for building native, cross-platform applications with a c
 
 ```bash
 cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release --parallel
+cmake --build build-release --parallel 2
 ```
 
 

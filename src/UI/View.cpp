@@ -561,6 +561,7 @@ void View::positionChildren(const Vec2d& position) {
 }
 
 
+
 static void dispatchToTarget(
     UIElement* target,
     const Event& event
@@ -570,21 +571,15 @@ static void dispatchToTarget(
     }
 
     switch (target->type()) {
-
         case UIElementType::Component: {
-            auto* component =
-                static_cast<Component*>(target);
-
+            auto* component = static_cast<Component*>(target);
             component->handleEvent(event);
             break;
         }
 
         case UIElementType::View: {
-            auto* view =
-                static_cast<View*>(target);
-
+            auto* view = static_cast<View*>(target);
             Event local_event = event;
-
             const auto& bounds = view->bounds();
 
             local_event.mouse_pos_ = {
@@ -596,6 +591,24 @@ static void dispatchToTarget(
 
             break;
         }
+    }
+
+    // Bubble mouse events through ancestor Views.
+    // Each ancestor receives coordinates local to itself.
+    View* parent = target->parentView();
+
+    while (parent != nullptr) {
+        Event local_event = event;
+        const auto& bounds = parent->bounds();
+
+        local_event.mouse_pos_ = {
+            event.mouse_pos_.x - bounds.x,
+            event.mouse_pos_.y - bounds.y
+        };
+
+        parent->onMouseEvent(local_event);
+
+        parent = parent->parentView();
     }
 }
 

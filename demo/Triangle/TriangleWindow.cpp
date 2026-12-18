@@ -134,8 +134,10 @@ public:
 
         initializePoints();
 
+        const auto points = trianglePoints();
+
         TriangleGeometry geometry;
-        geometry.points = points_;
+        geometry.points = points;
         geometry.calculate();
 
         gc.save();
@@ -202,9 +204,9 @@ public:
 
             gc.beginPath();
 
-            gc.moveTo(points_[0]);
-            gc.lineTo(points_[1]);
-            gc.lineTo(points_[2]);
+            gc.moveTo(points[0]);
+            gc.lineTo(points[1]);
+            gc.lineTo(points[2]);
             gc.closePath();
 
             gc.setFillColor({0.85f, 0.88f, 0.94f, 0.45f});
@@ -221,24 +223,24 @@ public:
 
             drawLine(
                 gc,
-                points_[0],
-                (points_[1] + points_[2]) * 0.5,
+                points[0],
+                (points[1] + points[2]) * 0.5,
                 {0.55f, 0.55f, 0.55f, 0.55f},
                 1.0
             );
 
             drawLine(
                 gc,
-                points_[1],
-                (points_[2] + points_[0]) * 0.5,
+                points[1],
+                (points[2] + points[0]) * 0.5,
                 {0.55f, 0.55f, 0.55f, 0.55f},
                 1.0
             );
 
             drawLine(
                 gc,
-                points_[2],
-                (points_[0] + points_[1]) * 0.5,
+                points[2],
+                (points[0] + points[1]) * 0.5,
                 {0.55f, 0.55f, 0.55f, 0.55f},
                 1.0
             );
@@ -248,9 +250,9 @@ public:
             //  Altitudes
             //------------------------------------------------------------------
 
-            drawAltitude(gc, points_[0], points_[1], points_[2]);
-            drawAltitude(gc, points_[1], points_[2], points_[0]);
-            drawAltitude(gc, points_[2], points_[0], points_[1]);
+            drawAltitude(gc, points[0], points[1], points[2]);
+            drawAltitude(gc, points[1], points[2], points[0]);
+            drawAltitude(gc, points[2], points[0], points[1]);
 
 
             //------------------------------------------------------------------
@@ -320,7 +322,7 @@ public:
 
             drawPoint(
                 gc,
-                points_[i],
+                points[i],
                 selected_point_ == i ? 9.0 : 7.0,
                 selected_point_ == i
                     ? Color{0.95f, 0.35f, 0.15f, 1.0f}
@@ -330,7 +332,7 @@ public:
             drawLabel(
                 gc,
                 vertexNames_[i],
-                points_[i] + Vec2d(10, 16)
+                points[i] + Vec2d(10, 16)
             );
         }
 
@@ -357,62 +359,65 @@ public:
 
         switch (event.type_) {
 
-            case EventType::MouseButtonDown: {
+        case EventType::MouseButtonDown: {
 
-                if (event.mouse_button_ != MouseButton::Left) {
-                    break;
+            if (event.mouse_button_ != MouseButton::Left) {
+                break;
+            }
+
+            initializePoints();
+
+            const auto points = trianglePoints();
+            const Vec2d position = event.mouse_pos_;
+
+            selected_point_ = -1;
+
+            double nearest_distance = handle_radius_;
+
+            for (int i = 0; i < 3; ++i) {
+
+                const double distance =
+                    points[i].distance(position);
+
+                if (distance < nearest_distance) {
+                    nearest_distance = distance;
+                    selected_point_ = i;
                 }
+            }
 
-                initializePoints();
+            break;
+        }
 
-                const Vec2d position = event.mouse_pos_;
 
+        case EventType::MouseMove: {
+
+            if (selected_point_ < 0) {
+                break;
+            }
+
+            // Convert view coordinates to triangle-local coordinates.
+            local_points_[selected_point_] =
+                event.mouse_pos_ - viewCenter();
+
+            requestRedraw();
+
+            break;
+        }
+
+
+        case EventType::MouseButtonUp: {
+
+            if (event.mouse_button_ == MouseButton::Left) {
                 selected_point_ = -1;
-
-                double nearest_distance = handle_radius_;
-
-                for (int i = 0; i < 3; ++i) {
-
-                    const double distance =
-                        points_[i].distance(position);
-
-                    if (distance < nearest_distance) {
-                        nearest_distance = distance;
-                        selected_point_ = i;
-                    }
-                }
-
-                break;
-            }
-
-
-            case EventType::MouseMove: {
-
-                if (selected_point_ < 0) {
-                    break;
-                }
-
-                points_[selected_point_] = event.mouse_pos_;
-
                 requestRedraw();
-
-                break;
             }
 
-
-            case EventType::MouseButtonUp: {
-
-                if (event.mouse_button_ == MouseButton::Left) {
-                    selected_point_ = -1;
-                    requestRedraw();
-                }
-
-                break;
-            }
+            break;
+        }
 
 
-            default:
-                break;
+        default:
+            break;
         }
     }
 
@@ -423,7 +428,8 @@ private:
     //  State
     //--------------------------------------------------------------------------
 
-    std::array<Vec2d, 3> points_{};
+    // Triangle vertices relative to the triangle's center.
+    std::array<Vec2d, 3> local_points_{};
 
     bool points_initialized_ = false;
 
@@ -441,35 +447,33 @@ private:
     //--------------------------------------------------------------------------
 
     void initializePoints() {
-
         if (points_initialized_) {
             return;
         }
 
-        const double width = bounds().width;
-        const double height = bounds().height;
-
-        const Vec2d center{
-            width * 0.5,
-            height * 0.5
-        };
-
-        points_[0] = {
-            center.x,
-            center.y - height * 0.28
-        };
-
-        points_[1] = {
-            center.x - width * 0.28,
-            center.y + height * 0.24
-        };
-
-        points_[2] = {
-            center.x + width * 0.30,
-            center.y + height * 0.24
-        };
+        local_points_[0] = {0.0, -180.0};
+        local_points_[1] = {-220.0, 150.0};
+        local_points_[2] = {220.0, 150.0};
 
         points_initialized_ = true;
+    }
+
+
+    [[nodiscard]] auto viewCenter() const -> Vec2d {
+        return {
+            bounds().width * 0.5,
+            bounds().height * 0.5
+        };
+    }
+
+    [[nodiscard]] auto trianglePoints() const -> std::array<Vec2d, 3> {
+        const Vec2d center = viewCenter();
+
+        return {
+            center + local_points_[0],
+            center + local_points_[1],
+            center + local_points_[2]
+        };
     }
 
 

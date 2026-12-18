@@ -328,6 +328,7 @@ target_sources(
 
         src/UI/UIElement.cpp
         src/UI/View.cpp
+        src/UI/Viewport.cpp
         src/UI/Popup.cpp
         src/UI/MenuPopup.cpp
         src/UI/Component.cpp
@@ -494,6 +495,7 @@ target_sources(
         include/grain/Movie/MovieWriter.hpp
 
         include/grain/UI/View.hpp
+        include/grain/UI/Viewport.hpp
         include/grain/UI/Popup.hpp
         include/grain/UI/MenuPopup.hpp
         include/grain/UI/Component.hpp

@@ -35,14 +35,11 @@ public:
 	View(View&&) = delete;
 	auto operator = (View&&) -> View& = delete;
 
-	[[nodiscard]]
-	auto rootView() -> View*;
+	[[nodiscard]] auto rootView() -> View*;
 
-	[[nodiscard]]
-	auto rootView() const -> const View*;
+	[[nodiscard]] auto rootView() const -> const View*;
 
-	[[nodiscard]]
-	auto type() const -> UIElementType override {
+	[[nodiscard]] auto type() const -> UIElementType override {
 		return UIElementType::View;
 	}
 
@@ -59,8 +56,11 @@ public:
 		};
 	}
 
-	[[nodiscard]]
-	auto contains(const Vec2d& pos) const -> bool {
+	[[nodiscard]] auto preferredSize() const -> const Sized& {
+		return layout_result_.preferred_size;
+	}
+
+	[[nodiscard]] auto contains(const Vec2d& pos) const -> bool {
 		return bounds().contains(pos);
 	}
 
@@ -93,10 +93,7 @@ public:
 	void drawChildren(GraphicContext& gc, const Rectd& dirty_rect);
 	virtual void drawContent(GraphicContext& gc, const Rectd& dirty_rect);
 
-	void draw(
-		GraphicContext& gc,
-		const Rectd& dirty_rect
-	) override;
+	void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
 	virtual void requestRedraw();
 	void requestRedraw(const Rectd& dirty_rect);
@@ -113,8 +110,7 @@ public:
 		style_ = &style;
 	}
 
-	[[nodiscard]]
-	auto style() const -> const LayoutViewStyle& {
+	[[nodiscard]] auto style() const -> const LayoutViewStyle& {
 		return *style_;
 	}
 
@@ -130,8 +126,7 @@ public:
 	virtual void handleKeyEvent(const Event& event);
 	virtual void handleEvent(const Event& event);
 
-	[[nodiscard]]
-	auto mousePos() -> Vec2d;
+	[[nodiscard]] auto mousePos() -> Vec2d;
 
 	template <typename Visitor>
 	auto traverse(Visitor&& visitor) -> bool {
