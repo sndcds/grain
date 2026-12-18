@@ -14,6 +14,11 @@ enum class ScrollBarVisibility : uint8_t {
     Always
 };
 
+enum class ViewportResizeMode : uint8_t {
+    KeepScrollPosition,
+    KeepVisibleCenter
+};
+
 
 class Viewport : public View {
 public:
@@ -44,6 +49,19 @@ public:
 
     [[nodiscard]] auto contentSize() const -> Sized {
         return content_size_;
+    }
+
+
+    //--------------------------------------------------------------------------
+    //  Resize behaviour
+    //--------------------------------------------------------------------------
+
+    void setResizeMode(ViewportResizeMode mode) {
+        resize_mode_ = mode;
+    }
+
+    [[nodiscard]] auto resizeMode() const -> ViewportResizeMode {
+        return resize_mode_;
     }
 
 
@@ -215,6 +233,7 @@ private:
     double scrollbar_thickness_ = 12.0;
     double minimum_thumb_size_ = 24.0;
 
+    ViewportResizeMode resize_mode_ = ViewportResizeMode::KeepScrollPosition;
 
     // Scrollbar interaction
     enum class DragAxis : uint8_t {

@@ -374,10 +374,40 @@ void Viewport::layoutGrow() {
 auto Viewport::layoutPositioning(const Rectd& bounds)
     -> LayoutResult&
 {
+    // Remember the logical center of the currently visible content
+    // before changing the viewport dimensions.
+    Vec2d visible_center{};
+
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
+        const Sized old_viewport_size = contentViewportSize();
+
+        visible_center = {
+            scroll_position_.x +
+                old_viewport_size.width / (2.0 * zoom_),
+
+            scroll_position_.y +
+                old_viewport_size.height / (2.0 * zoom_)
+        };
+    }
+
     // Position the Viewport itself.
     View::layoutPositioning(bounds);
 
+    // Recalculate scrollbar visibility and content geometry.
     updateGeometry();
+
+    // Restore the previously visible center.
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
+        const Sized new_viewport_size = contentViewportSize();
+
+        setScrollPosition({
+            visible_center.x -
+                new_viewport_size.width / (2.0 * zoom_),
+
+            visible_center.y -
+                new_viewport_size.height / (2.0 * zoom_)
+        });
+    }
 
     return layout_result_;
 }
