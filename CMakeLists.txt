@@ -547,6 +547,8 @@ target_sources(
         include/grain/Raytracing/AccelerationStructure.hpp
         include/grain/Raytracing/BruteForceAcceleration.hpp
         include/grain/Raytracing/BSDF.hpp
+        include/grain/Raytracing/BVHAcceleration.hpp
+        include/grain/Raytracing/Camera.hpp
         include/grain/Raytracing/Geometry.hpp
         include/grain/Raytracing/Intersection.hpp
         include/grain/Raytracing/Material.hpp
