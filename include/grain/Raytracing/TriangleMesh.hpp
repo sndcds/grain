@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -15,6 +17,29 @@ namespace Grain::Raytracing {
 
 template <ScalarType T>
 class TriangleMesh final : public Geometry<T> {
+private:
+    static constexpr std::size_t max_leaf_size_ = 4;
+
+    struct TriangleData {
+        Bounds3<T> bounds{};
+        Vec3<T> centroid{};
+    };
+
+    struct BVHNode {
+        Bounds3<T> bounds{};
+
+        std::size_t left = 0;
+        std::size_t right = 0;
+
+        std::size_t first = 0;
+        std::size_t count = 0;
+
+        [[nodiscard]]
+        auto isLeaf() const noexcept -> bool {
+            return count != 0;
+        }
+    };
+
 public:
     TriangleMesh(
         std::vector<Vec3<T>> vertices,
@@ -40,6 +65,8 @@ public:
         for (const Vec3<T>& vertex : vertices_) {
             bounds_.expand(vertex);
         }
+
+        buildBVH();
     }
 
     [[nodiscard]]
@@ -68,100 +95,385 @@ public:
         const Ray<T>& ray,
         Intersection<T>& intersection
     ) const -> bool override {
-        bool hit = false;
+        if (!ray.isValid() || nodes_.empty()) {
+            return false;
+        }
 
         T closest = std::min(
             ray.max_distance,
             intersection.distance
         );
 
-        // Scale the determinant tolerance with the scalar precision.
-        constexpr T epsilon =
-            T{32} * std::numeric_limits<T>::epsilon();
+        bool hit = false;
 
-        for (
-            std::size_t triangle_index = 0;
-            triangle_index < triangleCount();
-            ++triangle_index
-        ) {
-            const Vec3<T>& a =
-                vertices_[indices_[triangle_index * 3]];
-
-            const Vec3<T>& b =
-                vertices_[indices_[triangle_index * 3 + 1]];
-
-            const Vec3<T>& c =
-                vertices_[indices_[triangle_index * 3 + 2]];
-
-            const Vec3<T> edge_1 = b - a;
-            const Vec3<T> edge_2 = c - a;
-
-            const Vec3<T> p = ray.direction.cross(edge_2);
-            const T determinant = edge_1.dot(p);
-
-            if (std::abs(determinant) <= epsilon) {
-                continue;
-            }
-
-            const T inverse_determinant = T{1} / determinant;
-            const Vec3<T> t = ray.origin - a;
-
-            const T u = t.dot(p) * inverse_determinant;
-
-            if (u < T{} || u > T{1}) {
-                continue;
-            }
-
-            const Vec3<T> q = t.cross(edge_1);
-            const T v = ray.direction.dot(q) * inverse_determinant;
-
-            if (v < T{} || u + v > T{1}) {
-                continue;
-            }
-
-            const T distance = edge_2.dot(q) * inverse_determinant;
-
-            if (
-                distance < ray.min_distance ||
-                distance > closest
-            ) {
-                continue;
-            }
-
-            const Vec3<T> normal =
-                edge_1.cross(edge_2).normalized();
-
-            if (normal.squaredLength() == T{}) {
-                continue;
-            }
-
-            closest = distance;
-
-            intersection.distance = distance;
-            intersection.position = ray.at(distance);
-
-            intersection.barycentric = {
-                T{1} - u - v,
-                u,
-                v
-            };
-
-            intersection.primitive_index =
-                static_cast<std::uint32_t>(triangle_index);
-
-            intersection.setFaceNormal(ray.direction, normal);
-
-            hit = true;
-        }
+        intersectNode(
+            0,
+            ray,
+            closest,
+            intersection,
+            hit
+        );
 
         return hit;
     }
 
 private:
+    //--------------------------------------------------------------------------
+    // Triangle data
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]]
+    auto triangleBounds(std::size_t triangle_index) const -> Bounds3<T> {
+        const std::size_t index_offset = triangle_index * 3;
+
+        const Vec3<T>& a = vertices_[indices_[index_offset]];
+        const Vec3<T>& b = vertices_[indices_[index_offset + 1]];
+        const Vec3<T>& c = vertices_[indices_[index_offset + 2]];
+
+        Bounds3<T> bounds;
+        bounds.expand(a);
+        bounds.expand(b);
+        bounds.expand(c);
+
+        return bounds;
+    }
+
+    [[nodiscard]]
+    auto triangleCentroid(std::size_t triangle_index) const -> Vec3<T> {
+        const std::size_t index_offset = triangle_index * 3;
+
+        const Vec3<T>& a = vertices_[indices_[index_offset]];
+        const Vec3<T>& b = vertices_[indices_[index_offset + 1]];
+        const Vec3<T>& c = vertices_[indices_[index_offset + 2]];
+
+        return (a + b + c) / T{3};
+    }
+
+    //--------------------------------------------------------------------------
+    // BVH construction
+    //--------------------------------------------------------------------------
+
+    void buildBVH() {
+        const std::size_t count = triangleCount();
+
+        triangle_data_.resize(count);
+        triangle_order_.resize(count);
+
+        std::iota(
+            triangle_order_.begin(),
+            triangle_order_.end(),
+            std::size_t{0}
+        );
+
+        for (std::size_t i = 0; i < count; ++i) {
+            triangle_data_[i].bounds = triangleBounds(i);
+            triangle_data_[i].centroid = triangleCentroid(i);
+        }
+
+        nodes_.clear();
+        nodes_.reserve(count * 2);
+
+        buildNode(0, count);
+    }
+
+    [[nodiscard]]
+    auto buildNode(
+        std::size_t first,
+        std::size_t count
+    ) -> std::size_t {
+        const std::size_t node_index = nodes_.size();
+        nodes_.emplace_back();
+
+        Bounds3<T> bounds;
+        Bounds3<T> centroid_bounds;
+
+        for (std::size_t i = first; i < first + count; ++i) {
+            const std::size_t triangle_index = triangle_order_[i];
+            const TriangleData& triangle = triangle_data_[triangle_index];
+
+            bounds.expand(triangle.bounds);
+            centroid_bounds.expand(triangle.centroid);
+        }
+
+        nodes_[node_index].bounds = bounds;
+
+        if (count <= max_leaf_size_) {
+            makeLeaf(node_index, first, count);
+            return node_index;
+        }
+
+        const Vec3<T> extent = centroid_bounds.extent();
+
+        std::size_t axis = 0;
+
+        if (extent.y > extent.x) {
+            axis = 1;
+        }
+
+        if (extent.z > extent[axis]) {
+            axis = 2;
+        }
+
+        const std::size_t middle = first + count / 2;
+
+        std::nth_element(
+            triangle_order_.begin() + static_cast<std::ptrdiff_t>(first),
+            triangle_order_.begin() + static_cast<std::ptrdiff_t>(middle),
+            triangle_order_.begin() + static_cast<std::ptrdiff_t>(first + count),
+            [&](std::size_t a, std::size_t b) {
+                return triangle_data_[a].centroid[axis] <
+                       triangle_data_[b].centroid[axis];
+            }
+        );
+
+        const std::size_t left = buildNode(
+            first,
+            middle - first
+        );
+
+        const std::size_t right = buildNode(
+            middle,
+            first + count - middle
+        );
+
+        nodes_[node_index].left = left;
+        nodes_[node_index].right = right;
+
+        return node_index;
+    }
+
+    void makeLeaf(
+        std::size_t node_index,
+        std::size_t first,
+        std::size_t count
+    ) {
+        nodes_[node_index].first = first;
+        nodes_[node_index].count = count;
+    }
+
+    //--------------------------------------------------------------------------
+    // BVH traversal
+    //--------------------------------------------------------------------------
+
+    void intersectNode(
+        std::size_t node_index,
+        const Ray<T>& ray,
+        T& closest,
+        Intersection<T>& intersection,
+        bool& hit
+    ) const {
+        const BVHNode& node = nodes_[node_index];
+
+        Ray<T> clipped_ray = ray;
+        clipped_ray.max_distance = closest;
+
+        T node_near{};
+        T node_far{};
+
+        if (!node.bounds.intersects(
+            clipped_ray,
+            node_near,
+            node_far
+        )) {
+            return;
+        }
+
+        if (node.isLeaf()) {
+            intersectLeaf(
+                node,
+                ray,
+                closest,
+                intersection,
+                hit
+            );
+
+            return;
+        }
+
+        T left_near{};
+        T left_far{};
+        T right_near{};
+        T right_far{};
+
+        const bool hit_left = nodes_[node.left].bounds.intersects(
+            clipped_ray,
+            left_near,
+            left_far
+        );
+
+        const bool hit_right = nodes_[node.right].bounds.intersects(
+            clipped_ray,
+            right_near,
+            right_far
+        );
+
+        if (hit_left && hit_right) {
+            if (left_near <= right_near) {
+                intersectNode(
+                    node.left,
+                    ray,
+                    closest,
+                    intersection,
+                    hit
+                );
+
+                intersectNode(
+                    node.right,
+                    ray,
+                    closest,
+                    intersection,
+                    hit
+                );
+            } else {
+                intersectNode(
+                    node.right,
+                    ray,
+                    closest,
+                    intersection,
+                    hit
+                );
+
+                intersectNode(
+                    node.left,
+                    ray,
+                    closest,
+                    intersection,
+                    hit
+                );
+            }
+        } else if (hit_left) {
+            intersectNode(
+                node.left,
+                ray,
+                closest,
+                intersection,
+                hit
+            );
+        } else if (hit_right) {
+            intersectNode(
+                node.right,
+                ray,
+                closest,
+                intersection,
+                hit
+            );
+        }
+    }
+
+    void intersectLeaf(
+        const BVHNode& node,
+        const Ray<T>& ray,
+        T& closest,
+        Intersection<T>& intersection,
+        bool& hit
+    ) const {
+        for (std::size_t i = node.first; i < node.first + node.count; ++i) {
+            const std::size_t triangle_index = triangle_order_[i];
+
+            if (intersectTriangle(
+                triangle_index,
+                ray,
+                closest,
+                intersection
+            )) {
+                hit = true;
+            }
+        }
+    }
+
+    //--------------------------------------------------------------------------
+    // Triangle intersection
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]]
+    auto intersectTriangle(
+        std::size_t triangle_index,
+        const Ray<T>& ray,
+        T& closest,
+        Intersection<T>& intersection
+    ) const -> bool {
+        const std::size_t index_offset = triangle_index * 3;
+
+        const Vec3<T>& a = vertices_[indices_[index_offset]];
+        const Vec3<T>& b = vertices_[indices_[index_offset + 1]];
+        const Vec3<T>& c = vertices_[indices_[index_offset + 2]];
+
+        const Vec3<T> edge_1 = b - a;
+        const Vec3<T> edge_2 = c - a;
+
+        const Vec3<T> p = ray.direction.cross(edge_2);
+        const T determinant = edge_1.dot(p);
+
+        constexpr T epsilon =
+            T{32} * std::numeric_limits<T>::epsilon();
+
+        if (std::abs(determinant) <= epsilon) {
+            return false;
+        }
+
+        const T inverse_determinant = T{1} / determinant;
+        const Vec3<T> t = ray.origin - a;
+
+        const T u = t.dot(p) * inverse_determinant;
+
+        if (u < T{} || u > T{1}) {
+            return false;
+        }
+
+        const Vec3<T> q = t.cross(edge_1);
+        const T v = ray.direction.dot(q) * inverse_determinant;
+
+        if (v < T{} || u + v > T{1}) {
+            return false;
+        }
+
+        const T distance = edge_2.dot(q) * inverse_determinant;
+
+        if (distance < ray.min_distance || distance > closest) {
+            return false;
+        }
+
+        const Vec3<T> normal = edge_1.cross(edge_2).normalized();
+
+        if (normal.squaredLength() == T{}) {
+            return false;
+        }
+
+        closest = distance;
+
+        intersection.distance = distance;
+        intersection.position = ray.at(distance);
+
+        intersection.barycentric = {
+            T{1} - u - v,
+            u,
+            v
+        };
+
+        // Keep the original mesh triangle index, not the BVH order.
+        intersection.primitive_index =
+            static_cast<std::uint32_t>(triangle_index);
+
+        intersection.setFaceNormal(ray.direction, normal);
+
+        return true;
+    }
+
+private:
     std::vector<Vec3<T>> vertices_;
     std::vector<std::uint32_t> indices_;
+
     Bounds3<T> bounds_;
+
+    std::vector<TriangleData> triangle_data_;
+    std::vector<std::size_t> triangle_order_;
+    std::vector<BVHNode> nodes_;
 };
+
+
+//------------------------------------------------------------------------------
+// Standard types
+//------------------------------------------------------------------------------
 
 using TriangleMeshf = TriangleMesh<float>;
 using TriangleMeshd = TriangleMesh<double>;
