@@ -292,7 +292,7 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     });
 
     obj_connection_ = obj_button.clicked.connect([this]() {
-        setMode(std::make_unique<ObjMode>());
+        setMode(std::make_unique<ObjMode>("./demo/test-data/obj/teapot.obj"));
     });
 
     zoom_out_connection_ = zoom_out.clicked.connect([this]() {

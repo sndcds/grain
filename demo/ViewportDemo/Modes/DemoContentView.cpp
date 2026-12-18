@@ -1,3 +1,4 @@
+
 #include "DemoContentView.hpp"
 
 namespace Grain {
@@ -29,6 +30,12 @@ void DemoContentView::drawContent(
     };
 
     mode_->draw(gc, dirty_rect, size);
+}
+
+void DemoContentView::onMouseEvent(const Event& event) {
+    if (mode_) {
+        mode_->onMouseEvent(event);
+    }
 }
 
 } // namespace Grain

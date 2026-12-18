@@ -2,6 +2,7 @@
 
 #include <grain/Graphics/GraphicContext.hpp>
 #include <grain/Geometry/Size.hpp>
+#include <grain/Input/Event.hpp>
 
 namespace Grain {
 
@@ -17,6 +18,10 @@ public:
         const Rectd& dirty_rect,
         const Sized& size
     ) = 0;
+
+    virtual void onMouseEvent(const Event& event) {
+        (void)event;
+    }
 };
 
 } // namespace Grain

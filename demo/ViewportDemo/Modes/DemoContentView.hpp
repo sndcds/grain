@@ -20,6 +20,8 @@ public:
         const Rectd& dirty_rect
     ) override;
 
+    void onMouseEvent(const Event& event) override;
+
 private:
     std::unique_ptr<DemoMode> mode_;
 };
