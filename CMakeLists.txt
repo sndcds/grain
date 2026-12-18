@@ -398,6 +398,7 @@ target_sources(
         include/grain/Math/Vec2.hpp
         include/grain/Math/Vec3.hpp
         include/grain/Math/Mat3.hpp
+        include/grain/Math/Mat4.hpp
         include/grain/Math/Quadrilateral.hpp
         include/grain/Math/NumberSeries.hpp
 
@@ -432,6 +433,7 @@ target_sources(
         include/grain/Geometry/Triangle.hpp
         include/grain/Geometry/Size.hpp
         include/grain/Geometry/Bounds.hpp
+        include/grain/Geometry/Bounds3.hpp
         include/grain/Geometry/RemapRect.hpp
         include/grain/Geometry/RectLayout.hpp
         include/grain/Geometry/Bezier.hpp
@@ -541,6 +543,21 @@ target_sources(
         include/grain/Synth/SynthJSONLoader.hpp
         include/grain/Synth/FormantFilterNode.hpp
         include/grain/Synth/LadderFilterNode.hpp
+
+        include/grain/Raytracing/AccelerationStructure.hpp
+        include/grain/Raytracing/BruteForceAcceleration.hpp
+        include/grain/Raytracing/BSDF.hpp
+        include/grain/Raytracing/Geometry.hpp
+        include/grain/Raytracing/Intersection.hpp
+        include/grain/Raytracing/Material.hpp
+        include/grain/Raytracing/PointLight.hpp
+        include/grain/Raytracing/Ray.hpp
+        include/grain/Raytracing/RayScreen.hpp
+        include/grain/Raytracing/Raytracing.hpp
+        include/grain/Raytracing/Scene.hpp
+        include/grain/Raytracing/SceneNode.hpp
+        include/grain/Raytracing/Sphere.hpp
+        include/grain/Raytracing/TriangleMesh.hpp
 )
 
 
