@@ -1,0 +1,774 @@
+{
+  "organisations": [
+    {
+      "id": "org-1",
+      "name": "Kulturhaus Flensburg",
+      "venues": [
+        {
+          "id": "v-1",
+          "name": "Main Building",
+          "spaces": [
+            {
+              "id": "s-1-a",
+              "name": "Main Hall A",
+              "events": [
+                {
+                  "id": "e-1",
+                  "name": "Concert 1"
+                },
+                {
+                  "id": "e-2",
+                  "name": "Concert 3"
+                },
+                {
+                  "id": "e-3",
+                  "name": "Concert 5"
+                },
+                {
+                  "id": "e-4",
+                  "name": "Theatre 1"
+                },
+                {
+                  "id": "e-5",
+                  "name": "Theatre 3"
+                },
+                {
+                  "id": "e-6",
+                  "name": "Theatre 5"
+                },
+                {
+                  "id": "e-7",
+                  "name": "Workshop 1"
+                },
+                {
+                  "id": "e-8",
+                  "name": "Workshop 3"
+                },
+                {
+                  "id": "e-9",
+                  "name": "Workshop 5"
+                },
+                {
+                  "id": "e-10",
+                  "name": "Reading 1"
+                },
+                {
+                  "id": "e-11",
+                  "name": "Reading 3"
+                },
+                {
+                  "id": "e-12",
+                  "name": "Reading 5"
+                },
+                {
+                  "id": "e-13",
+                  "name": "Film Night 1"
+                },
+                {
+                  "id": "e-14",
+                  "name": "Film Night 3"
+                },
+                {
+                  "id": "e-15",
+                  "name": "Film Night 5"
+                }
+              ]
+            },
+            {
+              "id": "s-1-b",
+              "name": "Main Hall B",
+              "events": [
+                {
+                  "id": "e-16",
+                  "name": "Concert 2"
+                },
+                {
+                  "id": "e-17",
+                  "name": "Concert 4"
+                },
+                {
+                  "id": "e-18",
+                  "name": "Theatre 2"
+                },
+                {
+                  "id": "e-19",
+                  "name": "Theatre 4"
+                },
+                {
+                  "id": "e-20",
+                  "name": "Workshop 2"
+                },
+                {
+                  "id": "e-21",
+                  "name": "Workshop 4"
+                },
+                {
+                  "id": "e-22",
+                  "name": "Reading 2"
+                },
+                {
+                  "id": "e-23",
+                  "name": "Reading 4"
+                },
+                {
+                  "id": "e-24",
+                  "name": "Film Night 2"
+                },
+                {
+                  "id": "e-25",
+                  "name": "Film Night 4"
+                }
+              ]
+            },
+            {
+              "id": "s-2-a",
+              "name": "Studio A",
+              "events": [
+                {
+                  "id": "e-26",
+                  "name": "Painting 1"
+                },
+                {
+                  "id": "e-27",
+                  "name": "Painting 3"
+                },
+                {
+                  "id": "e-28",
+                  "name": "Painting 5"
+                },
+                {
+                  "id": "e-29",
+                  "name": "Photography 1"
+                },
+                {
+                  "id": "e-30",
+                  "name": "Photography 3"
+                },
+                {
+                  "id": "e-31",
+                  "name": "Photography 5"
+                }
+              ]
+            },
+            {
+              "id": "s-2-b",
+              "name": "Studio B",
+              "events": [
+                {
+                  "id": "e-32",
+                  "name": "Painting 2"
+                },
+                {
+                  "id": "e-33",
+                  "name": "Painting 4"
+                },
+                {
+                  "id": "e-34",
+                  "name": "Photography 2"
+                },
+                {
+                  "id": "e-35",
+                  "name": "Photography 4"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-2",
+          "name": "Old Town Venue",
+          "spaces": [
+            {
+              "id": "s-3-a",
+              "name": "Gallery A",
+              "events": [
+                {
+                  "id": "e-36",
+                  "name": "Exhibition 1"
+                },
+                {
+                  "id": "e-37",
+                  "name": "Exhibition 3"
+                },
+                {
+                  "id": "e-38",
+                  "name": "Exhibition 5"
+                },
+                {
+                  "id": "e-39",
+                  "name": "Artist Talk 1"
+                },
+                {
+                  "id": "e-40",
+                  "name": "Artist Talk 3"
+                },
+                {
+                  "id": "e-41",
+                  "name": "Artist Talk 5"
+                }
+              ]
+            },
+            {
+              "id": "s-3-b",
+              "name": "Gallery B",
+              "events": [
+                {
+                  "id": "e-42",
+                  "name": "Exhibition 2"
+                },
+                {
+                  "id": "e-43",
+                  "name": "Exhibition 4"
+                },
+                {
+                  "id": "e-44",
+                  "name": "Artist Talk 2"
+                },
+                {
+                  "id": "e-45",
+                  "name": "Artist Talk 4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-2",
+      "name": "Pilkentafel",
+      "venues": [
+        {
+          "id": "v-3",
+          "name": "Theatre",
+          "spaces": [
+            {
+              "id": "s-4-a",
+              "name": "Stage A",
+              "events": [
+                {
+                  "id": "e-46",
+                  "name": "Premiere 1"
+                },
+                {
+                  "id": "e-47",
+                  "name": "Premiere 3"
+                },
+                {
+                  "id": "e-48",
+                  "name": "Premiere 5"
+                },
+                {
+                  "id": "e-49",
+                  "name": "Guest Performance 1"
+                },
+                {
+                  "id": "e-50",
+                  "name": "Guest Performance 3"
+                },
+                {
+                  "id": "e-51",
+                  "name": "Guest Performance 5"
+                },
+                {
+                  "id": "e-52",
+                  "name": "Family Theatre 1"
+                },
+                {
+                  "id": "e-53",
+                  "name": "Family Theatre 3"
+                },
+                {
+                  "id": "e-54",
+                  "name": "Family Theatre 5"
+                }
+              ]
+            },
+            {
+              "id": "s-4-b",
+              "name": "Stage B",
+              "events": [
+                {
+                  "id": "e-55",
+                  "name": "Premiere 2"
+                },
+                {
+                  "id": "e-56",
+                  "name": "Premiere 4"
+                },
+                {
+                  "id": "e-57",
+                  "name": "Guest Performance 2"
+                },
+                {
+                  "id": "e-58",
+                  "name": "Guest Performance 4"
+                },
+                {
+                  "id": "e-59",
+                  "name": "Family Theatre 2"
+                },
+                {
+                  "id": "e-60",
+                  "name": "Family Theatre 4"
+                }
+              ]
+            },
+            {
+              "id": "s-5-a",
+              "name": "Rehearsal Room A",
+              "events": [
+                {
+                  "id": "e-61",
+                  "name": "Open Rehearsal 1"
+                },
+                {
+                  "id": "e-62",
+                  "name": "Open Rehearsal 3"
+                },
+                {
+                  "id": "e-63",
+                  "name": "Open Rehearsal 5"
+                }
+              ]
+            },
+            {
+              "id": "s-5-b",
+              "name": "Rehearsal Room B",
+              "events": [
+                {
+                  "id": "e-64",
+                  "name": "Open Rehearsal 2"
+                },
+                {
+                  "id": "e-65",
+                  "name": "Open Rehearsal 4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-3",
+      "name": "Kühlhaus",
+      "venues": [
+        {
+          "id": "v-4",
+          "name": "Kühlhaus Main",
+          "spaces": [
+            {
+              "id": "s-6-a",
+              "name": "Concert Space A",
+              "events": [
+                {
+                  "id": "e-66",
+                  "name": "Indie Concert 1"
+                },
+                {
+                  "id": "e-67",
+                  "name": "Indie Concert 3"
+                },
+                {
+                  "id": "e-68",
+                  "name": "Indie Concert 5"
+                },
+                {
+                  "id": "e-69",
+                  "name": "Electronic Night 1"
+                },
+                {
+                  "id": "e-70",
+                  "name": "Electronic Night 3"
+                },
+                {
+                  "id": "e-71",
+                  "name": "Electronic Night 5"
+                },
+                {
+                  "id": "e-72",
+                  "name": "Jazz Session 1"
+                },
+                {
+                  "id": "e-73",
+                  "name": "Jazz Session 3"
+                },
+                {
+                  "id": "e-74",
+                  "name": "Jazz Session 5"
+                },
+                {
+                  "id": "e-75",
+                  "name": "Club Night 1"
+                },
+                {
+                  "id": "e-76",
+                  "name": "Club Night 3"
+                },
+                {
+                  "id": "e-77",
+                  "name": "Club Night 5"
+                }
+              ]
+            },
+            {
+              "id": "s-6-b",
+              "name": "Concert Space B",
+              "events": [
+                {
+                  "id": "e-78",
+                  "name": "Indie Concert 2"
+                },
+                {
+                  "id": "e-79",
+                  "name": "Indie Concert 4"
+                },
+                {
+                  "id": "e-80",
+                  "name": "Electronic Night 2"
+                },
+                {
+                  "id": "e-81",
+                  "name": "Electronic Night 4"
+                },
+                {
+                  "id": "e-82",
+                  "name": "Jazz Session 2"
+                },
+                {
+                  "id": "e-83",
+                  "name": "Jazz Session 4"
+                },
+                {
+                  "id": "e-84",
+                  "name": "Club Night 2"
+                },
+                {
+                  "id": "e-85",
+                  "name": "Club Night 4"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-5",
+          "name": "Outdoor Area",
+          "spaces": [
+            {
+              "id": "s-7-a",
+              "name": "Courtyard A",
+              "events": [
+                {
+                  "id": "e-86",
+                  "name": "Summer Party 1"
+                },
+                {
+                  "id": "e-87",
+                  "name": "Summer Party 3"
+                },
+                {
+                  "id": "e-88",
+                  "name": "Summer Party 5"
+                }
+              ]
+            },
+            {
+              "id": "s-7-b",
+              "name": "Courtyard B",
+              "events": [
+                {
+                  "id": "e-89",
+                  "name": "Summer Party 2"
+                },
+                {
+                  "id": "e-90",
+                  "name": "Summer Party 4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-4",
+      "name": "Stadtbibliothek",
+      "venues": [
+        {
+          "id": "v-6",
+          "name": "Central Library",
+          "spaces": [
+            {
+              "id": "s-8-a",
+              "name": "Event Room A",
+              "events": [
+                {
+                  "id": "e-91",
+                  "name": "Reading Circle 1"
+                },
+                {
+                  "id": "e-92",
+                  "name": "Reading Circle 3"
+                },
+                {
+                  "id": "e-93",
+                  "name": "Reading Circle 5"
+                },
+                {
+                  "id": "e-94",
+                  "name": "Lecture 1"
+                },
+                {
+                  "id": "e-95",
+                  "name": "Lecture 3"
+                },
+                {
+                  "id": "e-96",
+                  "name": "Lecture 5"
+                },
+                {
+                  "id": "e-97",
+                  "name": "Children's Reading 1"
+                },
+                {
+                  "id": "e-98",
+                  "name": "Children's Reading 3"
+                },
+                {
+                  "id": "e-99",
+                  "name": "Children's Reading 5"
+                }
+              ]
+            },
+            {
+              "id": "s-8-b",
+              "name": "Event Room B",
+              "events": [
+                {
+                  "id": "e-100",
+                  "name": "Reading Circle 2"
+                },
+                {
+                  "id": "e-101",
+                  "name": "Reading Circle 4"
+                },
+                {
+                  "id": "e-102",
+                  "name": "Lecture 2"
+                },
+                {
+                  "id": "e-103",
+                  "name": "Lecture 4"
+                },
+                {
+                  "id": "e-104",
+                  "name": "Children's Reading 2"
+                },
+                {
+                  "id": "e-105",
+                  "name": "Children's Reading 4"
+                }
+              ]
+            },
+            {
+              "id": "s-9-a",
+              "name": "Workshop Room A",
+              "events": [
+                {
+                  "id": "e-106",
+                  "name": "Digital Skills 1"
+                },
+                {
+                  "id": "e-107",
+                  "name": "Digital Skills 3"
+                },
+                {
+                  "id": "e-108",
+                  "name": "Digital Skills 5"
+                },
+                {
+                  "id": "e-109",
+                  "name": "Creative Writing 1"
+                },
+                {
+                  "id": "e-110",
+                  "name": "Creative Writing 3"
+                },
+                {
+                  "id": "e-111",
+                  "name": "Creative Writing 5"
+                }
+              ]
+            },
+            {
+              "id": "s-9-b",
+              "name": "Workshop Room B",
+              "events": [
+                {
+                  "id": "e-112",
+                  "name": "Digital Skills 2"
+                },
+                {
+                  "id": "e-113",
+                  "name": "Digital Skills 4"
+                },
+                {
+                  "id": "e-114",
+                  "name": "Creative Writing 2"
+                },
+                {
+                  "id": "e-115",
+                  "name": "Creative Writing 4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-5",
+      "name": "Museumsberg",
+      "venues": [
+        {
+          "id": "v-7",
+          "name": "Hans-Christiansen-Haus",
+          "spaces": [
+            {
+              "id": "s-10-a",
+              "name": "Exhibition Hall A",
+              "events": [
+                {
+                  "id": "e-116",
+                  "name": "Permanent Collection 1"
+                },
+                {
+                  "id": "e-117",
+                  "name": "Permanent Collection 3"
+                },
+                {
+                  "id": "e-118",
+                  "name": "Permanent Collection 5"
+                },
+                {
+                  "id": "e-119",
+                  "name": "Special Exhibition 1"
+                },
+                {
+                  "id": "e-120",
+                  "name": "Special Exhibition 3"
+                },
+                {
+                  "id": "e-121",
+                  "name": "Special Exhibition 5"
+                }
+              ]
+            },
+            {
+              "id": "s-10-b",
+              "name": "Exhibition Hall B",
+              "events": [
+                {
+                  "id": "e-122",
+                  "name": "Permanent Collection 2"
+                },
+                {
+                  "id": "e-123",
+                  "name": "Permanent Collection 4"
+                },
+                {
+                  "id": "e-124",
+                  "name": "Special Exhibition 2"
+                },
+                {
+                  "id": "e-125",
+                  "name": "Special Exhibition 4"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-8",
+          "name": "Heinrich-Sauermann-Haus",
+          "spaces": [
+            {
+              "id": "s-11-a",
+              "name": "Museum Room A",
+              "events": [
+                {
+                  "id": "e-126",
+                  "name": "Guided Tour 1"
+                },
+                {
+                  "id": "e-127",
+                  "name": "Guided Tour 3"
+                },
+                {
+                  "id": "e-128",
+                  "name": "Guided Tour 5"
+                },
+                {
+                  "id": "e-129",
+                  "name": "Family Day 1"
+                },
+                {
+                  "id": "e-130",
+                  "name": "Family Day 3"
+                },
+                {
+                  "id": "e-131",
+                  "name": "Family Day 5"
+                },
+                {
+                  "id": "e-132",
+                  "name": "Curator Talk 1"
+                },
+                {
+                  "id": "e-133",
+                  "name": "Curator Talk 3"
+                },
+                {
+                  "id": "e-134",
+                  "name": "Curator Talk 5"
+                }
+              ]
+            },
+            {
+              "id": "s-11-b",
+              "name": "Museum Room B",
+              "events": [
+                {
+                  "id": "e-135",
+                  "name": "Guided Tour 2"
+                },
+                {
+                  "id": "e-136",
+                  "name": "Guided Tour 4"
+                },
+                {
+                  "id": "e-137",
+                  "name": "Family Day 2"
+                },
+                {
+                  "id": "e-138",
+                  "name": "Family Day 4"
+                },
+                {
+                  "id": "e-139",
+                  "name": "Curator Talk 2"
+                },
+                {
+                  "id": "e-140",
+                  "name": "Curator Talk 4"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

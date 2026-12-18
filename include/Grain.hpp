@@ -30,6 +30,7 @@
 #include "grain/Math/Vec2.hpp"
 #include "grain/Math/Vec3.hpp"
 #include "grain/Math/Mat3.hpp"
+#include "grain/Math/Mat4.hpp"
 #include "grain/Math/Quadrilateral.hpp"
 #include "grain/Math/NumberSeries.hpp"
 

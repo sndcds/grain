@@ -301,7 +301,7 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
 
     tree_connection_ = tree_button.clicked.connect([this]() {
         setMode(std::make_unique<TreeMode>(
-            "./demo/test-data/tree.json"
+            "./demo/test-data/tree-extended.json"
         ));
     });
 
