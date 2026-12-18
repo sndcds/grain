@@ -226,6 +226,12 @@ public:
         GraphicContext& gc,
         const Rectd& dirty_rect
     ) override {
+        std::cout
+            << "Triangle bounds: "
+            << bounds().x << ", "
+            << bounds().y << ", "
+            << bounds().width << " x "
+            << bounds().height << '\n';
 
         (void)dirty_rect;
 

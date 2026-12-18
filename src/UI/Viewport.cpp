@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 
 
 namespace Grain {
@@ -302,8 +303,6 @@ void Viewport::updateScrollPosition() {
     );
 }
 
-
-
 void Viewport::updateContentBounds() {
 
     const Rectd& bounds = this->bounds();
@@ -493,6 +492,11 @@ void Viewport::drawContent(
     const Rectd& dirty_rect
 ) {
     (void)dirty_rect;
+
+    std::cout
+        << "Viewport::drawContent() "
+        << bounds().width << " x "
+        << bounds().height << '\n';
 
     drawScrollBar(
         gc,
