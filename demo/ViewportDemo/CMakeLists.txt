@@ -1,10 +1,15 @@
 add_executable(
-        ViewportDemo
-        main.cpp
+    ViewportDemo
+    main.cpp
+    ViewportDemoWindow.cpp
+    Modes/DemoContentView.cpp
+    Modes/TriangleMode.cpp
+    Modes/TextMode.cpp
+    Modes/ObjMode.cpp
 )
 
 target_link_libraries(
-        ViewportDemo
-        PRIVATE
-        Grain
+    ViewportDemo
+    PRIVATE
+    Grain
 )
