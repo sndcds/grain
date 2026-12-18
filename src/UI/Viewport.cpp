@@ -262,9 +262,26 @@ void Viewport::setZoom(double zoom) {
         return;
     }
 
+    std::optional<Vec2d> preserved_center;
+
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter &&
+        bounds().width > 0.0 &&
+        bounds().height > 0.0) {
+
+        const Sized viewport_size = contentViewportSize();
+
+        preserved_center = Vec2d{
+            scroll_position_.x +
+                viewport_size.width / (2.0 * zoom_),
+
+            scroll_position_.y +
+                viewport_size.height / (2.0 * zoom_)
+        };
+        }
+
     zoom_ = new_zoom;
 
-    updateGeometry();
+    updateGeometry(preserved_center);
     requestRedraw();
 }
 
@@ -300,6 +317,12 @@ void Viewport::zoomAt(
     );
 
     if (new_zoom == zoom_) {
+        return;
+    }
+
+    // In centered mode, zoom around the visible content center.
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
+        setZoom(new_zoom);
         return;
     }
 
