@@ -74,7 +74,7 @@ inline auto create(UIStyles& styles) -> void {
     viewport.element.sizing.height.type = LayoutSizingType::Grow;
 
     styles.defineViewStyle("viewport", viewport);
-
+    
 
     // Right palette area.
     LayoutViewStyle palette;
@@ -236,77 +236,25 @@ public:
             return;
         }
 
-        gc.save();
+        gc.setFillColor({0.97f, 0.97f, 0.98f, 1.0f});
+        gc.fillRect({0.0, 0.0, width, height});
 
-        // Background.
-        gc.setFillColor(Color::fromRGBA32(0xF7F8FAFF));
-        gc.fillRect({0, 0, width, height});
+        const Vec2d a{width * 0.5, height * 0.2};
+        const Vec2d b{width * 0.2, height * 0.8};
+        const Vec2d c{width * 0.8, height * 0.8};
 
-
-        // Subtle grid.
-        gc.setStrokeColor(Color::fromRGBA32(0xDDE1E8FF));
-        gc.setStrokeWidth(1.0);
-
-        constexpr double grid_spacing = 32.0;
-
-        for (double x = grid_spacing; x < width; x += grid_spacing) {
-            gc.beginPath();
-            gc.moveTo({x, 0});
-            gc.lineTo({x, height});
-            gc.strokePath();
-        }
-
-        for (double y = grid_spacing; y < height; y += grid_spacing) {
-            gc.beginPath();
-            gc.moveTo({0, y});
-            gc.lineTo({width, y});
-            gc.strokePath();
-        }
-
-
-        // Triangle geometry.
-        const Vec2d center{
-            width * 0.5,
-            height * 0.5
-        };
-
-        const double size = std::min(width, height) * 0.32;
-
-        const std::array<Vec2d, 3> points = {{
-            {center.x, center.y - size},
-            {center.x - size, center.y + size * 0.72},
-            {center.x + size, center.y + size * 0.72}
-        }};
-
-
-        // Triangle fill.
         gc.beginPath();
-        gc.moveTo(points[0]);
-        gc.lineTo(points[1]);
-        gc.lineTo(points[2]);
+        gc.moveTo(a);
+        gc.lineTo(b);
+        gc.lineTo(c);
         gc.closePath();
 
-        gc.setFillColor({0.30f, 0.52f, 0.88f, 0.18f});
+        gc.setFillColor({0.3f, 0.5f, 0.85f, 0.25f});
         gc.fillPath();
 
-
-        // Triangle outline.
-        gc.setStrokeColor({0.16f, 0.32f, 0.62f, 1.0f});
+        gc.setStrokeColor({0.12f, 0.25f, 0.5f, 1.0f});
         gc.setStrokeWidth(3.0);
         gc.strokePath();
-
-
-        // Vertices.
-        for (const auto& point : points) {
-
-            gc.setFillColor(Color::white());
-            gc.fillCircle(point, 7.0);
-
-            gc.setFillColor({0.16f, 0.32f, 0.62f, 1.0f});
-            gc.fillCircle(point, 4.5);
-        }
-
-        gc.restore();
     }
 };
 
