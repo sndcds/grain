@@ -6,6 +6,7 @@ add_executable(
     Modes/TriangleMode.cpp
     Modes/TextMode.cpp
     Modes/ObjMode.cpp
+    Modes/TreeMode.cpp
 )
 
 target_link_libraries(

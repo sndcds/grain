@@ -1,0 +1,260 @@
+{
+  "organisations": [
+    {
+      "id": "org-1",
+      "name": "Kulturhaus Flensburg",
+      "venues": [
+        {
+          "id": "v-1",
+          "name": "Main Building",
+          "spaces": [
+            {
+              "id": "s-1",
+              "name": "Main Hall",
+              "events": [
+                {
+                  "id": "e-1",
+                  "name": "Concert"
+                },
+                {
+                  "id": "e-2",
+                  "name": "Theatre"
+                },
+                {
+                  "id": "e-3",
+                  "name": "Workshop"
+                },
+                {
+                  "id": "e-4",
+                  "name": "Reading"
+                },
+                {
+                  "id": "e-5",
+                  "name": "Film Night"
+                }
+              ]
+            },
+            {
+              "id": "s-2",
+              "name": "Studio",
+              "events": [
+                {
+                  "id": "e-6",
+                  "name": "Painting"
+                },
+                {
+                  "id": "e-7",
+                  "name": "Photography"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-2",
+          "name": "Old Town Venue",
+          "spaces": [
+            {
+              "id": "s-3",
+              "name": "Gallery",
+              "events": [
+                {
+                  "id": "e-8",
+                  "name": "Exhibition"
+                },
+                {
+                  "id": "e-9",
+                  "name": "Artist Talk"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-2",
+      "name": "Pilkentafel",
+      "venues": [
+        {
+          "id": "v-3",
+          "name": "Theatre",
+          "spaces": [
+            {
+              "id": "s-4",
+              "name": "Stage",
+              "events": [
+                {
+                  "id": "e-10",
+                  "name": "Premiere"
+                },
+                {
+                  "id": "e-11",
+                  "name": "Guest Performance"
+                },
+                {
+                  "id": "e-12",
+                  "name": "Family Theatre"
+                }
+              ]
+            },
+            {
+              "id": "s-5",
+              "name": "Rehearsal Room",
+              "events": [
+                {
+                  "id": "e-13",
+                  "name": "Open Rehearsal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-3",
+      "name": "Kühlhaus",
+      "venues": [
+        {
+          "id": "v-4",
+          "name": "Kühlhaus Main",
+          "spaces": [
+            {
+              "id": "s-6",
+              "name": "Concert Space",
+              "events": [
+                {
+                  "id": "e-14",
+                  "name": "Indie Concert"
+                },
+                {
+                  "id": "e-15",
+                  "name": "Electronic Night"
+                },
+                {
+                  "id": "e-16",
+                  "name": "Jazz Session"
+                },
+                {
+                  "id": "e-17",
+                  "name": "Club Night"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-5",
+          "name": "Outdoor Area",
+          "spaces": [
+            {
+              "id": "s-7",
+              "name": "Courtyard",
+              "events": [
+                {
+                  "id": "e-18",
+                  "name": "Summer Party"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-4",
+      "name": "Stadtbibliothek",
+      "venues": [
+        {
+          "id": "v-6",
+          "name": "Central Library",
+          "spaces": [
+            {
+              "id": "s-8",
+              "name": "Event Room",
+              "events": [
+                {
+                  "id": "e-19",
+                  "name": "Reading Circle"
+                },
+                {
+                  "id": "e-20",
+                  "name": "Lecture"
+                },
+                {
+                  "id": "e-21",
+                  "name": "Children's Reading"
+                }
+              ]
+            },
+            {
+              "id": "s-9",
+              "name": "Workshop Room",
+              "events": [
+                {
+                  "id": "e-22",
+                  "name": "Digital Skills"
+                },
+                {
+                  "id": "e-23",
+                  "name": "Creative Writing"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "org-5",
+      "name": "Museumsberg",
+      "venues": [
+        {
+          "id": "v-7",
+          "name": "Hans-Christiansen-Haus",
+          "spaces": [
+            {
+              "id": "s-10",
+              "name": "Exhibition Hall",
+              "events": [
+                {
+                  "id": "e-24",
+                  "name": "Permanent Collection"
+                },
+                {
+                  "id": "e-25",
+                  "name": "Special Exhibition"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "v-8",
+          "name": "Heinrich-Sauermann-Haus",
+          "spaces": [
+            {
+              "id": "s-11",
+              "name": "Museum Room",
+              "events": [
+                {
+                  "id": "e-26",
+                  "name": "Guided Tour"
+                },
+                {
+                  "id": "e-27",
+                  "name": "Family Day"
+                },
+                {
+                  "id": "e-28",
+                  "name": "Curator Talk"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

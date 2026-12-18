@@ -35,6 +35,7 @@ void DemoContentView::drawContent(
 void DemoContentView::onMouseEvent(const Event& event) {
     if (mode_) {
         mode_->onMouseEvent(event);
+        requestRedraw();
     }
 }
 

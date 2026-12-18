@@ -238,7 +238,13 @@ auto ObjMode::projectVertex(
     const Sized& size
 ) const -> Vec2d {
 
+    constexpr double model_scale = 0.002;
+
     Vec3d point = vertex - center_;
+
+    point.x *= model_scale;
+    point.y *= model_scale;
+    point.z *= model_scale;
 
     point.rotateX(rotation_x_);
     point.rotateY(rotation_y_);
@@ -338,7 +344,7 @@ void ObjMode::drawModel(
     const Sized& size
 ) {
     gc.setStrokeColor({0.12f, 0.22f, 0.34f, 1.0f});
-    gc.setStrokeWidth(1.0);
+    gc.setStrokeWidth(0.2f);
 
     for (const auto& edge : edges_) {
         const Vec2d a = projectVertex(

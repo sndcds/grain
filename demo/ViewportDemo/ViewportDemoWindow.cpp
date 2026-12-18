@@ -7,6 +7,7 @@
 #include "Modes/TriangleMode.hpp"
 #include "Modes/TextMode.hpp"
 #include "Modes/ObjMode.hpp"
+#include "Modes/TreeMode.hpp"
 
 #include <cmath>
 #include <memory>
@@ -219,6 +220,9 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     auto& obj_button = menu.addChild<Button>("OBJ");
     obj_button.setStyle(styles_.componentStyle("menu-item"));
 
+    auto& tree_button = menu.addChild<Button>("Tree");
+    tree_button.setStyle(styles_.componentStyle("menu-item"));
+
     auto& zoom_out = menu.addChild<Button>("-");
     zoom_out.setStyle(styles_.componentStyle("zoom-button"));
 
@@ -292,7 +296,13 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     });
 
     obj_connection_ = obj_button.clicked.connect([this]() {
-        setMode(std::make_unique<ObjMode>("./demo/test-data/obj/teapot.obj"));
+        setMode(std::make_unique<ObjMode>("./demo/test-data/obj/sydney-opera.obj"));
+    });
+
+    tree_connection_ = tree_button.clicked.connect([this]() {
+        setMode(std::make_unique<TreeMode>(
+            "./demo/test-data/tree.json"
+        ));
     });
 
     zoom_out_connection_ = zoom_out.clicked.connect([this]() {
