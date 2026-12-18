@@ -255,17 +255,6 @@ void View::drawChildren(
         else if (child->type() == UIElementType::View) {
             auto* view = static_cast<View*>(child.get());
 
-            std::cout
-                << "drawChildren:"
-                << " parent=" << bounds().x << "," << bounds().y
-                << " " << bounds().width << "x" << bounds().height
-                << " child=" << view->bounds().x << "," << view->bounds().y
-                << " " << view->bounds().width << "x" << view->bounds().height
-                << " dirty=" << dirty_rect.x << "," << dirty_rect.y
-                << " " << dirty_rect.width << "x" << dirty_rect.height
-                << " intersects=" << dirty_rect.intersects(view->bounds())
-                << '\n';
-
             if (dirty_rect.intersects(view->bounds())) {
                 view->draw(gc, dirty_rect);
             }

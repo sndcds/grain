@@ -493,11 +493,6 @@ void Viewport::drawContent(
 ) {
     (void)dirty_rect;
 
-    std::cout
-        << "Viewport::drawContent() "
-        << bounds().width << " x "
-        << bounds().height << '\n';
-
     drawScrollBar(
         gc,
         horizontalScrollBarGeometry()

@@ -25,6 +25,17 @@ inline auto create(UIStyles& styles) -> void {
     styles.defineViewStyle("root", root);
 
 
+    // Triangle content view.
+    LayoutViewStyle triangle;
+    triangle.direction = LayoutDirection::TopToBottom;
+    triangle.element.padding = {0, 0, 0, 0};
+
+    triangle.element.sizing.width.type = LayoutSizingType::Grow;
+    triangle.element.sizing.height.type = LayoutSizingType::Grow;
+
+    styles.defineViewStyle("triangle", triangle);
+
+
     // Top menu.
     LayoutViewStyle menu;
     menu.direction = LayoutDirection::LeftToRight;
@@ -226,12 +237,6 @@ public:
         GraphicContext& gc,
         const Rectd& dirty_rect
     ) override {
-        std::cout
-            << "Triangle bounds: "
-            << bounds().x << ", "
-            << bounds().y << ", "
-            << bounds().width << " x "
-            << bounds().height << '\n';
 
         (void)dirty_rect;
 
@@ -356,14 +361,7 @@ public:
         // The triangle is a child of the viewport's content view.
         auto& triangle = viewport.contentView().addChild<TriangleView>();
 
-        LayoutViewStyle triangle_style;
-        triangle_style.direction = LayoutDirection::TopToBottom;
-        triangle_style.element.padding = {0, 0, 0, 0};
-
-        triangle_style.element.sizing.width.type = LayoutSizingType::Grow;
-        triangle_style.element.sizing.height.type = LayoutSizingType::Grow;
-
-        triangle.setStyle(triangle_style);
+        triangle.setStyle(styles_.viewStyle("triangle"));
 
 
         //----------------------------------------------------------------------
