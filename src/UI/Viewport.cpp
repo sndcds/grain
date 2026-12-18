@@ -33,10 +33,10 @@ public:
         // Convert the screen-space dirty rectangle into logical
         // content coordinates.
         const Rectd logical_dirty{
-            content_bounds.x +
+            viewport_bounds.x +
                 (dirty_rect.x - viewport_bounds.x) / zoom,
 
-            content_bounds.y +
+            viewport_bounds.y +
                 (dirty_rect.y - viewport_bounds.y) / zoom,
 
             dirty_rect.width / zoom,
@@ -45,10 +45,11 @@ public:
 
         gc.save();
 
-        // Transform logical content coordinates into screen coordinates.
+        // Keep the viewport origin fixed.
+        // The content view's bounds already contain the scroll offset.
         gc.translate(viewport_bounds.x, viewport_bounds.y);
         gc.scale(zoom, zoom);
-        gc.translate(-content_bounds.x, -content_bounds.y);
+        gc.translate(-viewport_bounds.x, -viewport_bounds.y);
 
         View::draw(gc, logical_dirty);
 

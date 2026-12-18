@@ -319,7 +319,7 @@ public:
             height * 0.5
         };
 
-        gc.setStrokeColor({0.3f, 0.5f, 0.85f, 0.25f});
+        gc.setStrokeColor({0.9f, 0.5f, 0.85f, 1.0f});
         gc.setStrokeWidth(1.0);
 
         const double radius = std::min(width, height) * 0.3;
@@ -343,10 +343,7 @@ public:
 
             // Mouse positions are in the window coordinate system.
             // Convert them to viewport-local coordinates.
-            const Vec2d local_position{
-                event.mouse_pos_.x - bounds().x,
-                event.mouse_pos_.y - bounds().y
-            };
+            const Vec2d local_position = event.mouse_pos_;
 
             const double factor = std::pow(
                 1.1,
