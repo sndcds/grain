@@ -1,7 +1,9 @@
-
 #pragma once
 
+#include <grain/Math/Scalar.hpp>
 #include <grain/Raytracing/SceneNode.hpp>
+#include <grain/Raytracing/Ray.hpp>
+#include <grain/Raytracing/Intersection.hpp>
 
 #include <vector>
 
