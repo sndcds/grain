@@ -339,22 +339,18 @@ public:
     void onMouseEvent(const Event& event) override {
 
         if (event.type_ == EventType::MouseWheel &&
-            event.hasKeyModifier(KeyModifiers::Control)) {
+            event.hasKeyModifier(KeyModifiers::Alt)) {
 
-            // Mouse positions are in the window coordinate system.
-            // Convert them to viewport-local coordinates.
-            const Vec2d local_position = event.mouse_pos_;
+            constexpr double zoom_sensitivity = 0.002;
 
-            const double factor = std::pow(
-                1.1,
-                event.mouse_wheel_.y
+            const double factor = std::exp(
+                event.mouse_wheel_.y * zoom_sensitivity
             );
 
-            zoomAt(local_position, factor);
+            zoomAt(event.mouse_pos_, factor);
             return;
         }
 
-        // Preserve normal scrolling and scrollbar interaction.
         Viewport::onMouseEvent(event);
     }
 };
