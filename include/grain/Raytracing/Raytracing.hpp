@@ -14,3 +14,5 @@
 #include <grain/Raytracing/AccelerationStructure.hpp>
 #include <grain/Raytracing/BruteForceAcceleration.hpp>
 #include <grain/Raytracing/BVHAcceleration.hpp>
+#include <grain/Raytracing/Camera.hpp>
+#include <grain/Raytracing/Renderer.hpp>

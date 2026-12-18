@@ -560,6 +560,7 @@ target_sources(
         include/grain/Raytracing/SceneNode.hpp
         include/grain/Raytracing/Sphere.hpp
         include/grain/Raytracing/TriangleMesh.hpp
+        include/grain/Raytracing/Renderer.hpp
 )
 
 

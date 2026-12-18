@@ -6,6 +6,7 @@
 
 #include <grain/Raytracing/AccelerationStructure.hpp>
 #include <grain/Raytracing/BVHAcceleration.hpp>
+#include <grain/Raytracing/PointLight.hpp>
 #include <grain/Raytracing/SceneNode.hpp>
 
 #include <memory>
@@ -18,17 +19,23 @@ namespace Grain::Raytracing {
 template <ScalarType T>
 class Scene {
 public:
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
     // Construction
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
 
     Scene()
-        : acceleration_(std::make_unique<BVHAcceleration<T>>()) {
+        : root_(std::make_shared<GroupNode<T>>()),
+          acceleration_(std::make_unique<BVHAcceleration<T>>()) {
     }
 
     explicit Scene(std::shared_ptr<SceneNode<T>> root)
         : root_(std::move(root)),
           acceleration_(std::make_unique<BVHAcceleration<T>>()) {
+        if (!root_) {
+            throw std::invalid_argument(
+                "Scene root must not be null"
+            );
+        }
     }
 
     Scene(const Scene&) = delete;
@@ -40,24 +47,54 @@ public:
     ~Scene() = default;
 
 
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
     // Scene graph
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
 
     void setRoot(std::shared_ptr<SceneNode<T>> root) {
+        if (!root) {
+            throw std::invalid_argument(
+                "Scene root must not be null"
+            );
+        }
+
         root_ = std::move(root);
         invalidate();
     }
 
     [[nodiscard]]
-    auto root() const noexcept -> const std::shared_ptr<SceneNode<T>>& {
+    auto root() const noexcept
+        -> const std::shared_ptr<SceneNode<T>>& {
         return root_;
     }
 
 
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
+    // Lights
+    //----------------------------------------------------------------------
+
+    void addLight(const PointLight<T>& light) {
+        lights_.push_back(light);
+    }
+
+    void addLight(PointLight<T>&& light) {
+        lights_.push_back(std::move(light));
+    }
+
+    void clearLights() noexcept {
+        lights_.clear();
+    }
+
+    [[nodiscard]]
+    auto lights() const noexcept
+        -> const std::vector<PointLight<T>>& {
+        return lights_;
+    }
+
+
+    //----------------------------------------------------------------------
     // Acceleration structure
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
 
     void setAccelerationStructure(
         std::unique_ptr<AccelerationStructure<T>> acceleration
@@ -79,9 +116,9 @@ public:
     }
 
 
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
     // Building
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
 
     void build() {
         if (!acceleration_) {
@@ -109,9 +146,9 @@ public:
     }
 
 
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
     // Intersection
-    //--------------------------------------------------------------------------
+    //----------------------------------------------------------------------
 
     [[nodiscard]]
     auto intersect(
@@ -127,6 +164,8 @@ public:
 
 private:
     std::shared_ptr<SceneNode<T>> root_;
+
+    std::vector<PointLight<T>> lights_;
 
     std::unique_ptr<AccelerationStructure<T>> acceleration_;
 
