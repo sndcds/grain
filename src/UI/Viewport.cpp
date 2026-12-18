@@ -305,7 +305,6 @@ void Viewport::zoomAt(
     const Vec2d& position,
     double factor
 ) {
-
     if (!std::isfinite(factor) || factor <= 0.0) {
         return;
     }
@@ -320,12 +319,6 @@ void Viewport::zoomAt(
         return;
     }
 
-    // In centered mode, zoom around the visible content center.
-    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter) {
-        setZoom(new_zoom);
-        return;
-    }
-
     // Remember the logical content position underneath the pointer.
     const Vec2d content_position{
         scroll_position_.x + position.x / zoom_,
@@ -334,6 +327,7 @@ void Viewport::zoomAt(
 
     zoom_ = new_zoom;
 
+    // Recalculate scrollbar visibility and geometry.
     updateGeometry();
 
     // Restore the logical position underneath the pointer.
