@@ -31,21 +31,18 @@ public:
     //  Content
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto contentView() -> View& {
+    [[nodiscard]] auto contentView() -> View& {
         return *content_view_;
     }
 
-    [[nodiscard]]
-    auto contentView() const -> const View& {
+    [[nodiscard]] auto contentView() const -> const View& {
         return *content_view_;
     }
 
     void setContentSize(const Sized& size);
     void clearContentSize();
 
-    [[nodiscard]]
-    auto contentSize() const -> Sized {
+    [[nodiscard]] auto contentSize() const -> Sized {
         return content_size_;
     }
 
@@ -57,13 +54,11 @@ public:
     void setScrollPosition(const Vec2d& position);
     void setScrollPosition(double x, double y);
 
-    [[nodiscard]]
-    auto scrollPosition() const -> const Vec2d& {
+    [[nodiscard]] auto scrollPosition() const -> const Vec2d& {
         return scroll_position_;
     }
 
-    [[nodiscard]]
-    auto maximumScrollPosition() const -> Vec2d;
+    [[nodiscard]] auto maximumScrollPosition() const -> Vec2d;
 
     void scrollBy(const Vec2d& offset);
     void scrollToTop();
@@ -82,19 +77,44 @@ public:
         ScrollBarVisibility visibility
     );
 
-    [[nodiscard]]
-    auto horizontalScrollBarVisible() const -> bool {
+    [[nodiscard]] auto horizontalScrollBarVisible() const -> bool {
         return horizontal_scrollbar_visible_;
     }
 
-    [[nodiscard]]
-    auto verticalScrollBarVisible() const -> bool {
+    [[nodiscard]] auto verticalScrollBarVisible() const -> bool {
         return vertical_scrollbar_visible_;
     }
 
     void setScrollBarThickness(double thickness);
     void setScrollStep(double step);
     void setMinimumThumbSize(double size);
+
+
+    //------------------------------------------------------------------------------
+    //  Zoom
+    //------------------------------------------------------------------------------
+
+    [[nodiscard]] auto zoom() const -> double {
+        return zoom_;
+    }
+
+    void setZoom(double zoom);
+    void zoomIn();
+    void zoomOut();
+    void resetZoom();
+
+    void zoomAt(const Vec2d& position, double factor);
+
+    void setMinZoom(double zoom);
+    void setMaxZoom(double zoom);
+
+    [[nodiscard]] auto minZoom() const -> double {
+        return min_zoom_;
+    }
+
+    [[nodiscard]] auto maxZoom() const -> double {
+        return max_zoom_;
+    }
 
 
     //--------------------------------------------------------------------------
@@ -139,19 +159,15 @@ private:
 
     void updateScrollPosition();
 
-    [[nodiscard]]
-    auto horizontalScrollBarGeometry() const
+    [[nodiscard]] auto horizontalScrollBarGeometry() const
         -> ScrollBarGeometry;
 
-    [[nodiscard]]
-    auto verticalScrollBarGeometry() const
+    [[nodiscard]] auto verticalScrollBarGeometry() const
         -> ScrollBarGeometry;
 
-    [[nodiscard]]
-    auto maximumScrollPositionInternal() const -> Vec2d;
+    [[nodiscard]] auto maximumScrollPositionInternal() const -> Vec2d;
 
-    [[nodiscard]]
-    auto contentViewportSize() const -> Sized;
+    [[nodiscard]] auto contentViewportSize() const -> Sized;
 
     void drawScrollBar(
         GraphicContext& gc,
@@ -163,7 +179,7 @@ private:
     void handleScrollBarMouseUp(const Event& event);
 
 
-    // Internal Views.
+    // Internal Views
     View* clip_view_ = nullptr;
     View* content_view_ = nullptr;
 
@@ -171,18 +187,22 @@ private:
     LayoutViewStyle content_style_;
 
 
-    // Content dimensions.
+    // Content dimensions
     Sized content_size_{};
     std::optional<Sized> explicit_content_size_;
 
 
-    // Scrolling.
+    // Scrolling
     Vec2d scroll_position_{};
 
     double scroll_step_ = 40.0;
 
+    // Zoom
+    double zoom_ = 1.0;
+    double min_zoom_ = 0.1;
+    double max_zoom_ = 8.0;
 
-    // Scrollbars.
+    // Scrollbars
     ScrollBarVisibility horizontal_scrollbar_visibility_ =
         ScrollBarVisibility::Automatic;
 
@@ -196,7 +216,7 @@ private:
     double minimum_thumb_size_ = 24.0;
 
 
-    // Scrollbar interaction.
+    // Scrollbar interaction
     enum class DragAxis : uint8_t {
         None,
         Horizontal,
@@ -208,7 +228,7 @@ private:
     double drag_pointer_offset_ = 0.0;
 
 
-    // Scrollbar appearance.
+    // Scrollbar appearance
     Color scrollbar_track_color_{0.0f, 0.0f, 0.0f, 0.06f};
     Color scrollbar_thumb_color_{0.35f, 0.35f, 0.35f, 0.65f};
     Color scrollbar_thumb_hover_color_{0.25f, 0.25f, 0.25f, 0.85f};

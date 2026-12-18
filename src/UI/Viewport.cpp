@@ -8,15 +8,97 @@
 
 namespace Grain {
 
+namespace {
+
+class ViewportContentView : public View {
+public:
+    explicit ViewportContentView(Viewport* viewport)
+        : viewport_(viewport) {
+    }
+
+    void draw(
+        GraphicContext& gc,
+        const Rectd& dirty_rect
+    ) override {
+
+        const double zoom = viewport_->zoom();
+
+        if (zoom <= 0.0) {
+            return;
+        }
+
+        const Rectd& viewport_bounds = viewport_->bounds();
+        const Rectd& content_bounds = bounds();
+
+        // Convert the screen-space dirty rectangle into logical
+        // content coordinates.
+        const Rectd logical_dirty{
+            content_bounds.x +
+                (dirty_rect.x - viewport_bounds.x) / zoom,
+
+            content_bounds.y +
+                (dirty_rect.y - viewport_bounds.y) / zoom,
+
+            dirty_rect.width / zoom,
+            dirty_rect.height / zoom
+        };
+
+        gc.save();
+
+        // Transform logical content coordinates into screen coordinates.
+        gc.translate(viewport_bounds.x, viewport_bounds.y);
+        gc.scale(zoom, zoom);
+        gc.translate(-content_bounds.x, -content_bounds.y);
+
+        View::draw(gc, logical_dirty);
+
+        gc.restore();
+    }
+
+private:
+    Viewport* viewport_;
+};
+
+
+class ViewportClipView : public View {
+public:
+    void setContentView(View* view) {
+        content_view_ = view;
+    }
+
+    void drawChildren(
+        GraphicContext& gc,
+        const Rectd& dirty_rect
+    ) override {
+
+        if (content_view_ == nullptr) {
+            return;
+        }
+
+        // The parent View already clips to the clipping View's bounds.
+        // Do not test the content View's logical bounds against the
+        // screen-space dirty rectangle.
+        content_view_->draw(gc, dirty_rect);
+    }
+
+private:
+    View* content_view_ = nullptr;
+};
+
+} // namespace
+
+
 Viewport::Viewport() {
 
-    // The clipping View has a fixed visible size.
-    clip_view_ = &addChild<View>();
-    clip_view_->setStyle(clip_style_);
+    auto& clip = addChild<ViewportClipView>();
+    clip.setStyle(clip_style_);
+    clip_view_ = &clip;
 
-    // The content View can be larger than the clipping View.
-    content_view_ = &clip_view_->addChild<View>();
-    content_view_->setStyle(content_style_);
+    auto& content = clip.addChild<ViewportContentView>(this);
+    content.setStyle(content_style_);
+    content_view_ = &content;
+
+    clip.setContentView(content_view_);
 }
 
 
@@ -103,9 +185,12 @@ auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
 
     const Sized viewport_size = contentViewportSize();
 
+    const double logical_width = viewport_size.width / zoom_;
+    const double logical_height = viewport_size.height / zoom_;
+
     return {
-        std::max(0.0, content_size_.width - viewport_size.width),
-        std::max(0.0, content_size_.height - viewport_size.height)
+        std::max(0.0, content_size_.width - logical_width),
+        std::max(0.0, content_size_.height - logical_height)
     };
 }
 
@@ -153,6 +238,115 @@ void Viewport::setMinimumThumbSize(double size) {
     minimum_thumb_size_ = std::max(1.0, size);
 
     requestRedraw();
+}
+
+
+//------------------------------------------------------------------------------
+//  Zoom
+//------------------------------------------------------------------------------
+
+void Viewport::setZoom(double zoom) {
+
+    if (!std::isfinite(zoom)) {
+        return;
+    }
+
+    const double new_zoom = std::clamp(
+        zoom,
+        min_zoom_,
+        max_zoom_
+    );
+
+    if (new_zoom == zoom_) {
+        return;
+    }
+
+    zoom_ = new_zoom;
+
+    updateGeometry();
+    requestRedraw();
+}
+
+
+void Viewport::zoomIn() {
+    setZoom(zoom_ * 1.2);
+}
+
+
+void Viewport::zoomOut() {
+    setZoom(zoom_ / 1.2);
+}
+
+
+void Viewport::resetZoom() {
+    setZoom(1.0);
+}
+
+
+void Viewport::zoomAt(
+    const Vec2d& position,
+    double factor
+) {
+
+    if (!std::isfinite(factor) || factor <= 0.0) {
+        return;
+    }
+
+    const double new_zoom = std::clamp(
+        zoom_ * factor,
+        min_zoom_,
+        max_zoom_
+    );
+
+    if (new_zoom == zoom_) {
+        return;
+    }
+
+    // Remember the logical content position underneath the pointer.
+    const Vec2d content_position{
+        scroll_position_.x + position.x / zoom_,
+        scroll_position_.y + position.y / zoom_
+    };
+
+    zoom_ = new_zoom;
+
+    updateGeometry();
+
+    // Restore the logical position underneath the pointer.
+    setScrollPosition({
+        content_position.x - position.x / zoom_,
+        content_position.y - position.y / zoom_
+    });
+
+    requestRedraw();
+}
+
+
+void Viewport::setMinZoom(double zoom) {
+
+    if (!std::isfinite(zoom)) {
+        return;
+    }
+
+    min_zoom_ = std::max(0.001, zoom);
+
+    if (max_zoom_ < min_zoom_) {
+        max_zoom_ = min_zoom_;
+    }
+
+    setZoom(zoom_);
+}
+
+
+void Viewport::setMaxZoom(double zoom) {
+
+    if (!std::isfinite(zoom)) {
+        return;
+    }
+
+    max_zoom_ = std::max(min_zoom_, zoom);
+
+    setZoom(zoom_);
 }
 
 
@@ -257,7 +451,7 @@ void Viewport::updateGeometry() {
             (
                 horizontal_scrollbar_visibility_ ==
                     ScrollBarVisibility::Automatic &&
-                content_size_.width > available_width
+                content_size_.width * zoom_ > available_width
             );
 
         const bool next_vertical =
@@ -266,7 +460,7 @@ void Viewport::updateGeometry() {
             (
                 vertical_scrollbar_visibility_ ==
                     ScrollBarVisibility::Automatic &&
-                content_size_.height > available_height
+                content_size_.height * zoom_ > available_height
             );
 
         if (next_horizontal == horizontal &&
@@ -372,7 +566,7 @@ auto Viewport::horizontalScrollBarGeometry() const
         return result;
     }
 
-    const double viewport_width = contentViewportSize().width;
+    const double viewport_width = contentViewportSize().width / zoom_;
 
     const double thumb_length = std::clamp(
         track_length * viewport_width / content_size_.width,
@@ -432,7 +626,7 @@ auto Viewport::verticalScrollBarGeometry() const
         return result;
     }
 
-    const double viewport_height = contentViewportSize().height;
+    const double viewport_height = contentViewportSize().height / zoom_;
 
     const double thumb_length = std::clamp(
         track_length * viewport_height / content_size_.height,
@@ -530,7 +724,7 @@ void Viewport::handleScrollBarMouseDown(const Event& event) {
                 pos.x < horizontal.thumb.x ? -1.0 : 1.0;
 
             scrollBy({
-                direction * contentViewportSize().width * 0.9,
+                direction * contentViewportSize().width / zoom_ * 0.9,
                 0.0
             });
         }
@@ -553,7 +747,7 @@ void Viewport::handleScrollBarMouseDown(const Event& event) {
 
             scrollBy({
                 0.0,
-                direction * contentViewportSize().height * 0.9
+                direction * contentViewportSize().height / zoom_ * 0.9
             });
         }
     }

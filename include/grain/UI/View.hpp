@@ -90,7 +90,7 @@ public:
 
 	auto elementCount_() -> size_t { return children_.size(); }
 
-	void drawChildren(GraphicContext& gc, const Rectd& dirty_rect);
+	virtual void drawChildren(GraphicContext& gc, const Rectd& dirty_rect);
 	virtual void drawContent(GraphicContext& gc, const Rectd& dirty_rect);
 
 	void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
