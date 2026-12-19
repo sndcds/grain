@@ -348,21 +348,21 @@ auto main() -> int {
             )
         );
 
-    auto orange_phong_material =
+    auto green_phong_material =
     std::make_shared<Materiald>(
         std::make_shared<PhongBSDFd>(
-            Color{0.95f, 0.32f, 0.045f},  // Orange diffuse
-            Color{1.0f, 0.92f, 0.78f},    // Warm specular
-            48.0                           // Shininess
+            Color{0.05f, 0.95f, 0.25f},   // Diffuse
+            Color{0.2f, 0.82f, 0.68f},    // Specular
+            2.0                           // Shininess
         )
     );
 
     auto mirror_material =
-    std::make_shared<Materiald>(
-        std::make_shared<MirrorBSDFd>(
-            Color{0.92f, 0.96f, 1.0f}
-        )
-    );
+        std::make_shared<Materiald>(
+            std::make_shared<MirrorBSDFd>(
+                Color{0.92f, 0.96f, 1.0f}
+            )
+        );
 
     auto glass_material =
         std::make_shared<Materiald>(
@@ -375,12 +375,12 @@ auto main() -> int {
     auto mix_material = std::make_shared<Materiald>(
     std::make_shared<CompositeBSDFd>(
         std::make_shared<PhongBSDFd>(
-            Color{0.8f, 0.15f, 0.05f},
-            Color{1.0f, 1.0f, 1.0f},
-            64.0
+            Color{0.3f, 0.25f, 0.15f},
+            Color{0.8f, 1.0f, 1.0f},
+            32.0
         ),
         std::make_shared<MirrorBSDFd>(
-            Color{0.4f, 0.4f, 0.4f}
+            Color{0.6f, 0.6f, 0.6f}
         ),
         std::make_shared<DielectricBSDFd>(
             1.5
@@ -821,7 +821,7 @@ auto main() -> int {
     auto triangular_node =
         std::make_shared<GeometryNoded>(
             triangular_patch,
-            orange_phong_material
+            green_phong_material
         );
 
     scene.root()->addChild(triangular_node);

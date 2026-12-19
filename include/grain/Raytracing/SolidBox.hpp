@@ -119,12 +119,12 @@ public:
             return false;
         }
 
-        // If the ray starts inside the box, use the exit intersection.
-        const bool entering = !interval.starts_inside;
+        const bool starts_inside =
+            signedDistance(ray.at(ray.min_distance)) < T{};
 
-        const T distance = entering
-            ? interval.entry
-            : interval.exit;
+        const T distance = starts_inside
+            ? interval.exit
+            : interval.entry;
 
         if (
             distance < ray.min_distance ||
@@ -134,14 +134,11 @@ public:
         }
 
         const Vec3<T> position = ray.at(distance);
-
-        // Always return the outward-facing geometric normal.
         const Vec3<T> outward_normal = calculateNormal(position);
 
         intersection.distance = distance;
         intersection.position = position;
 
-        // setFaceNormal() handles front/back-face orientation.
         intersection.setFaceNormal(
             ray.direction,
             outward_normal
