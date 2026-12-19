@@ -283,6 +283,10 @@ target_sources(
         src/String/StringUtf8.cpp
         src/String/Character.cpp
 
+        src/Text/GlyphDictionary.cpp
+        src/Text/GlyphEncoder.cpp
+        src/Text/GlyphDecoder.cpp
+
         src/Database/PSQL.cpp
 
         src/Geometry/Bezier.cpp
@@ -559,7 +563,22 @@ target_sources(
         include/grain/Raytracing/Scene.hpp
         include/grain/Raytracing/SceneNode.hpp
         include/grain/Raytracing/Sphere.hpp
+        include/grain/Raytracing/SolidCone.hpp
+        include/grain/Raytracing/SolidCylinder.hpp
+        include/grain/Raytracing/SolidEllipsoid.hpp
+        include/grain/Raytracing/SolidCapsule.hpp
+        include/grain/Raytracing/SolidConeFrustum.hpp
+        include/grain/Raytracing/SolidOrientedBox.hpp
+        include/grain/Raytracing/SolidPyramid.hpp
+        include/grain/Raytracing/SolidRoundedBox.hpp
+        include/grain/Raytracing/SolidRoundedCylinder.hpp
+        include/grain/Raytracing/SolidSdf.hpp
+        include/grain/Raytracing/SolidTorus.hpp
+        include/grain/Raytracing/SolidTriangularPrism.hpp
+        include/grain/Raytracing/SolidWedge.hpp
+        include/grain/Raytracing/SolidEllipsoid.hpp
         include/grain/Raytracing/TriangleMesh.hpp
+        include/grain/Raytracing/AxisAlignedBox.hpp
         include/grain/Raytracing/Renderer.hpp
         include/grain/Raytracing/ObjLoader.hpp
 )

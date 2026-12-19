@@ -158,6 +158,18 @@ public:
         return rotation(degrees * std::numbers::pi_v<T> / T{180}, axis);
     }
 
+    [[nodiscard]] static auto rotationXDegrees(T degrees) -> Mat4 {
+        return rotationDegrees(degrees, Vec3<T>{T{1}, T{}, T{}});
+    }
+
+    [[nodiscard]] static auto rotationYDegrees(T degrees) -> Mat4 {
+        return rotationDegrees(degrees, Vec3<T>{T{}, T{1}, T{}});
+    }
+
+    [[nodiscard]] static auto rotationZDegrees(T degrees) -> Mat4 {
+        return rotationDegrees(degrees, Vec3<T>{T{}, T{}, T{1}});
+    }
+
     /**
      * Maps two points on a virtual trackball to a rotation matrix.
      * Coordinates are expected in a centered, normalized viewport space.

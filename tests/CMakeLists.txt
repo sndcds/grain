@@ -28,6 +28,9 @@ add_executable(
         Graphics/FontTests.cpp
         String/StringTests.cpp
         String/StringUtf8Tests.cpp
+
+        Text/GlyphEncodingTests.cpp
+
         Input/InputTests.cpp
         DSP/FFTTests.cpp
         DSP/PartialsTests.cpp

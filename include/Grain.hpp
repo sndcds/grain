@@ -78,6 +78,12 @@
 
 #include "grain/String/String.hpp"
 
+#include "grain/Text/GlyphReference.hpp"
+#include "grain/Text/GlyphPage.hpp"
+#include "grain/Text/GlyphDictionary.hpp"
+#include "grain/Text/GlyphEncoder.hpp"
+#include "grain/Text/GlyphDecoder.hpp"
+
 #include "grain/Events/Emitter.hpp"
 
 #include "grain/Input/Event.hpp"
