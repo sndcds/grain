@@ -11,9 +11,9 @@
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class AxisAlignedBox final : public Geometry<T> {
+class SolidBox final : public Geometry<T> {
 public:
-    AxisAlignedBox(
+    SolidBox(
         const Vec3<T>& minimum,
         const Vec3<T>& maximum
     ) :
@@ -22,7 +22,7 @@ public:
         validateBounds();
     }
 
-    AxisAlignedBox(
+    SolidBox(
         T width,
         T height,
         T depth
@@ -256,7 +256,7 @@ private:
 // Standard types
 //------------------------------------------------------------------------------
 
-using AxisAlignedBoxf = AxisAlignedBox<float>;
-using AxisAlignedBoxd = AxisAlignedBox<double>;
+using SolidBoxf = SolidBox<float>;
+using SolidBoxd = SolidBox<double>;
 
 } // namespace Grain::Raytracing

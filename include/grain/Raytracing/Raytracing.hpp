@@ -3,9 +3,9 @@
 #include <grain/Raytracing/Ray.hpp>
 #include <grain/Raytracing/Intersection.hpp>
 #include <grain/Raytracing/Geometry.hpp>
-#include <grain/Raytracing/Sphere.hpp>
+#include <grain/Raytracing/SolidSphere.hpp>
 #include <grain/Raytracing/TriangleMesh.hpp>
-#include <grain/Raytracing/AxisAlignedBox.hpp>
+#include <grain/Raytracing/SolidBox.hpp>
 #include <grain/Raytracing/SolidCone.hpp>
 #include <grain/Raytracing/SolidCylinder.hpp>
 #include <grain/Raytracing/SolidCapsule.hpp>

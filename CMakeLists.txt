@@ -562,7 +562,7 @@ target_sources(
         include/grain/Raytracing/Raytracing.hpp
         include/grain/Raytracing/Scene.hpp
         include/grain/Raytracing/SceneNode.hpp
-        include/grain/Raytracing/Sphere.hpp
+        include/grain/Raytracing/SolidSphere.hpp
         include/grain/Raytracing/SolidCone.hpp
         include/grain/Raytracing/SolidCylinder.hpp
         include/grain/Raytracing/SolidEllipsoid.hpp
@@ -577,8 +577,8 @@ target_sources(
         include/grain/Raytracing/SolidTriangularPrism.hpp
         include/grain/Raytracing/SolidWedge.hpp
         include/grain/Raytracing/SolidEllipsoid.hpp
+        include/grain/Raytracing/SolidBox.hpp
         include/grain/Raytracing/TriangleMesh.hpp
-        include/grain/Raytracing/AxisAlignedBox.hpp
         include/grain/Raytracing/Renderer.hpp
         include/grain/Raytracing/ObjLoader.hpp
 )

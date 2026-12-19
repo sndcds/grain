@@ -37,7 +37,7 @@ auto main() -> int {
     // Geometry
     //----------------------------------------------------------------------
 
-    auto ground = std::make_shared<Sphered>(
+    auto ground = std::make_shared<SolidSphered>(
         Vec3d{0.0, -1001.0, 0.0},
         1000.0
     );
@@ -89,7 +89,7 @@ auto main() -> int {
                     std::make_shared<LambertianBSDFd>(color)
                 );
 
-                auto geometry = std::make_shared<Sphered>(
+                auto geometry = std::make_shared<SolidSphered>(
                     position,
                     radius
                 );
@@ -105,7 +105,7 @@ auto main() -> int {
     }
 
     {
-        auto box = std::make_shared<AxisAlignedBoxd>(
+        auto box = std::make_shared<SolidBox>(
             Vec3d{-12.0, 0.0, -1.0},
             Vec3d{-8.0, 4.0, 1.0}
         );

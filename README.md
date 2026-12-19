@@ -17,6 +17,8 @@ cmake --build build-release --parallel 2
 ```bash
 cmake -S demo -B build-demo-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-demo-release --parallel 2
+
+
 ```
 
 ## Tests

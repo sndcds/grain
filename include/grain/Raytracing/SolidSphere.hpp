@@ -9,15 +9,15 @@
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class Sphere final : public Geometry<T> {
+class SolidSphere final : public Geometry<T> {
 public:
-    Sphere(const Vec3<T>& center, T radius)
+    SolidSphere(const Vec3<T>& center, T radius)
         : center_(center),
           radius_(radius) {
 
         if (!(radius_ > T{})) {
             throw std::invalid_argument(
-                "Sphere radius must be positive"
+                "SolidSphere radius must be positive"
             );
         }
     }
@@ -100,7 +100,7 @@ private:
     T radius_{};
 };
 
-using Spheref = Sphere<float>;
-using Sphered = Sphere<double>;
+using SolidSpheref = SolidSphere<float>;
+using SolidSphered = SolidSphere<double>;
 
 } // namespace Grain::Raytracing
