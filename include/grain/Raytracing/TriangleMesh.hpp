@@ -88,6 +88,12 @@ public:
             bounds_.expand(vertex);
         }
 
+        // Generate smooth vertex normals if none were provided.
+        if (normals_.empty()) {
+            std::cout << "Generate smooth vertex normals\n";
+            generateVertexNormals();
+        }
+
         buildBVH();
     }
 
@@ -539,6 +545,39 @@ private:
     std::vector<TriangleData> triangle_data_;
     std::vector<std::size_t> triangle_order_;
     std::vector<BVHNode> nodes_;
+
+    void generateVertexNormals() {
+        normals_.assign(vertices_.size(), Vec3<T>{});
+
+        // Accumulate unnormalized face normals.
+        // Their lengths represent twice the triangle areas, giving
+        // larger triangles proportionally more influence.
+        for (std::size_t i = 0; i < indices_.size(); i += 3) {
+            const std::uint32_t index_a = indices_[i];
+            const std::uint32_t index_b = indices_[i + 1];
+            const std::uint32_t index_c = indices_[i + 2];
+
+            const Vec3<T>& a = vertices_[index_a];
+            const Vec3<T>& b = vertices_[index_b];
+            const Vec3<T>& c = vertices_[index_c];
+
+            const Vec3<T> face_normal =
+                (b - a).cross(c - a);
+
+            if (face_normal.squaredLength() == T{}) {
+                continue;
+            }
+
+            normals_[index_a] += face_normal;
+            normals_[index_b] += face_normal;
+            normals_[index_c] += face_normal;
+        }
+
+        // Normalize the accumulated vertex normals.
+        for (Vec3<T>& normal : normals_) {
+            normal = normal.normalized();
+        }
+    }
 };
 
 
