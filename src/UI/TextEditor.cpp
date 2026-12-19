@@ -117,12 +117,8 @@ auto TextDocument::insert(TextPosition position, std::string_view utf8) -> TextP
     for (std::size_t i = 1; i < lines.size(); ++i) {
         TextParagraph next;
         next.style_id = style_id;
-        if (i + 1 == lines.size()) {
-            next.text.assign(std::string_view(lines[i] + suffix));
-        }
-        else {
-            next.text.assign(std::string_view(lines[i]));
-        }
+        if (i + 1 == lines.size()) next.text.assign(std::string_view(lines[i] + suffix));
+        else next.text.assign(std::string_view(lines[i]));
         paragraphs_.insert(paragraphs_.begin() + static_cast<std::ptrdiff_t>(insert_at), std::move(next));
         ++insert_at;
     }
@@ -185,6 +181,66 @@ void TextEditor::setClipboard(ClipboardRead read, ClipboardWrite write) {
     clipboard_write_ = std::move(write);
 }
 
+auto TextEditor::captureState() const -> EditorState {
+    return {document_, cursor_, selection_};
+}
+
+void TextEditor::restoreState(const EditorState& state) {
+    document_ = state.document;
+    cursor_ = state.cursor;
+    selection_ = state.selection;
+}
+
+void TextEditor::pushHistory(EditorState before, HistoryKind kind, bool allow_merge) {
+    if (history_limit_ == 0) return;
+
+    auto after = captureState();
+    const bool same_selection = before.selection == after.selection;
+    const bool merge = allow_merge && !undo_stack_.empty() &&
+        undo_stack_.back().kind == kind &&
+        undo_stack_.back().after.cursor == before.cursor &&
+        undo_stack_.back().after.selection == before.selection &&
+        !before.selection && same_selection;
+
+    if (merge) {
+        undo_stack_.back().after = std::move(after);
+    } else {
+        undo_stack_.push_back({std::move(before), std::move(after), kind});
+        if (undo_stack_.size() > history_limit_) undo_stack_.erase(undo_stack_.begin());
+    }
+    redo_stack_.clear();
+}
+
+void TextEditor::undo() {
+    if (undo_stack_.empty()) return;
+    auto entry = std::move(undo_stack_.back());
+    undo_stack_.pop_back();
+    restoreState(entry.before);
+    redo_stack_.push_back(std::move(entry));
+}
+
+void TextEditor::redo() {
+    if (redo_stack_.empty()) return;
+    auto entry = std::move(redo_stack_.back());
+    redo_stack_.pop_back();
+    restoreState(entry.after);
+    undo_stack_.push_back(std::move(entry));
+}
+
+void TextEditor::clearHistory() {
+    undo_stack_.clear();
+    redo_stack_.clear();
+}
+
+void TextEditor::setHistoryLimit(std::size_t limit) {
+    history_limit_ = limit;
+    if (undo_stack_.size() > history_limit_) {
+        undo_stack_.erase(undo_stack_.begin(), undo_stack_.begin() +
+            static_cast<std::ptrdiff_t>(undo_stack_.size() - history_limit_));
+    }
+    if (history_limit_ == 0) clearHistory();
+}
+
 void TextEditor::setCursor(TextPosition position, bool extend_selection) {
     position = document_.clamp(position);
     if (extend_selection) {
@@ -219,35 +275,55 @@ void TextEditor::replaceSelection(std::string_view utf8) {
     selection_.reset();
 }
 
-void TextEditor::insertText(std::string_view utf8) { replaceSelection(utf8); }
+void TextEditor::insertText(std::string_view utf8) {
+    if (utf8.empty() || !String(utf8).isValidUtf8()) return;
+    auto before = captureState();
+    const bool merge = !selection_ && utf8.find('\n') == std::string_view::npos;
+    replaceSelection(utf8);
+    pushHistory(std::move(before), HistoryKind::Insert, merge);
+}
 
 void TextEditor::backspace() {
     if (orderedSelection()) { deleteSelection(); return; }
+    auto before = captureState();
+    bool changed = false;
     if (cursor_.grapheme > 0) {
         auto previous = cursor_;
         --previous.grapheme;
         cursor_ = document_.erase(previous, cursor_);
+        changed = true;
     } else if (cursor_.paragraph > 0) {
         auto previous = TextPosition{cursor_.paragraph - 1, document_.graphemeCount(cursor_.paragraph - 1)};
         cursor_ = document_.erase(previous, cursor_);
+        changed = true;
     }
+    if (changed) pushHistory(std::move(before), HistoryKind::Backspace, true);
 }
 
 void TextEditor::deleteForward() {
     if (orderedSelection()) { deleteSelection(); return; }
+    auto before = captureState();
+    bool changed = false;
     const auto count = document_.graphemeCount(cursor_.paragraph);
     if (cursor_.grapheme < count) {
         auto next = cursor_;
         ++next.grapheme;
         cursor_ = document_.erase(cursor_, next);
+        changed = true;
     } else if (cursor_.paragraph + 1 < document_.paragraphCount()) {
         cursor_ = document_.erase(cursor_, {cursor_.paragraph + 1, 0});
+        changed = true;
     }
+    if (changed) pushHistory(std::move(before), HistoryKind::DeleteForward, true);
 }
 
 void TextEditor::deleteSelection() {
-    if (const auto range = orderedSelection()) cursor_ = document_.erase(range->first, range->second);
+    const auto range = orderedSelection();
+    if (!range) return;
+    auto before = captureState();
+    cursor_ = document_.erase(range->first, range->second);
     selection_.reset();
+    pushHistory(std::move(before), HistoryKind::Other);
 }
 
 void TextEditor::copy() {
@@ -277,13 +353,21 @@ void TextEditor::paste() {
 
 auto TextEditor::setParagraphStyle(TextStyleId style_id) -> bool {
     const auto paragraph = cursor_.paragraph;
-    return document_.setParagraphStyle(paragraph, style_id);
+    if (paragraph >= document_.paragraphCount() ||
+        document_.paragraphs()[paragraph].style_id == style_id) return false;
+    auto before = captureState();
+    if (!document_.setParagraphStyle(paragraph, style_id)) return false;
+    pushHistory(std::move(before), HistoryKind::Other);
+    return true;
 }
 
 auto TextEditor::applySectionStyle(const TextSectionStyle& style) -> bool {
     const auto range = orderedSelection();
     if (!range) return false;
-    return document_.applySectionStyle(range->first, range->second, style);
+    auto before = captureState();
+    if (!document_.applySectionStyle(range->first, range->second, style)) return false;
+    pushHistory(std::move(before), HistoryKind::Other);
+    return true;
 }
 
 } // namespace Grain

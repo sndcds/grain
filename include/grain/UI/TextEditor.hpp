@@ -68,6 +68,7 @@ struct TextSelection {
     TextPosition anchor;
     TextPosition focus;
     [[nodiscard]] auto empty() const -> bool { return anchor == focus; }
+    friend auto operator==(const TextSelection&, const TextSelection&) -> bool = default;
 };
 
 class TextDocument {
@@ -113,6 +114,14 @@ public:
     [[nodiscard]] auto selection() const -> const std::optional<TextSelection>& { return selection_; }
 
     void setClipboard(ClipboardRead read, ClipboardWrite write);
+
+    // Undo/redo history. Consecutive typing and backspace operations are coalesced.
+    void undo();
+    void redo();
+    [[nodiscard]] auto canUndo() const -> bool { return !undo_stack_.empty(); }
+    [[nodiscard]] auto canRedo() const -> bool { return !redo_stack_.empty(); }
+    void clearHistory();
+    void setHistoryLimit(std::size_t limit);
     void setLineBreakMode(TextLineBreakMode mode) { line_break_mode_ = mode; }
     [[nodiscard]] auto lineBreakMode() const -> TextLineBreakMode { return line_break_mode_; }
 
@@ -132,13 +141,33 @@ public:
     auto applySectionStyle(const TextSectionStyle& style) -> bool;
 
 private:
+    enum class HistoryKind { Other, Insert, Backspace, DeleteForward };
+
+    struct EditorState {
+        TextDocument document;
+        TextPosition cursor;
+        std::optional<TextSelection> selection;
+    };
+
+    struct HistoryEntry {
+        EditorState before;
+        EditorState after;
+        HistoryKind kind = HistoryKind::Other;
+    };
+
     TextDocument document_;
     TextPosition cursor_{};
     std::optional<TextSelection> selection_;
     TextLineBreakMode line_break_mode_ = TextLineBreakMode::Automatic;
     ClipboardRead clipboard_read_;
     ClipboardWrite clipboard_write_;
+    std::vector<HistoryEntry> undo_stack_;
+    std::vector<HistoryEntry> redo_stack_;
+    std::size_t history_limit_ = 100;
 
+    [[nodiscard]] auto captureState() const -> EditorState;
+    void restoreState(const EditorState& state);
+    void pushHistory(EditorState before, HistoryKind kind, bool allow_merge = false);
     [[nodiscard]] auto orderedSelection() const -> std::optional<std::pair<TextPosition, TextPosition>>;
     void replaceSelection(std::string_view utf8);
 };
