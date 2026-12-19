@@ -1,12 +1,7 @@
 
 #include <Grain.hpp>
 
-#include <grain/Raytracing/Camera.hpp>
-#include <grain/Raytracing/Material.hpp>
-#include <grain/Raytracing/PointLight.hpp>
-#include <grain/Raytracing/Renderer.hpp>
-#include <grain/Raytracing/Scene.hpp>
-#include <grain/Raytracing/Sphere.hpp>
+#include <grain/Raytracing/Raytracing.hpp>
 
 #include <cstdio>
 #include <memory>
@@ -108,6 +103,33 @@ auto main() -> int {
             }
         }
     }
+
+    //----------------------------------------------------------------------
+    // Load OBJ
+    //----------------------------------------------------------------------
+
+    auto mesh = ObjLoaderd::load(
+        "./demo/test-data/obj/teapot.obj",
+        10
+    );
+
+    auto mesh_material = std::make_shared<Materiald>(
+        std::make_shared<LambertianBSDFd>(
+            Color{0.75f, 0.78f, 0.85f}
+        )
+    );
+
+    auto mesh_node = std::make_shared<GeometryNoded>(
+        mesh,
+        mesh_material
+    );
+
+    // Scale the model if necessary.
+    mesh_node->setTransform(
+        Mat4d::scaling(0.2, 0.2, 0.2)
+    );
+
+    scene.root()->addChild(mesh_node);
 
     //----------------------------------------------------------------------
     // Lighting

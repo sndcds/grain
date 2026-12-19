@@ -53,9 +53,7 @@ public:
     // Building
     //--------------------------------------------------------------------------
 
-    void build(
-        std::vector<PrimitiveInstance<T>> instances
-    ) override {
+    void build(std::vector<PrimitiveInstance<T>> instances) override {
         for (const auto& instance : instances) {
             if (!instance.geometry || !instance.material) {
                 throw std::invalid_argument(
@@ -80,6 +78,7 @@ public:
         }
 
         primitive_indices_.resize(instances_.size());
+
         std::iota(
             primitive_indices_.begin(),
             primitive_indices_.end(),
@@ -138,6 +137,7 @@ public:
         return instances_.size();
     }
 
+
 private:
     //--------------------------------------------------------------------------
     // Build helpers
@@ -176,6 +176,7 @@ private:
         std::size_t count
     ) -> std::size_t {
         const std::size_t node_index = nodes_.size();
+
         nodes_.emplace_back();
 
         Bounds3<T> bounds;
@@ -211,15 +212,26 @@ private:
         }
 
         if (largest_extent <= T{}) {
-            return buildMedianChildren(node_index, first, count, split_axis);
+            return buildMedianChildren(
+                node_index,
+                first,
+                count,
+                split_axis
+            );
         }
 
         const T parent_area = bounds.surfaceArea();
 
         if (parent_area <= T{}) {
-            return buildMedianChildren(node_index, first, count, split_axis);
+            return buildMedianChildren(
+                node_index,
+                first,
+                count,
+                split_axis
+            );
         }
 
+        // Build bins along the selected centroid axis.
         std::vector<Bin> bins(bin_count_);
 
         const T centroid_min = centroid_bounds.min()[split_axis];
@@ -241,6 +253,7 @@ private:
             ++bins[bin].count;
         }
 
+        // Prefix bounds and counts.
         std::vector<Bounds3<T>> left_bounds(bin_count_ - 1);
         std::vector<Bounds3<T>> right_bounds(bin_count_ - 1);
 
@@ -258,6 +271,7 @@ private:
             left_counts[i] = accumulated_count;
         }
 
+        // Suffix bounds and counts.
         accumulated_bounds = Bounds3<T>{};
         accumulated_count = 0;
 
@@ -269,7 +283,9 @@ private:
             right_counts[i - 1] = accumulated_count;
         }
 
+        // Find the best SAH split.
         T best_cost = static_cast<T>(count);
+
         std::size_t best_split = 0;
         bool found_split = false;
 
@@ -294,14 +310,24 @@ private:
             }
         }
 
-        // If splitting is not beneficial, retain a leaf.
+        // Fall back to a median split when SAH cannot provide
+        // a beneficial or non-degenerate partition.
         if (!found_split) {
-            return buildMedianChildren(node_index, first, count, split_axis);
+            return buildMedianChildren(
+                node_index,
+                first,
+                count,
+                split_axis
+            );
         }
 
         auto middle_iterator = std::partition(
-            primitive_indices_.begin() + static_cast<std::ptrdiff_t>(first),
-            primitive_indices_.begin() + static_cast<std::ptrdiff_t>(first + count),
+            primitive_indices_.begin() +
+                static_cast<std::ptrdiff_t>(first),
+
+            primitive_indices_.begin() +
+                static_cast<std::ptrdiff_t>(first + count),
+
             [&](std::size_t primitive_index) {
                 const std::size_t bin = binIndex(
                     centroid(primitive_index)[split_axis],
@@ -313,13 +339,17 @@ private:
             }
         );
 
-        std::size_t middle = static_cast<std::size_t>(
+        const std::size_t middle = static_cast<std::size_t>(
             middle_iterator - primitive_indices_.begin()
         );
 
-        // Degenerate partition: fall back to a median split.
         if (middle == first || middle == first + count) {
-            return buildMedianChildren(node_index, first, count, split_axis);
+            return buildMedianChildren(
+                node_index,
+                first,
+                count,
+                split_axis
+            );
         }
 
         const std::size_t left_index = buildNode(
@@ -345,6 +375,46 @@ private:
     ) {
         nodes_[node_index].first = first;
         nodes_[node_index].count = count;
+    }
+
+    [[nodiscard]]
+    auto buildMedianChildren(
+        std::size_t node_index,
+        std::size_t first,
+        std::size_t count,
+        std::size_t axis
+    ) -> std::size_t {
+        const std::size_t middle = first + count / 2;
+
+        std::nth_element(
+            primitive_indices_.begin() +
+                static_cast<std::ptrdiff_t>(first),
+
+            primitive_indices_.begin() +
+                static_cast<std::ptrdiff_t>(middle),
+
+            primitive_indices_.begin() +
+                static_cast<std::ptrdiff_t>(first + count),
+
+            [&](std::size_t a, std::size_t b) {
+                return centroid(a)[axis] < centroid(b)[axis];
+            }
+        );
+
+        const std::size_t left = buildNode(
+            first,
+            middle - first
+        );
+
+        const std::size_t right = buildNode(
+            middle,
+            first + count - middle
+        );
+
+        nodes_[node_index].left = left;
+        nodes_[node_index].right = right;
+
+        return node_index;
     }
 
 
@@ -375,6 +445,10 @@ private:
             return;
         }
 
+        if (node_near > closest_distance) {
+            return;
+        }
+
         if (node.isLeaf()) {
             intersectLeaf(
                 node,
@@ -389,6 +463,7 @@ private:
 
         T left_near{};
         T left_far{};
+
         T right_near{};
         T right_far{};
 
@@ -404,6 +479,7 @@ private:
             right_far
         );
 
+        // Visit the nearer child first.
         if (hit_left && hit_right) {
             if (left_near <= right_near) {
                 intersectNode(
@@ -414,6 +490,8 @@ private:
                     hit
                 );
 
+                // The second child checks its bounds again using
+                // the updated closest distance.
                 intersectNode(
                     node.right,
                     ray,
@@ -464,11 +542,19 @@ private:
         Intersection<T>& intersection,
         bool& hit
     ) const {
-        for (std::size_t i = node.first; i < node.first + node.count; ++i) {
-            const std::size_t primitive_index = primitive_indices_[i];
-            const PrimitiveInstance<T>& instance = instances_[primitive_index];
+        for (std::size_t i = node.first;
+             i < node.first + node.count;
+             ++i) {
 
-            Ray<T> local_ray{
+            const std::size_t primitive_index = primitive_indices_[i];
+
+            const PrimitiveInstance<T>& instance =
+                instances_[primitive_index];
+
+            // Transform the ray into object space.
+            // Do not normalize its direction: keeping its length
+            // preserves the ray parameter t under this transform.
+            const Ray<T> local_ray{
                 instance.world_to_object.transformPoint(ray.origin),
                 instance.world_to_object.transformDirection(ray.direction),
                 ray.min_distance,
@@ -488,6 +574,7 @@ private:
                 continue;
             }
 
+            // Transform the geometric normal back into world space.
             Vec3<T> world_normal;
 
             if (!instance.object_to_world.transformNormal(
@@ -499,7 +586,12 @@ private:
 
             closest_distance = local_intersection.distance;
 
+            // Preserve all geometry-specific intersection information.
+            // For TriangleMesh this includes:
+            // - barycentric coordinates
+            // - triangle index
             intersection = local_intersection;
+
             intersection.position = ray.at(closest_distance);
             intersection.material = instance.material.get();
 
@@ -512,36 +604,11 @@ private:
         }
     }
 
+
 private:
     std::vector<PrimitiveInstance<T>> instances_;
     std::vector<std::size_t> primitive_indices_;
     std::vector<Node> nodes_;
-
-    [[nodiscard]]auto buildMedianChildren(
-        std::size_t node_index,
-        std::size_t first,
-        std::size_t count,
-        std::size_t axis
-    ) -> std::size_t {
-        const std::size_t middle = first + count / 2;
-
-        std::nth_element(
-            primitive_indices_.begin() + static_cast<std::ptrdiff_t>(first),
-            primitive_indices_.begin() + static_cast<std::ptrdiff_t>(middle),
-            primitive_indices_.begin() + static_cast<std::ptrdiff_t>(first + count),
-            [&](std::size_t a, std::size_t b) {
-                return centroid(a)[axis] < centroid(b)[axis];
-            }
-        );
-
-        const std::size_t left = buildNode(first, middle - first);
-        const std::size_t right = buildNode(middle, first + count - middle);
-
-        nodes_[node_index].left = left;
-        nodes_[node_index].right = right;
-
-        return node_index;
-    }
 };
 
 

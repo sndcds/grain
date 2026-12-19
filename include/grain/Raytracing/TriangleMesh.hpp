@@ -2,6 +2,7 @@
 #pragma once
 
 #include <grain/Raytracing/Geometry.hpp>
+#include <grain/Math/Vec2.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -34,8 +35,7 @@ private:
         std::size_t first = 0;
         std::size_t count = 0;
 
-        [[nodiscard]]
-        auto isLeaf() const noexcept -> bool {
+        [[nodiscard]] auto isLeaf() const noexcept -> bool {
             return count != 0;
         }
     };
@@ -43,14 +43,36 @@ private:
 public:
     TriangleMesh(
         std::vector<Vec3<T>> vertices,
-        std::vector<std::uint32_t> indices
+        std::vector<std::uint32_t> indices,
+        std::vector<Vec3<T>> normals = {},
+        std::vector<Vec2<T>> texcoords = {}
     )
         : vertices_(std::move(vertices)),
-          indices_(std::move(indices)) {
+          indices_(std::move(indices)),
+          normals_(std::move(normals)),
+          texcoords_(std::move(texcoords)) {
+
+        if (vertices_.empty()) {
+            throw std::invalid_argument(
+                "TriangleMesh requires vertices"
+            );
+        }
 
         if (indices_.empty() || indices_.size() % 3 != 0) {
             throw std::invalid_argument(
                 "TriangleMesh indices must contain complete triangles"
+            );
+        }
+
+        if (!normals_.empty() && normals_.size() != vertices_.size()) {
+            throw std::invalid_argument(
+                "TriangleMesh normals must match the vertex count"
+            );
+        }
+
+        if (!texcoords_.empty() && texcoords_.size() != vertices_.size()) {
+            throw std::invalid_argument(
+                "TriangleMesh texture coordinates must match the vertex count"
             );
         }
 
@@ -69,29 +91,40 @@ public:
         buildBVH();
     }
 
-    [[nodiscard]]
-    auto vertices() const noexcept -> const std::vector<Vec3<T>>& {
+    [[nodiscard]] auto vertices() const noexcept -> const std::vector<Vec3<T>>& {
         return vertices_;
     }
 
-    [[nodiscard]]
-    auto indices() const noexcept
+    [[nodiscard]] auto indices() const noexcept
         -> const std::vector<std::uint32_t>& {
         return indices_;
     }
 
-    [[nodiscard]]
-    auto triangleCount() const noexcept -> std::size_t {
+    [[nodiscard]] auto normals() const noexcept -> const std::vector<Vec3<T>>& {
+        return normals_;
+    }
+
+    [[nodiscard]] auto texcoords() const noexcept -> const std::vector<Vec2<T>>& {
+        return texcoords_;
+    }
+
+    [[nodiscard]] auto hasNormals() const noexcept -> bool {
+        return !normals_.empty();
+    }
+
+    [[nodiscard]] auto hasTexcoords() const noexcept -> bool {
+        return !texcoords_.empty();
+    }
+
+    [[nodiscard]] auto triangleCount() const noexcept -> std::size_t {
         return indices_.size() / 3;
     }
 
-    [[nodiscard]]
-    auto bounds() const -> Bounds3<T> override {
+    [[nodiscard]] auto bounds() const -> Bounds3<T> override {
         return bounds_;
     }
 
-    [[nodiscard]]
-    auto intersect(
+    [[nodiscard]] auto intersect(
         const Ray<T>& ray,
         Intersection<T>& intersection
     ) const -> bool override {
@@ -122,8 +155,9 @@ private:
     // Triangle data
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto triangleBounds(std::size_t triangle_index) const -> Bounds3<T> {
+    [[nodiscard]] auto triangleBounds(
+        std::size_t triangle_index
+    ) const -> Bounds3<T> {
         const std::size_t index_offset = triangle_index * 3;
 
         const Vec3<T>& a = vertices_[indices_[index_offset]];
@@ -138,8 +172,9 @@ private:
         return bounds;
     }
 
-    [[nodiscard]]
-    auto triangleCentroid(std::size_t triangle_index) const -> Vec3<T> {
+    [[nodiscard]] auto triangleCentroid(
+        std::size_t triangle_index
+    ) const -> Vec3<T> {
         const std::size_t index_offset = triangle_index * 3;
 
         const Vec3<T>& a = vertices_[indices_[index_offset]];
@@ -176,8 +211,7 @@ private:
         buildNode(0, count);
     }
 
-    [[nodiscard]]
-    auto buildNode(
+    [[nodiscard]] auto buildNode(
         std::size_t first,
         std::size_t count
     ) -> std::size_t {
@@ -385,8 +419,7 @@ private:
     // Triangle intersection
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto intersectTriangle(
+    [[nodiscard]] auto intersectTriangle(
         std::size_t triangle_index,
         const Ray<T>& ray,
         T& closest,
@@ -394,9 +427,13 @@ private:
     ) const -> bool {
         const std::size_t index_offset = triangle_index * 3;
 
-        const Vec3<T>& a = vertices_[indices_[index_offset]];
-        const Vec3<T>& b = vertices_[indices_[index_offset + 1]];
-        const Vec3<T>& c = vertices_[indices_[index_offset + 2]];
+        const std::uint32_t index_a = indices_[index_offset];
+        const std::uint32_t index_b = indices_[index_offset + 1];
+        const std::uint32_t index_c = indices_[index_offset + 2];
+
+        const Vec3<T>& a = vertices_[index_a];
+        const Vec3<T>& b = vertices_[index_b];
+        const Vec3<T>& c = vertices_[index_c];
 
         const Vec3<T> edge_1 = b - a;
         const Vec3<T> edge_2 = c - a;
@@ -433,10 +470,30 @@ private:
             return false;
         }
 
-        const Vec3<T> normal = edge_1.cross(edge_2).normalized();
+        const Vec3<T> geometric_normal =
+            edge_1.cross(edge_2).normalized();
 
-        if (normal.squaredLength() == T{}) {
+        if (geometric_normal.squaredLength() == T{}) {
             return false;
+        }
+
+        const T w = T{1} - u - v;
+
+        // Interpolate vertex normals.
+        Vec3<T> shading_normal = geometric_normal;
+
+        if (!normals_.empty()) {
+            shading_normal = (
+                normals_[index_a] * w +
+                normals_[index_b] * u +
+                normals_[index_c] * v
+            ).normalized();
+
+            // Fall back to the geometric normal if the
+            // interpolated normal is degenerate.
+            if (shading_normal.squaredLength() == T{}) {
+                shading_normal = geometric_normal;
+            }
         }
 
         closest = distance;
@@ -444,17 +501,28 @@ private:
         intersection.distance = distance;
         intersection.position = ray.at(distance);
 
-        intersection.barycentric = {
-            T{1} - u - v,
-            u,
-            v
-        };
+        intersection.barycentric = {w, u, v};
 
-        // Keep the original mesh triangle index, not the BVH order.
         intersection.primitive_index =
             static_cast<std::uint32_t>(triangle_index);
 
-        intersection.setFaceNormal(ray.direction, normal);
+        intersection.has_shading_normal = !normals_.empty();
+
+        // Interpolate texture coordinates.
+        intersection.has_texcoord = !texcoords_.empty();
+
+        if (intersection.has_texcoord) {
+            intersection.texcoord =
+                texcoords_[index_a] * w +
+                texcoords_[index_b] * u +
+                texcoords_[index_c] * v;
+        }
+
+        intersection.setFaceNormal(
+            ray.direction,
+            geometric_normal,
+            shading_normal
+        );
 
         return true;
     }
@@ -462,6 +530,9 @@ private:
 private:
     std::vector<Vec3<T>> vertices_;
     std::vector<std::uint32_t> indices_;
+
+    std::vector<Vec3<T>> normals_;
+    std::vector<Vec2<T>> texcoords_;
 
     Bounds3<T> bounds_;
 

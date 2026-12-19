@@ -67,9 +67,19 @@ public:
 
             Vec3<T> world_normal;
 
+            Vec3<T> world_geometric_normal;
+            Vec3<T> world_shading_normal;
+
             if (!instance.object_to_world.transformNormal(
                 local_intersection.geometric_normal,
-                world_normal
+                world_geometric_normal
+            )) {
+                continue;
+            }
+
+            if (!instance.object_to_world.transformNormal(
+                local_intersection.shading_normal,
+                world_shading_normal
             )) {
                 continue;
             }
@@ -82,7 +92,8 @@ public:
 
             intersection.setFaceNormal(
                 ray.direction,
-                world_normal
+                world_geometric_normal,
+                world_shading_normal
             );
 
             hit = true;

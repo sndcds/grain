@@ -16,3 +16,4 @@
 #include <grain/Raytracing/BVHAcceleration.hpp>
 #include <grain/Raytracing/Camera.hpp>
 #include <grain/Raytracing/Renderer.hpp>
+#include <grain/Raytracing/ObjLoader.hpp>
