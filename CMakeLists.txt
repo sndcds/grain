@@ -584,6 +584,7 @@ target_sources(
         include/grain/Raytracing/CSG/CSGTransform.hpp
         include/grain/Raytracing/TriangleMesh.hpp
         include/grain/Raytracing/BezierPatch.hpp
+        include/grain/Raytracing/TriangularBezierPatch.hpp
         include/grain/Raytracing/Renderer.hpp
         include/grain/Raytracing/ObjLoader.hpp
 )

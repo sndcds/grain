@@ -3,9 +3,304 @@
 #include <grain/Raytracing/Raytracing.hpp>
 #include <grain/Raytracing/CSG.hpp>
 
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <numbers>
+
+
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
+namespace {
+
+struct WavyBezierFloorParameters {
+    double width = 30.0;
+    double depth = 30.0;
+
+    double center_x = 0.0;
+    double center_y = -10.5;
+    double center_z = 8.0;
+
+    std::uint32_t patches_x = 3;
+    std::uint32_t patches_z = 3;
+
+    std::uint32_t subdivisions_u = 32;
+    std::uint32_t subdivisions_v = 32;
+
+    double amplitude = 0.65;
+    double frequency_x = 0.32;
+    double frequency_z = 0.28;
+};
+
+[[nodiscard]]
+auto makeWavyBezierFloor(
+    const WavyBezierFloorParameters& parameters
+) -> std::shared_ptr<Grain::Raytracing::TriangleMeshd> {
+
+    using namespace Grain;
+    using namespace Grain::Raytracing;
+
+    if (parameters.width <= 0.0 ||
+        parameters.depth <= 0.0 ||
+        parameters.patches_x == 0 ||
+        parameters.patches_z == 0 ||
+        parameters.subdivisions_u == 0 ||
+        parameters.subdivisions_v == 0) {
+        throw std::invalid_argument(
+            "Invalid wavy Bézier floor parameters"
+        );
+    }
+
+    const std::uint64_t vertex_count_x =
+        static_cast<std::uint64_t>(parameters.patches_x) *
+        parameters.subdivisions_u + 1;
+
+    const std::uint64_t vertex_count_z =
+        static_cast<std::uint64_t>(parameters.patches_z) *
+        parameters.subdivisions_v + 1;
+
+    const std::uint64_t vertex_count =
+        vertex_count_x * vertex_count_z;
+
+    if (vertex_count > UINT32_MAX) {
+        throw std::length_error(
+            "Wavy Bézier floor has too many vertices"
+        );
+    }
+
+    //----------------------------------------------------------------------
+    // Generate the shared control-point lattice.
+    //
+    // Each Bézier patch uses a 4 x 4 section of this lattice.
+    // Neighboring patches therefore share their complete boundary.
+    //----------------------------------------------------------------------
+
+    const std::size_t control_count_x =
+        static_cast<std::size_t>(parameters.patches_x) * 3 + 1;
+
+    const std::size_t control_count_z =
+        static_cast<std::size_t>(parameters.patches_z) * 3 + 1;
+
+    std::vector<std::vector<Vec3d>> control_lattice(
+        control_count_z,
+        std::vector<Vec3d>(control_count_x)
+    );
+
+    const auto evaluate_height = [&](double x, double z) -> double {
+        return parameters.amplitude *
+                   std::sin(x * parameters.frequency_x) *
+                   std::cos(z * parameters.frequency_z)
+             + 0.25 *
+                   parameters.amplitude *
+                   std::sin((x + z) * 0.55);
+    };
+
+    for (std::size_t z = 0; z < control_count_z; ++z) {
+        for (std::size_t x = 0; x < control_count_x; ++x) {
+
+            const double u =
+                static_cast<double>(x) /
+                static_cast<double>(control_count_x - 1);
+
+            const double v =
+                static_cast<double>(z) /
+                static_cast<double>(control_count_z - 1);
+
+            const double px =
+                parameters.center_x +
+                (u - 0.5) * parameters.width;
+
+            // Reverse Z so the generated mesh faces upward.
+            const double pz =
+                parameters.center_z +
+                (0.5 - v) * parameters.depth;
+
+            control_lattice[z][x] = {
+                px,
+                parameters.center_y + evaluate_height(px, pz),
+                pz
+            };
+        }
+    }
+
+    //----------------------------------------------------------------------
+    // Allocate one global mesh.
+    //----------------------------------------------------------------------
+
+    const std::size_t mesh_width =
+        static_cast<std::size_t>(vertex_count_x);
+
+    const std::size_t mesh_depth =
+        static_cast<std::size_t>(vertex_count_z);
+
+    std::vector<Vec3d> vertices(
+        static_cast<std::size_t>(vertex_count)
+    );
+
+    std::vector<Vec3d> normal_sums(
+        static_cast<std::size_t>(vertex_count)
+    );
+
+    std::vector<bool> vertex_written(
+        static_cast<std::size_t>(vertex_count),
+        false
+    );
+
+    std::vector<std::uint32_t> indices;
+
+    const std::uint64_t triangle_count =
+        static_cast<std::uint64_t>(parameters.patches_x) *
+        parameters.patches_z *
+        parameters.subdivisions_u *
+        parameters.subdivisions_v * 2;
+
+    if (triangle_count > UINT32_MAX / 3) {
+        throw std::length_error(
+            "Wavy Bézier floor has too many triangles"
+        );
+    }
+
+    indices.reserve(static_cast<std::size_t>(triangle_count * 3));
+
+    //----------------------------------------------------------------------
+    // Generate and join all Bézier patches.
+    //----------------------------------------------------------------------
+
+    for (std::uint32_t patch_z = 0;
+         patch_z < parameters.patches_z;
+         ++patch_z) {
+
+        for (std::uint32_t patch_x = 0;
+             patch_x < parameters.patches_x;
+             ++patch_x) {
+
+            BezierPatchd::ControlPoints control_points{};
+
+            for (std::size_t z = 0; z < 4; ++z) {
+                for (std::size_t x = 0; x < 4; ++x) {
+
+                    control_points[z][x] =
+                        control_lattice[
+                            static_cast<std::size_t>(patch_z) * 3 + z
+                        ][
+                            static_cast<std::size_t>(patch_x) * 3 + x
+                        ];
+                }
+            }
+
+            BezierPatchd patch(
+                control_points,
+                parameters.subdivisions_u,
+                parameters.subdivisions_v
+            );
+
+            const std::uint32_t base_x =
+                patch_x * parameters.subdivisions_u;
+
+            const std::uint32_t base_z =
+                patch_z * parameters.subdivisions_v;
+
+            //------------------------------------------------------------------
+            // Sample patch vertices.
+            //------------------------------------------------------------------
+
+            for (std::uint32_t z = 0;
+                 z <= parameters.subdivisions_v;
+                 ++z) {
+
+                const double v =
+                    static_cast<double>(z) /
+                    parameters.subdivisions_v;
+
+                for (std::uint32_t x = 0;
+                     x <= parameters.subdivisions_u;
+                     ++x) {
+
+                    const double u =
+                        static_cast<double>(x) /
+                        parameters.subdivisions_u;
+
+                    const std::uint32_t global_x = base_x + x;
+                    const std::uint32_t global_z = base_z + z;
+
+                    const std::size_t vertex_index =
+                        static_cast<std::size_t>(global_z) *
+                        mesh_width + global_x;
+
+                    const Vec3d position = patch.evaluate(u, v);
+                    const Vec3d normal = patch.normal(u, v);
+
+                    // Shared vertices are written only once.
+                    if (!vertex_written[vertex_index]) {
+                        vertices[vertex_index] = position;
+                        vertex_written[vertex_index] = true;
+                    }
+
+                    // Average normals at patch boundaries.
+                    normal_sums[vertex_index] += normal;
+                }
+            }
+
+            //------------------------------------------------------------------
+            // Generate triangles using global vertex indices.
+            //------------------------------------------------------------------
+
+            for (std::uint32_t z = 0;
+                 z < parameters.subdivisions_v;
+                 ++z) {
+
+                for (std::uint32_t x = 0;
+                     x < parameters.subdivisions_u;
+                     ++x) {
+
+                    const std::uint32_t a =
+                        (base_z + z) * static_cast<std::uint32_t>(mesh_width)
+                        + base_x + x;
+
+                    const std::uint32_t b = a + 1;
+
+                    const std::uint32_t c =
+                        a + static_cast<std::uint32_t>(mesh_width);
+
+                    const std::uint32_t d = c + 1;
+
+                    // Upward-facing triangle winding.
+                    indices.push_back(a);
+                    indices.push_back(b);
+                    indices.push_back(c);
+
+                    indices.push_back(b);
+                    indices.push_back(d);
+                    indices.push_back(c);
+                }
+            }
+        }
+    }
+
+    //----------------------------------------------------------------------
+    // Normalize the accumulated smooth vertex normals.
+    //----------------------------------------------------------------------
+
+    for (std::size_t i = 0; i < vertices.size(); ++i) {
+        normal_sums[i].normalize();
+    }
+
+    return std::make_shared<TriangleMeshd>(
+        std::move(vertices),
+        std::move(indices),
+        std::move(normal_sums)
+    );
+}
+
+} // namespace
+
 
 auto main() -> int {
     using namespace Grain;
@@ -43,6 +338,25 @@ auto main() -> int {
                 32.0
             )
         );
+
+    auto floor_material =
+        std::make_shared<Materiald>(
+            std::make_shared<PhongBSDFd>(
+                Color{0.0f, 0.1f, 0.85f},
+                Color{0.05f, 0.08f, 0.4f},
+                4.0
+            )
+        );
+
+    auto orange_phong_material =
+    std::make_shared<Materiald>(
+        std::make_shared<PhongBSDFd>(
+            Color{0.95f, 0.32f, 0.045f},  // Orange diffuse
+            Color{1.0f, 0.92f, 0.78f},    // Warm specular
+            48.0                           // Shininess
+        )
+    );
+
 
     //----------------------------------------------------------------------
     // Grid layout
@@ -165,6 +479,14 @@ auto main() -> int {
         grid_position(3, 1),
         phong_material
     );
+
+    auto prism = std::make_shared<SolidTriangularPrismd>(
+        Vec3d{},
+        2.2,
+        2.2,
+        1.5
+    );
+
 
     //----------------------------------------------------------------------
     // Row 3: oriented box, cone frustum, pyramid, rounded box
@@ -367,48 +689,48 @@ auto main() -> int {
 
 
     //----------------------------------------------------------------------
-    // Bezier Patch
+    // Wavy Bézier floor: 3 x 3 connected patches
     //----------------------------------------------------------------------
 
-    BezierPatchd::ControlPoints control_points{{
-        {{
-            {-3.0, 0.0, -3.0},
-            {-1.0, 0.0, -3.0},
-            { 1.0, 0.0, -3.0},
-            { 3.0, 0.0, -3.0}
-        }},
-        {{
-            {-3.0, 1.0, -1.0},
-            {-1.0, 2.0, -1.0},
-            { 1.0, 2.0, -1.0},
-            { 3.0, 1.0, -1.0}
-        }},
-        {{
-            {-3.0, 1.0,  1.0},
-            {-1.0, 2.0,  1.0},
-            { 1.0, 2.0,  1.0},
-            { 3.0, 1.0,  1.0}
-        }},
-        {{
-            {-3.0, 0.0,  3.0},
-            {-1.0, 0.0,  3.0},
-            { 1.0, 0.0,  3.0},
-            { 3.0, 0.0,  3.0}
-        }}
-    }};
 
-    auto patch = std::make_shared<BezierPatchd>(
-        control_points,
-        32,
-        32
+    //----------------------------------------------------------------------
+    // Wavy Bézier floor
+    //----------------------------------------------------------------------
+
+    WavyBezierFloorParameters floor_parameters;
+
+    floor_parameters.width = 90.0;
+    floor_parameters.depth = 90.0;
+
+    floor_parameters.center_x = 0.0;
+    floor_parameters.center_y = -10.5;
+    floor_parameters.center_z = 8.0;
+
+    floor_parameters.patches_x = 24;
+    floor_parameters.patches_z = 24;
+
+    floor_parameters.subdivisions_u = 32;
+    floor_parameters.subdivisions_v = 32;
+
+    floor_parameters.amplitude = 2.0;
+    floor_parameters.frequency_x = 1.23;
+    floor_parameters.frequency_z = 1.18;
+
+    auto floor_mesh = makeWavyBezierFloor(floor_parameters);
+
+    auto floor_node = std::make_shared<GeometryNoded>(
+        floor_mesh,
+        floor_material
     );
 
-    auto node = std::make_shared<GeometryNode<double>>(
-        patch,
-        phong_material
+    scene.root()->addChild(floor_node);
+
+    std::printf(
+        "Wavy floor: %zu vertices, %zu triangles\n",
+        floor_mesh->vertices().size(),
+        floor_mesh->triangleCount()
     );
 
-    scene.root()->addChild(node);
 
     //----------------------------------------------------------------------
     // 6. Add to scene
@@ -419,6 +741,60 @@ auto main() -> int {
         grid_position(3, 3),
         phong_material
     );
+
+
+    //----------------------------------------------------------------------
+    // Triangular Bézier Patch
+    //----------------------------------------------------------------------
+    //
+    // A cubic triangular Bézier patch with:
+    // - Three corner points
+    // - Six edge control points
+    // - One interior control point
+    //
+    // The boundary is flat while the interior rises to create a smooth dome.
+    //
+
+    TriangularBezierPatchd::ControlPoints triangular_control_points{{
+        // P300: Vertex U
+        {-2.0, -1.7, 8.0},
+
+        // P030: Vertex V
+        { 2.0, -1.7, 9.0},
+
+        // P003: Vertex W
+        { 0.0,  1.8, 9.0},
+
+        // P210, P120: Edge U-V
+        {-0.667, -1.7, 7.0},
+        { 0.667, -1.7, 7.0},
+
+        // P021, P012: Edge V-W
+        { 1.333, -0.533, 7.0},
+        { 0.667,  0.633, 9.0},
+
+        // P102, P201: Edge W-U
+        {-0.667,  0.533, 8.0},
+        {-1.333, -0.533, 8.0},
+
+        // P111: Interior control point
+        { 0.0, -0.533, 10.0}
+    }};
+
+    auto triangular_patch =
+        std::make_shared<TriangularBezierPatchd>(
+            triangular_control_points,
+            48
+        );
+
+    auto triangular_node =
+        std::make_shared<GeometryNoded>(
+            triangular_patch,
+            orange_phong_material
+        );
+
+    scene.root()->addChild(triangular_node);
+
 
     //----------------------------------------------------------------------
     // Lighting
@@ -515,9 +891,9 @@ auto main() -> int {
     Rendererd renderer;
 
     renderer.setBackgroundColor({
-        0.25f,
-        0.25f,
-        0.25f,
+        0.0f,
+        0.0f,
+        0.0f,
         1.0f
     });
 
