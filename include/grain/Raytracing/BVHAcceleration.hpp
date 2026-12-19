@@ -574,14 +574,22 @@ private:
                 continue;
             }
 
-            // Transform the geometric normal back into world space.
-            Vec3<T> world_normal;
+            // Transform both geometric and shading normals into world space.
+            Vec3<T> world_geometric_normal;
+            Vec3<T> world_shading_normal;
 
             if (!instance.object_to_world.transformNormal(
                 local_intersection.geometric_normal,
-                world_normal
+                world_geometric_normal
             )) {
                 continue;
+            }
+
+            if (!instance.object_to_world.transformNormal(
+                local_intersection.shading_normal,
+                world_shading_normal
+            )) {
+                world_shading_normal = world_geometric_normal;
             }
 
             closest_distance = local_intersection.distance;
@@ -595,9 +603,11 @@ private:
             intersection.position = ray.at(closest_distance);
             intersection.material = instance.material.get();
 
+            // Preserve the interpolated or analytically calculated normal.
             intersection.setFaceNormal(
                 ray.direction,
-                world_normal
+                world_geometric_normal,
+                world_shading_normal
             );
 
             hit = true;
