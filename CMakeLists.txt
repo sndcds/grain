@@ -578,7 +578,12 @@ target_sources(
         include/grain/Raytracing/SolidWedge.hpp
         include/grain/Raytracing/SolidEllipsoid.hpp
         include/grain/Raytracing/SolidBox.hpp
+        include/grain/Raytracing/CSG.hpp
+        include/grain/Raytracing/CSG/CSGOperation.hpp
+        include/grain/Raytracing/CSG/CSGSolid.hpp
+        include/grain/Raytracing/CSG/CSGTransform.hpp
         include/grain/Raytracing/TriangleMesh.hpp
+        include/grain/Raytracing/BezierPatch.hpp
         include/grain/Raytracing/Renderer.hpp
         include/grain/Raytracing/ObjLoader.hpp
 )

@@ -1,19 +1,18 @@
-
 #include <Grain.hpp>
 
 #include <grain/Raytracing/Raytracing.hpp>
+#include <grain/Raytracing/CSG.hpp>
 
 #include <cstdio>
 #include <memory>
 #include <numbers>
-#include <random>
 
 auto main() -> int {
     using namespace Grain;
     using namespace Grain::Raytracing;
 
-    constexpr std::uint32_t width = 1280;
-    constexpr std::uint32_t height = 960;
+    constexpr std::uint32_t width = 1280 * 2;
+    constexpr std::uint32_t height = 960 * 2;
 
     //----------------------------------------------------------------------
     // Scene
@@ -21,410 +20,445 @@ auto main() -> int {
 
     Scened scene;
 
-    auto red_material = std::make_shared<Materiald>(
-        std::make_shared<LambertianBSDFd>(
-            Color{0.85f, 0.16f, 0.10f}
-        )
-    );
-
-    auto ground_material = std::make_shared<Materiald>(
-        std::make_shared<LambertianBSDFd>(
-            Color{0.55f, 0.58f, 0.62f}
-        )
-    );
-
-    //----------------------------------------------------------------------
-    // Geometry
-    //----------------------------------------------------------------------
-
-    auto ground = std::make_shared<SolidSphered>(
-        Vec3d{0.0, -1001.0, 0.0},
-        1000.0
-    );
-
-    auto ground_node = std::make_shared<GeometryNoded>(
-        ground,
-        ground_material
-    );
-
-    scene.root()->addChild(ground_node);
-
-    // Create 1000 spheres.
-    constexpr int spheres_per_axis = 3;
-    constexpr double spacing = 2.6;
-    constexpr double sphere_radius = 0.15;
-
-    std::mt19937_64 random_engine{42};
-
-    std::uniform_real_distribution<double> pos_distribution{
-        -3.0, 3.0
+    const auto make_material = [](const Color& color) {
+        return std::make_shared<Materiald>(
+            std::make_shared<LambertianBSDFd>(color)
+        );
     };
 
-    std::uniform_real_distribution<double> radius_distribution{
-        0.01, 0.2
-    };
-
-    std::uniform_real_distribution<float> color_distribution{
-        1.0f, 1.0f
-    };
-
-    for (int z = 0; z < spheres_per_axis; ++z) {
-        for (int y = 0; y < spheres_per_axis; ++y) {
-            for (int x = 0; x < spheres_per_axis; ++x) {
-                const Vec3d position{
-                    (x - (spheres_per_axis - 1) * 0.5) * spacing + pos_distribution(random_engine),
-                    sphere_radius + y * spacing + pos_distribution(random_engine),
-                    z * spacing + pos_distribution(random_engine)
-                };
-
-                const double radius = radius_distribution(random_engine);
-
-                const Color color{
-                    color_distribution(random_engine),
-                    color_distribution(random_engine),
-                    color_distribution(random_engine)
-                };
-
-                auto material = std::make_shared<Materiald>(
-                    std::make_shared<LambertianBSDFd>(color)
-                );
-
-                auto geometry = std::make_shared<SolidSphered>(
-                    position,
-                    radius
-                );
-
-                auto node = std::make_shared<GeometryNoded>(
-                    geometry,
-                    material
-                );
-
-                scene.root()->addChild(node);
-            }
-        }
-    }
-
-    {
-        auto box = std::make_shared<SolidBox<double>>(
-            Vec3d{-12.0, 0.0, -1.0},
-            Vec3d{-8.0, 4.0, 1.0}
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            box,
-            ground_material
-        );
-
-        scene.root()->addChild(node);
-    }
-
-
-    {
-        auto cone = std::make_shared<SolidConed>(
-            1.5,  // radius
-            3.0   // height
-        );
-
-        auto cone_node = std::make_shared<GeometryNoded>(
-            cone,
-            red_material
-        );
-
-        cone_node->setTransform(
-            Mat4d::translation(2.0, 0.0, 0.0)
-        );
-
-        scene.root()->addChild(cone_node);
-    }
-
-    {
-        auto cylinder = std::make_shared<SolidCylinderd>(
-            1.0,  // radius
-            3.0   // height
-        );
-
-        auto cylinder_node = std::make_shared<GeometryNoded>(
-            cylinder,
-            ground_material
-        );
-
-        cylinder_node->setTransform(
-            Mat4d::translation(3.0, 1.5, 0.0)
-        );
-
-        cylinder_node->setTransform(
-            Mat4d::rotationZDegrees(45)
-        );
-
-        scene.root()->addChild(cylinder_node);
-    }
-
-    {
-        auto ellipsoid = std::make_shared<SolidEllipsoidd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            Vec3d{2.0, 1.0, 0.5}   // Radii: X, Y, Z
-        );
-
-        auto node = std::make_shared<GeometryNoded>(ellipsoid, ground_material);
-
-        node->setTransform(Mat4d::translation(8.0, 1.5, 0.0));
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto capsule = std::make_shared<SolidCapsuled>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            0.5,                  // Radius
-            2.0                   // Length of central segment
-        );
-
-        auto node = std::make_shared<GeometryNoded>(capsule, ground_material);
-
-        node->setTransform(Mat4d::translation(12.0, 1.5, 0.0));
-
-        scene.root()->addChild(node);
-    }
-
-
-    {
-        auto torus = std::make_shared<SolidTorusd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            1.5,                   // Major radius
-            0.4                    // Minor radius (tube radius)
-        );
-
-        auto node = std::make_shared<GeometryNoded>(torus, ground_material);
-
-        node->setTransform(Mat4d::translation(-8.0, 3.5, 3.0));
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto prism = std::make_shared<SolidTriangularPrismd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            2.0,                   // Width
-            2.0,                   // Height
-            1.5                    // Depth
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            prism,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(-4.0, 3.5, 6.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto box = std::make_shared<SolidOrientedBoxd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            Vec3d{1.0, 1.5, 0.75}, // Half-extents
-            Vec3d{0.0, 35.0, 0.0}  // Rotation: X, Y, Z (degrees)
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            box,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(-2.0, 3.5, 9.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto frustum = std::make_shared<SolidConeFrustumd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            1.0,                   // Bottom radius
-            0.4,                   // Top radius
-            2.0                    // Height
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            frustum,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(2.0, 3.5, 12.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto pyramid = std::make_shared<SolidPyramidd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            2.0,                   // Base width
-            2.5                    // Height
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            pyramid,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(6.0, 3.5, 15.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto rounded_box = std::make_shared<SolidRoundedBoxd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            Vec3d{2.0, 2.0, 1.5},  // Full dimensions
-            0.25                   // Corner radius
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            rounded_box,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(12.0, 3.5, 18.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto wedge = std::make_shared<SolidWedged>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            2.0,                   // Width
-            2.0,                   // Height
-            1.5                    // Depth
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            wedge,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(-10.0, 7.5, 21.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    {
-        auto cylinder = std::make_shared<SolidRoundedCylinderd>(
-            Vec3d{0.0, 0.0, 0.0},  // Center
-            0.75,                  // Radius
-            2.0,                   // Straight body height
-            0.25                   // Edge radius
-        );
-
-        auto node = std::make_shared<GeometryNoded>(
-            cylinder,
-            ground_material
-        );
-
-        node->setTransform(
-            Mat4d::translation(-6.0, 7.5, 24.0)
-        );
-
-        scene.root()->addChild(node);
-    }
-
-    //----------------------------------------------------------------------
-    // Load OBJ
-    //----------------------------------------------------------------------
-
-    if (false) {
-        auto mesh = ObjLoaderd::load(
-            "./demo/test-data/obj/teapot.obj",
-            10
-        );
-
-        auto mesh_material = std::make_shared<Materiald>(
-            std::make_shared<LambertianBSDFd>(
-                Color{0.75f, 0.78f, 0.85f}
+    auto red_material = make_material(Color{0.88f, 0.18f, 0.13f});
+    auto blue_material = make_material(Color{0.16f, 0.38f, 0.82f});
+    auto green_material = make_material(Color{0.16f, 0.68f, 0.38f});
+    auto gold_material = make_material(Color{0.88f, 0.58f, 0.12f});
+    auto violet_material = make_material(Color{0.55f, 0.28f, 0.78f});
+    auto neutral_material = make_material(Color{0.62f, 0.67f, 0.73f});
+    auto teapot_material = make_material(Color{0.78f, 0.82f, 0.90f});
+    auto csg_material = make_material(Color{0.95f, 0.42f, 0.12f});
+
+    auto phong_material =
+        std::make_shared<Materiald>(
+            std::make_shared<PhongBSDFd>(
+                Color{0.8f, 0.04f, 0.02f},
+                Color{1.0f, 1.0f, 0.8f},
+                32.0
             )
         );
 
-        auto mesh_node = std::make_shared<GeometryNoded>(
-            mesh,
-            mesh_material
+    //----------------------------------------------------------------------
+    // Grid layout
+    //
+    // The camera looks straight down +Z. All objects are arranged in a
+    // four-column, four-row grid in the X/Y plane, in front of the camera.
+    // Each grid cell is 5.5 units wide/high.
+    //----------------------------------------------------------------------
+
+    constexpr double grid_spacing = 5.5;
+    constexpr double grid_z = 8.0;
+
+    const auto grid_position = [=](int column, int row) -> Vec3d {
+        constexpr double spacing = grid_spacing;
+        constexpr double z = grid_z;
+
+        return {
+            (static_cast<double>(column) - 1.5) * spacing,
+            (1.5 - static_cast<double>(row)) * spacing,
+            z
+        };
+    };
+
+    const auto add_solid = [&](
+        auto geometry,
+        const Vec3d& position,
+        const std::shared_ptr<Materiald>& material
+    ) -> void {
+        auto node = std::make_shared<GeometryNoded>(
+            std::move(geometry),
+            material
         );
 
-        // Scale the model if necessary.
-        mesh_node->setTransform(
-            Mat4d::scaling(0.2, 0.2, 0.2)
+        node->setTransform(Mat4d::translation(position));
+        scene.root()->addChild(node);
+    };
+
+    //----------------------------------------------------------------------
+    // Row 1: sphere, box, cone, cylinder
+    //----------------------------------------------------------------------
+
+    add_solid(
+        std::make_shared<SolidSphered>(
+            Vec3d{}, 1.25
+        ),
+        grid_position(0, 0),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidBox<double>>(
+            Vec3d{-1.25, -1.25, -1.0},
+            Vec3d{ 1.25,  1.25,  1.0}
+        ),
+        grid_position(1, 0),
+        phong_material
+    );
+
+    // SolidCone has its base at local y = 0 and its apex at local y = height.
+    // Offset it by half its height so it is centered in its grid cell.
+    {
+        auto node = std::make_shared<GeometryNoded>(
+            std::make_shared<SolidConed>(1.2, 2.6),
+            phong_material
         );
 
-        scene.root()->addChild(mesh_node);
+        const Vec3d p = grid_position(2, 0);
+        node->setTransform(
+            Mat4d::translation(p.x, p.y - 1.3, p.z)
+        );
+        scene.root()->addChild(node);
     }
+
+    add_solid(
+        std::make_shared<SolidCylinderd>(1.0, 2.6),
+        grid_position(3, 0),
+        phong_material
+    );
+
+    //----------------------------------------------------------------------
+    // Row 2: ellipsoid, capsule, torus, triangular prism
+    //----------------------------------------------------------------------
+
+    add_solid(
+        std::make_shared<SolidEllipsoidd>(
+            Vec3d{},
+            Vec3d{1.35, 0.85, 0.65}
+        ),
+        grid_position(0, 1),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidCapsuled>(
+            Vec3d{},
+            0.65,
+            1.25
+        ),
+        grid_position(1, 1),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidTorusd>(
+            Vec3d{},
+            0.95,
+            0.35
+        ),
+        grid_position(2, 1),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidTriangularPrismd>(
+            Vec3d{},
+            2.2,
+            2.2,
+            1.5
+        ),
+        grid_position(3, 1),
+        phong_material
+    );
+
+    //----------------------------------------------------------------------
+    // Row 3: oriented box, cone frustum, pyramid, rounded box
+    //----------------------------------------------------------------------
+
+    add_solid(
+        std::make_shared<SolidOrientedBoxd>(
+            Vec3d{},
+            Vec3d{1.0, 1.25, 0.8},
+            Vec3d{18.0, 28.0, 12.0}
+        ),
+        grid_position(0, 2),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidConeFrustumd>(
+            Vec3d{},
+            1.15,
+            0.55,
+            2.4
+        ),
+        grid_position(1, 2),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidPyramidd>(
+            Vec3d{},
+            2.2,
+            2.4
+        ),
+        grid_position(2, 2),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidRoundedBoxd>(
+            Vec3d{},
+            Vec3d{2.3, 2.0, 1.6},
+            0.32
+        ),
+        grid_position(3, 2),
+        phong_material
+    );
+
+    //----------------------------------------------------------------------
+    // Row 4: wedge, rounded cylinder, teapot, CSG difference
+    //----------------------------------------------------------------------
+
+    add_solid(
+        std::make_shared<SolidWedged>(
+            Vec3d{},
+            2.2,
+            2.2,
+            1.5
+        ),
+        grid_position(0, 3),
+        phong_material
+    );
+
+    add_solid(
+        std::make_shared<SolidRoundedCylinderd>(
+            Vec3d{},
+            0.95,
+            1.7,
+            0.28
+        ),
+        grid_position(1, 3),
+        phong_material
+    );
+
+    //----------------------------------------------------------------------
+    // Teapot (OBJ)
+    //----------------------------------------------------------------------
+
+    {
+        auto mesh = ObjLoaderd::load(
+            "./demo/test-data/obj/teapot.obj",
+            4
+        );
+
+        auto node = std::make_shared<GeometryNoded>(
+            mesh,
+            phong_material
+        );
+
+        const Vec3d p = grid_position(2, 3);
+
+        // Mat4 uses column vectors: translation * scaling applies the scale
+        // first and then moves the teapot into its grid cell.
+        node->setTransform(
+            Mat4d::translation(p) *
+            Mat4d::scaling(0.20, 0.20, 0.20)
+        );
+
+        scene.root()->addChild(node);
+    }
+
+    //----------------------------------------------------------------------
+    // Basic CSG example: a box with a cylindrical hole
+    //----------------------------------------------------------------------
+
+    //----------------------------------------------------------------------
+    // 1. Base plate
+    //----------------------------------------------------------------------
+
+    auto base = std::make_shared<SolidRoundedCylinder<double>>(
+        Vec3d{0.0, 0.0, 0.0},  // center
+        2.4,                   // radius
+        0.3,                   // straight body height
+        0.1                    // edge radius
+    );
+
+
+    //----------------------------------------------------------------------
+    // 2. Raised central hub
+    //----------------------------------------------------------------------
+
+    auto hub = std::make_shared<SolidCylinderd>(
+        1.05,
+        0.9
+    );
+
+    SolidPtr<double> positioned_hub =
+        std::make_shared<CSGTransform<double>>(
+            hub,
+            Vec3d{0.0, 0.65, 0.0},
+            Vec3d{}
+        );
+
+
+    //----------------------------------------------------------------------
+    // 3. Combine base and hub
+    //----------------------------------------------------------------------
+
+    // Assumes your union operation is named unite().
+    SolidPtr<double> flange =
+        CSGSolid<double>::unite(
+            base,
+            positioned_hub
+        );
+
+
+    //----------------------------------------------------------------------
+    // 4. Central bore
+    //----------------------------------------------------------------------
+
+    auto bore = std::make_shared<SolidCylinderd>(
+        0.38,
+        2.0
+    );
+
+    SolidPtr<double> positioned_bore =
+        std::make_shared<CSGTransform<double>>(
+            bore,
+            Vec3d{0.0, 0.3, 0.0},
+            Vec3d{}
+        );
+
+    flange = CSGSolid<double>::subtract(
+        flange,
+        positioned_bore
+    );
+
+
+    //----------------------------------------------------------------------
+    // 5. Four mounting holes
+    //----------------------------------------------------------------------
+
+    constexpr double bolt_circle_radius = 1.65;
+    constexpr double bolt_hole_radius = 0.18;
+
+    const Vec3d bolt_positions[] = {
+        { bolt_circle_radius, 0.0, 0.0},
+        {-bolt_circle_radius, 0.0, 0.0},
+        {0.0, 0.0,  bolt_circle_radius},
+        {0.0, 0.0, -bolt_circle_radius}
+    };
+
+    for (const auto& position : bolt_positions) {
+
+        auto hole = std::make_shared<SolidCylinderd>(
+            bolt_hole_radius,
+            0.8
+        );
+
+        SolidPtr<double> transformed_hole =
+            std::make_shared<CSGTransform<double>>(
+                hole,
+                position,
+                Vec3d{}
+            );
+
+        flange = CSGSolid<double>::subtract(
+            flange,
+            transformed_hole
+        );
+    }
+
+
+    //----------------------------------------------------------------------
+    // Bezier Patch
+    //----------------------------------------------------------------------
+
+    BezierPatchd::ControlPoints control_points{{
+        {{
+            {-3.0, 0.0, -3.0},
+            {-1.0, 0.0, -3.0},
+            { 1.0, 0.0, -3.0},
+            { 3.0, 0.0, -3.0}
+        }},
+        {{
+            {-3.0, 1.0, -1.0},
+            {-1.0, 2.0, -1.0},
+            { 1.0, 2.0, -1.0},
+            { 3.0, 1.0, -1.0}
+        }},
+        {{
+            {-3.0, 1.0,  1.0},
+            {-1.0, 2.0,  1.0},
+            { 1.0, 2.0,  1.0},
+            { 3.0, 1.0,  1.0}
+        }},
+        {{
+            {-3.0, 0.0,  3.0},
+            {-1.0, 0.0,  3.0},
+            { 1.0, 0.0,  3.0},
+            { 3.0, 0.0,  3.0}
+        }}
+    }};
+
+    auto patch = std::make_shared<BezierPatchd>(
+        control_points,
+        32,
+        32
+    );
+
+    auto node = std::make_shared<GeometryNode<double>>(
+        patch,
+        phong_material
+    );
+
+    scene.root()->addChild(node);
+
+    //----------------------------------------------------------------------
+    // 6. Add to scene
+    //----------------------------------------------------------------------
+
+    add_solid(
+        flange,
+        grid_position(3, 3),
+        phong_material
+    );
 
     //----------------------------------------------------------------------
     // Lighting
     //----------------------------------------------------------------------
 
     //----------------------------------------------------------------------
-    // Warm yellow area light (multiple samples)
+    // Classic three-point lighting
     //----------------------------------------------------------------------
 
-    //----------------------------------------------------------------------
-    // Area lights
-    //----------------------------------------------------------------------
+    constexpr float light_dimmer = 0.35f;
 
-    constexpr int light_samples = 1;
-
-    std::uniform_real_distribution<double> light_offset{-1.0, 1.0};
-
-    const auto add_area_light = [&](const Vec3d& center,
-                                    double radius,
-                                    const Color& intensity) -> void {
-        for (int i = 0; i < light_samples; ++i) {
-            const Vec3d offset{
-                light_offset(random_engine),
-                light_offset(random_engine),
-                light_offset(random_engine)
-            };
-
-            scene.addLight({
-                center + offset * radius,
-                Color{
-                    intensity.red / light_samples,
-                    intensity.green / light_samples,
-                    intensity.blue / light_samples
-                }
-            });
+    // Key light: main illumination
+    scene.addLight({
+        Vec3d{-9.0, 12.0, -5.0},
+        Color{
+            1500.0f * light_dimmer,
+            1500.0f * light_dimmer,
+            1500.0f * light_dimmer
         }
-    };
+    });
 
-    // Warm yellow key light.
-    add_area_light(
-        Vec3d{-8.0, 15.0, -8.0},
-        2.0,
-        Color{700.0f, 550.0f, 250.0f}
-    );
+    // Fill light: softer illumination from the opposite side
+    scene.addLight({
+        Vec3d{10.0, 5.0, -2.0},
+        Color{
+            500.0f * light_dimmer,
+            500.0f * light_dimmer,
+            500.0f * light_dimmer
+        }
+    });
 
-    // Cool blue fill light.
-    add_area_light(
-        Vec3d{30.0, 25.0, -40.0},
-        5.0,
-        Color{1000.0f, 2000.0f, 9000.0f}
-    );
-
-    // Red backlight.
-    add_area_light(
-        Vec3d{0.0, 12.0, 35.0},
-        3.0,
-        Color{1800.0f, 180.0f, 120.0f}
-    );
-
+    // Rim light: highlights object contours from behind
+    scene.addLight({
+        Vec3d{0.0, 10.0, 20.0},
+        Color{
+            1100.0f * light_dimmer,
+            1100.0f * light_dimmer,
+            1100.0f * light_dimmer
+        }
+    });
 
     //----------------------------------------------------------------------
     // Build acceleration structure
@@ -432,19 +466,29 @@ auto main() -> int {
 
     scene.build();
 
-    std::printf(
-        "Scene built. Acceleration structure: BVH\n"
-    );
+    std::printf("Scene built. Acceleration structure: BVH\n");
 
     //----------------------------------------------------------------------
     // Camera
     //----------------------------------------------------------------------
 
-    Camerad camera{
-        Vec3d{0.0, 9.0, -27.0},
-        Vec3d{0.0, 7.0, 7.0},
+    constexpr double horizontal_angle = 40.0 * std::numbers::pi_v<double> / 180.0;
+    constexpr double vertical_angle = 20.0 * std::numbers::pi_v<double> / 180.0;
+    constexpr double camera_distance = 36.0;
+
+    const Vec3d target{0.0, 0.0, 8.0};
+
+    const Vec3d camera_position{
+        target.x + camera_distance * std::cos(vertical_angle) * std::sin(horizontal_angle),
+        target.y + camera_distance * std::sin(vertical_angle),
+        target.z - camera_distance * std::cos(vertical_angle) * std::cos(horizontal_angle)
+    };
+
+    Camera camera{
+        camera_position,
+        target,
         Vec3d{0.0, 1.0, 0.0},
-        std::numbers::pi_v<double> / 3.0,
+        std::numbers::pi_v<double> / 4.5,
         static_cast<double>(width) / static_cast<double>(height)
     };
 
@@ -471,13 +515,16 @@ auto main() -> int {
     Rendererd renderer;
 
     renderer.setBackgroundColor({
-        0.025f,
-        0.035f,
-        0.055f,
+        0.25f,
+        0.25f,
+        0.25f,
         1.0f
     });
 
     std::printf("Rendering %u x %u...\n", width, height);
+
+    renderer.setSamplesPerPixel(4);
+    renderer.setShadowBias(0.0001);
 
     renderer.render(scene, camera, image);
 
@@ -497,7 +544,6 @@ auto main() -> int {
             "Failed to save image (error code: %d).\n",
             static_cast<int>(error)
         );
-
         return 1;
     }
 

@@ -13,7 +13,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
+#include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace Grain::Raytracing {
 
@@ -46,6 +49,21 @@ public:
     [[nodiscard]]
     auto shadowBias() const noexcept -> T {
         return shadow_bias_;
+    }
+
+    void setSamplesPerPixel(std::uint32_t samples) {
+        if (samples == 0) {
+            throw std::invalid_argument(
+                "Renderer samples per pixel must be positive"
+            );
+        }
+
+        samples_per_pixel_ = samples;
+    }
+
+    [[nodiscard]]
+    auto samplesPerPixel() const noexcept -> std::uint32_t {
+        return samples_per_pixel_;
     }
 
 
@@ -86,31 +104,162 @@ public:
             return;
         }
 
+        std::cout << "Rendering: 0%\r" << std::flush;
+
         for (std::uint32_t y = 0; y < height; ++y) {
-            for (std::uint32_t x = 0; x < width; ++x) {
-                const T ndc_x =
-                    T{2} * (
-                        static_cast<T>(x) + T{0.5}
-                    ) / static_cast<T>(width) - T{1};
 
-                const T ndc_y =
-                    T{1} - T{2} * (
-                        static_cast<T>(y) + T{0.5}
-                    ) / static_cast<T>(height);
-
-                const Ray<T> ray = camera.generateRay(
-                    ndc_x,
-                    ndc_y
+            const auto progress =
+                static_cast<std::uint32_t>(
+                    (static_cast<std::uint64_t>(y + 1) * 100) / height
                 );
 
-                const Color color = tracePrimaryRay(scene, ray);
+            std::cout
+                << "Rendering: "
+                << progress
+                << "% ("
+                << (y + 1)
+                << "/"
+                << height
+                << " rows)"
+                << '\r'
+                << std::flush;
 
-                writePixel(target, x, y, color);
+            for (std::uint32_t x = 0; x < width; ++x) {
+                Color accumulated = Color::black();
+                accumulated.alpha = 0.0f;
+
+                for (
+                    std::uint32_t sample = 0;
+                    sample < samples_per_pixel_;
+                    ++sample
+                ) {
+                    const auto [offset_x, offset_y] =
+                        samplePosition(x, y, sample);
+
+                    const T ndc_x =
+                        T{2} * (
+                            static_cast<T>(x) + offset_x
+                        ) / static_cast<T>(width) - T{1};
+
+                    const T ndc_y =
+                        T{1} - T{2} * (
+                            static_cast<T>(y) + offset_y
+                        ) / static_cast<T>(height);
+
+                    const Ray<T> ray = camera.generateRay(
+                        ndc_x,
+                        ndc_y
+                    );
+
+                    const Color color = tracePrimaryRay(scene, ray);
+
+                    accumulated.red += color.red;
+                    accumulated.green += color.green;
+                    accumulated.blue += color.blue;
+                    accumulated.alpha += color.alpha;
+                }
+
+                const float inverse_samples =
+                    1.0f / static_cast<float>(samples_per_pixel_);
+
+                accumulated.red *= inverse_samples;
+                accumulated.green *= inverse_samples;
+                accumulated.blue *= inverse_samples;
+                accumulated.alpha *= inverse_samples;
+
+                writePixel(target, x, y, accumulated);
             }
         }
+
+        std::cout << '\n';
     }
 
+
 private:
+    //----------------------------------------------------------------------
+    // Pixel sampling
+    //----------------------------------------------------------------------
+
+    [[nodiscard]]
+    static auto hashSample(
+        std::uint32_t x,
+        std::uint32_t y,
+        std::uint32_t sample,
+        std::uint32_t dimension
+    ) noexcept -> std::uint32_t {
+        std::uint32_t value =
+            x * 0x9E3779B9u ^
+            y * 0x85EBCA6Bu ^
+            sample * 0xC2B2AE35u ^
+            dimension * 0x27D4EB2Fu;
+
+        value ^= value >> 16;
+        value *= 0x7FEB352Du;
+        value ^= value >> 15;
+        value *= 0x846CA68Bu;
+        value ^= value >> 16;
+
+        return value;
+    }
+
+    [[nodiscard]]
+    static auto sampleRandom(
+        std::uint32_t x,
+        std::uint32_t y,
+        std::uint32_t sample,
+        std::uint32_t dimension
+    ) noexcept -> T {
+        constexpr T inverse_range = T{1} / T{16777216};
+
+        return static_cast<T>(
+            hashSample(x, y, sample, dimension) >> 8
+        ) * inverse_range;
+    }
+
+    [[nodiscard]]
+    auto samplePosition(
+        std::uint32_t x,
+        std::uint32_t y,
+        std::uint32_t sample
+    ) const noexcept -> std::pair<T, T> {
+        // One sample: use the pixel center.
+        if (samples_per_pixel_ == 1) {
+            return {T{0.5}, T{0.5}};
+        }
+
+        // Use one stratum per sample in both dimensions.
+        const std::uint32_t count = samples_per_pixel_;
+
+        // Find a multiplier coprime to the sample count.
+        // This creates a permutation of the vertical strata.
+        std::uint32_t multiplier = count / 2 + 1;
+
+        while (std::gcd(multiplier, count) != 1) {
+            ++multiplier;
+        }
+
+        const std::uint32_t cell_x = sample;
+
+        const std::uint32_t cell_y =
+            static_cast<std::uint32_t>(
+                (static_cast<std::uint64_t>(sample) * multiplier) % count
+            );
+
+        const T jitter_x = sampleRandom(x, y, sample, 0);
+        const T jitter_y = sampleRandom(x, y, sample, 1);
+
+        const T offset_x =
+            (static_cast<T>(cell_x) + jitter_x) /
+            static_cast<T>(count);
+
+        const T offset_y =
+            (static_cast<T>(cell_y) + jitter_y) /
+            static_cast<T>(count);
+
+        return {offset_x, offset_y};
+    }
+
+
     //----------------------------------------------------------------------
     // Primary ray
     //----------------------------------------------------------------------
@@ -262,6 +411,8 @@ private:
     Color background_color_ = Color{0.05f, 0.05f, 0.08f};
 
     T shadow_bias_ = static_cast<T>(0.0001);
+
+    std::uint32_t samples_per_pixel_ = 1;
 };
 
 

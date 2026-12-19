@@ -76,6 +76,8 @@ add_executable(
         Synth/SynthJSONLoaderTests.cpp
         Synth/FormantFilterNodeTests.cpp
         Synth/LadderFilterNodeTests.cpp
+
+        Raytracing/BSDFTests.cpp
 )
 
 target_link_libraries(

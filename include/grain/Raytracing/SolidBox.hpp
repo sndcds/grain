@@ -1,7 +1,7 @@
 
 #pragma once
 
-#include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/SolidGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -11,8 +11,12 @@
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class SolidBox final : public Geometry<T> {
+class SolidBox final : public SolidGeometry<T> {
 public:
+    //--------------------------------------------------------------------------
+    // Construction
+    //--------------------------------------------------------------------------
+
     SolidBox(
         const Vec3<T>& minimum,
         const Vec3<T>& maximum
@@ -48,115 +52,78 @@ public:
     // Accessors
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto bounds() const -> Bounds3<T> override {
+    [[nodiscard]] auto bounds() const -> Bounds3<T> override {
         return bounds_;
     }
 
-    [[nodiscard]]
-    auto center() const noexcept -> Vec3<T> {
+    [[nodiscard]] auto center() const noexcept -> Vec3<T> {
         return bounds_.center();
     }
 
-    [[nodiscard]]
-    auto dimensions() const noexcept -> Vec3<T> {
+    [[nodiscard]] auto dimensions() const noexcept -> Vec3<T> {
         return bounds_.extent();
     }
 
 
     //--------------------------------------------------------------------------
-    // Intersection
+    // Solid properties
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto intersect(
+    [[nodiscard]] auto signedDistance(
+        const Vec3<T>& point
+    ) const -> T override {
+
+        const Vec3<T> q = point - center();
+        const Vec3<T> half_extent = dimensions() / T{2};
+
+        const Vec3<T> d{
+            std::abs(q.x) - half_extent.x,
+            std::abs(q.y) - half_extent.y,
+            std::abs(q.z) - half_extent.z
+        };
+
+        const Vec3<T> outside{
+            std::max(d.x, T{}),
+            std::max(d.y, T{}),
+            std::max(d.z, T{})
+        };
+
+        return
+            std::sqrt(outside.dot(outside)) +
+            std::min(std::max({d.x, d.y, d.z}), T{});
+    }
+
+    [[nodiscard]] auto volume() const -> T override {
+        const Vec3<T> extent = dimensions();
+
+        return extent.x * extent.y * extent.z;
+    }
+
+
+    //--------------------------------------------------------------------------
+    // Ray intersection
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]] auto intersect(
         const Ray<T>& ray,
         Intersection<T>& intersection
     ) const -> bool override {
 
-        if (!ray.isValid()) {
+        RayInterval<T> interval{};
+
+        if (!this->intersectInterval(ray, interval)) {
             return false;
         }
 
-        const T infinity = std::numeric_limits<T>::infinity();
-
-        T near_distance = -infinity;
-        T far_distance = infinity;
-
-        std::size_t near_axis = 0;
-        std::size_t far_axis = 0;
-
-        T near_sign = T{-1};
-        T far_sign = T{1};
-
-        // Intersect the ray against the three pairs of slab planes.
-        for (std::size_t axis = 0; axis < 3; ++axis) {
-            const T origin = ray.origin[axis];
-            const T direction = ray.direction[axis];
-
-            const T minimum = bounds_.min()[axis];
-            const T maximum = bounds_.max()[axis];
-
-            // Parallel to this pair of planes.
-            if (direction == T{}) {
-                if (origin < minimum || origin > maximum) {
-                    return false;
-                }
-
-                continue;
-            }
-
-            const T inverse_direction = T{1} / direction;
-
-            T t0 = (minimum - origin) * inverse_direction;
-            T t1 = (maximum - origin) * inverse_direction;
-
-            T sign0 = T{-1};
-            T sign1 = T{1};
-
-            // Keep the near and far planes ordered.
-            if (t0 > t1) {
-                std::swap(t0, t1);
-                std::swap(sign0, sign1);
-            }
-
-            if (t0 > near_distance) {
-                near_distance = t0;
-                near_axis = axis;
-                near_sign = sign0;
-            }
-
-            if (t1 < far_distance) {
-                far_distance = t1;
-                far_axis = axis;
-                far_sign = sign1;
-            }
-
-            if (near_distance > far_distance) {
-                return false;
-            }
-        }
-
-        // The entire box is behind the ray.
-        if (far_distance < ray.min_distance) {
-            return false;
-        }
+        const T near_distance = interval.entry;
+        const T far_distance = interval.exit;
 
         // Select the first intersection within the ray interval.
-        T distance{};
-        std::size_t hit_axis{};
-        T hit_sign{};
+        const bool entering = near_distance >= ray.min_distance;
 
-        if (near_distance >= ray.min_distance) {
-            distance = near_distance;
-            hit_axis = near_axis;
-            hit_sign = near_sign;
-        } else {
-            // The ray starts inside the box.
-            distance = far_distance;
-            hit_axis = far_axis;
-            hit_sign = far_sign;
-        }
+        const T distance = entering
+            ? near_distance
+            : far_distance;
 
         if (
             distance < ray.min_distance ||
@@ -165,15 +132,14 @@ public:
             return false;
         }
 
-        // Calculate the intersection position.
         const Vec3<T> position = ray.at(distance);
 
-        // Outward geometric normal.
-        Vec3<T> outward_normal{};
+        // Determine the intersected face.
+        const Vec3<T> outward_normal = calculateNormal(
+            position,
+            entering
+        );
 
-        outward_normal[hit_axis] = hit_sign;
-
-        // Populate intersection.
         intersection.distance = distance;
         intersection.position = position;
 
@@ -182,12 +148,9 @@ public:
             outward_normal
         );
 
-        // Calculate normalized face UV coordinates.
-        intersection.texcoord = calculateUV(
-            position,
-            hit_axis
-        );
+        const std::size_t hit_axis = dominantAxis(outward_normal);
 
+        intersection.texcoord = calculateUV(position, hit_axis);
         intersection.has_texcoord = true;
 
         return true;
@@ -195,6 +158,10 @@ public:
 
 
 private:
+    //--------------------------------------------------------------------------
+    // Validation
+    //--------------------------------------------------------------------------
+
     void validateBounds() const {
         const Vec3<T> extent = bounds_.extent();
 
@@ -208,6 +175,84 @@ private:
                 "Box dimensions must be positive"
             );
         }
+    }
+
+
+    //--------------------------------------------------------------------------
+    // Surface normal
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]] auto calculateNormal(
+        const Vec3<T>& position,
+        bool entering
+    ) const noexcept -> Vec3<T> {
+
+        const Vec3<T> minimum = bounds_.min();
+        const Vec3<T> maximum = bounds_.max();
+
+        const Vec3<T> distances{
+            std::min(
+                std::abs(position.x - minimum.x),
+                std::abs(position.x - maximum.x)
+            ),
+            std::min(
+                std::abs(position.y - minimum.y),
+                std::abs(position.y - maximum.y)
+            ),
+            std::min(
+                std::abs(position.z - minimum.z),
+                std::abs(position.z - maximum.z)
+            )
+        };
+
+        std::size_t axis = 0;
+
+        if (distances.y < distances.x) {
+            axis = 1;
+        }
+
+        if (distances.z < distances[axis]) {
+            axis = 2;
+        }
+
+        Vec3<T> normal{};
+
+        const T distance_to_min = std::abs(
+            position[axis] - minimum[axis]
+        );
+
+        const T distance_to_max = std::abs(
+            position[axis] - maximum[axis]
+        );
+
+        normal[axis] = distance_to_min < distance_to_max
+            ? T{-1}
+            : T{1};
+
+        // Entering and exiting surfaces have opposite orientation.
+        if (!entering) {
+            normal = -normal;
+        }
+
+        return normal;
+    }
+
+
+    [[nodiscard]] static auto dominantAxis(
+        const Vec3<T>& normal
+    ) noexcept -> std::size_t {
+
+        const Vec3<T> absolute{
+            std::abs(normal.x),
+            std::abs(normal.y),
+            std::abs(normal.z)
+        };
+
+        if (absolute.y > absolute.x) {
+            return absolute.z > absolute.y ? 2 : 1;
+        }
+
+        return absolute.z > absolute.x ? 2 : 0;
     }
 
 
@@ -247,6 +292,11 @@ private:
                 };
         }
     }
+
+
+    //--------------------------------------------------------------------------
+    // Data
+    //--------------------------------------------------------------------------
 
     Bounds3<T> bounds_;
 };

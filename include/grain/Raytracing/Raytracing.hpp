@@ -5,6 +5,7 @@
 #include <grain/Raytracing/Geometry.hpp>
 #include <grain/Raytracing/SolidSphere.hpp>
 #include <grain/Raytracing/TriangleMesh.hpp>
+#include <grain/Raytracing/BezierPatch.hpp>
 #include <grain/Raytracing/SolidBox.hpp>
 #include <grain/Raytracing/SolidCone.hpp>
 #include <grain/Raytracing/SolidCylinder.hpp>
@@ -19,6 +20,10 @@
 #include <grain/Raytracing/SolidTriangularPrism.hpp>
 #include <grain/Raytracing/SolidWedge.hpp>
 #include <grain/Raytracing/SolidEllipsoid.hpp>
+#include <grain/Raytracing/CSG.hpp>
+#include <grain/Raytracing/CSG/CSGOperation.hpp>
+#include <grain/Raytracing/CSG/CSGSolid.hpp>
+#include <grain/Raytracing/CSG/CSGTransform.hpp>
 #include <grain/Raytracing/BSDF.hpp>
 #include <grain/Raytracing/Material.hpp>
 #include <grain/Raytracing/SceneNode.hpp>
