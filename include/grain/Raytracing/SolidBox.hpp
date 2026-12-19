@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+#include <cstddef>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
@@ -88,9 +88,13 @@ public:
             std::max(d.z, T{})
         };
 
-        return
-            std::sqrt(outside.dot(outside)) +
-            std::min(std::max({d.x, d.y, d.z}), T{});
+        const T outside_distance = std::sqrt(outside.dot(outside));
+        const T inside_distance = std::min(
+            std::max({d.x, d.y, d.z}),
+            T{}
+        );
+
+        return outside_distance + inside_distance;
     }
 
     [[nodiscard]] auto volume() const -> T override {
@@ -115,15 +119,12 @@ public:
             return false;
         }
 
-        const T near_distance = interval.entry;
-        const T far_distance = interval.exit;
-
-        // Select the first intersection within the ray interval.
-        const bool entering = near_distance >= ray.min_distance;
+        // If the ray starts inside the box, use the exit intersection.
+        const bool entering = !interval.starts_inside;
 
         const T distance = entering
-            ? near_distance
-            : far_distance;
+            ? interval.entry
+            : interval.exit;
 
         if (
             distance < ray.min_distance ||
@@ -134,15 +135,13 @@ public:
 
         const Vec3<T> position = ray.at(distance);
 
-        // Determine the intersected face.
-        const Vec3<T> outward_normal = calculateNormal(
-            position,
-            entering
-        );
+        // Always return the outward-facing geometric normal.
+        const Vec3<T> outward_normal = calculateNormal(position);
 
         intersection.distance = distance;
         intersection.position = position;
 
+        // setFaceNormal() handles front/back-face orientation.
         intersection.setFaceNormal(
             ray.direction,
             outward_normal
@@ -183,13 +182,13 @@ private:
     //--------------------------------------------------------------------------
 
     [[nodiscard]] auto calculateNormal(
-        const Vec3<T>& position,
-        bool entering
+        const Vec3<T>& position
     ) const noexcept -> Vec3<T> {
 
         const Vec3<T> minimum = bounds_.min();
         const Vec3<T> maximum = bounds_.max();
 
+        // Distance to the nearest face on each axis.
         const Vec3<T> distances{
             std::min(
                 std::abs(position.x - minimum.x),
@@ -205,36 +204,30 @@ private:
             )
         };
 
-        std::size_t axis = 0;
-
-        if (distances.y < distances.x) {
-            axis = 1;
-        }
-
-        if (distances.z < distances[axis]) {
-            axis = 2;
-        }
+        const std::size_t axis = dominantAxisOfDistances(distances);
 
         Vec3<T> normal{};
 
-        const T distance_to_min = std::abs(
-            position[axis] - minimum[axis]
-        );
-
-        const T distance_to_max = std::abs(
-            position[axis] - maximum[axis]
-        );
-
-        normal[axis] = distance_to_min < distance_to_max
-            ? T{-1}
-            : T{1};
-
-        // Entering and exiting surfaces have opposite orientation.
-        if (!entering) {
-            normal = -normal;
-        }
+        // Select the outward direction of the nearest face.
+        normal[axis] =
+            std::abs(position[axis] - minimum[axis]) <=
+            std::abs(position[axis] - maximum[axis])
+                ? T{-1}
+                : T{1};
 
         return normal;
+    }
+
+
+    [[nodiscard]] static auto dominantAxisOfDistances(
+        const Vec3<T>& distances
+    ) noexcept -> std::size_t {
+
+        if (distances.y < distances.x) {
+            return distances.z < distances.y ? 2 : 1;
+        }
+
+        return distances.z < distances.x ? 2 : 0;
     }
 
 

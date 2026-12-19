@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Color/Color.hpp>
@@ -14,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <utility>
@@ -23,9 +23,9 @@ namespace Grain::Raytracing {
 template <ScalarType T>
 class Renderer {
 public:
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
     // Configuration
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     void setBackgroundColor(const Color& color) noexcept {
         background_color_ = color;
@@ -66,10 +66,37 @@ public:
         return samples_per_pixel_;
     }
 
+    void setMaxBounces(std::uint32_t depth) noexcept {
+        max_bounces_ = depth;
+    }
 
-    //----------------------------------------------------------------------
+    [[nodiscard]]
+    auto maxBounces() const noexcept -> std::uint32_t {
+        return max_bounces_;
+    }
+
+    void setEnableReflections(bool enabled) noexcept {
+        enable_reflections_ = enabled;
+    }
+
+    [[nodiscard]]
+    auto enableReflections() const noexcept -> bool {
+        return enable_reflections_;
+    }
+
+    void setEnableRefractions(bool enabled) noexcept {
+        enable_refractions_ = enabled;
+    }
+
+    [[nodiscard]]
+    auto enableRefractions() const noexcept -> bool {
+        return enable_refractions_;
+    }
+
+
+    //--------------------------------------------------------------------------
     // Rendering
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     void render(
         const Scene<T>& scene,
@@ -107,7 +134,6 @@ public:
         std::cout << "Rendering: 0%\r" << std::flush;
 
         for (std::uint32_t y = 0; y < height; ++y) {
-
             const auto progress =
                 static_cast<std::uint32_t>(
                     (static_cast<std::uint64_t>(y + 1) * 100) / height
@@ -151,7 +177,7 @@ public:
                         ndc_y
                     );
 
-                    const Color color = tracePrimaryRay(scene, ray);
+                    const Color color = traceRay(scene, ray, 0);
 
                     accumulated.red += color.red;
                     accumulated.green += color.green;
@@ -176,9 +202,9 @@ public:
 
 
 private:
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
     // Pixel sampling
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     [[nodiscard]]
     static auto hashSample(
@@ -222,16 +248,11 @@ private:
         std::uint32_t y,
         std::uint32_t sample
     ) const noexcept -> std::pair<T, T> {
-        // One sample: use the pixel center.
         if (samples_per_pixel_ == 1) {
             return {T{0.5}, T{0.5}};
         }
 
-        // Use one stratum per sample in both dimensions.
         const std::uint32_t count = samples_per_pixel_;
-
-        // Find a multiplier coprime to the sample count.
-        // This creates a permutation of the vertical strata.
         std::uint32_t multiplier = count / 2 + 1;
 
         while (std::gcd(multiplier, count) != 1) {
@@ -260,14 +281,15 @@ private:
     }
 
 
-    //----------------------------------------------------------------------
-    // Primary ray
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
+    // Recursive ray tracing
+    //--------------------------------------------------------------------------
 
     [[nodiscard]]
-    auto tracePrimaryRay(
+    auto traceRay(
         const Scene<T>& scene,
-        const Ray<T>& ray
+        const Ray<T>& ray,
+        std::uint32_t depth
     ) const -> Color {
         Intersection<T> intersection;
 
@@ -275,19 +297,20 @@ private:
             return background_color_;
         }
 
-        return shade(scene, ray, intersection);
+        return shade(scene, ray, intersection, depth);
     }
 
 
-    //----------------------------------------------------------------------
-    // Direct illumination
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
+    // Surface shading
+    //--------------------------------------------------------------------------
 
     [[nodiscard]]
     auto shade(
         const Scene<T>& scene,
         const Ray<T>& ray,
-        const Intersection<T>& intersection
+        const Intersection<T>& intersection,
+        std::uint32_t depth
     ) const -> Color {
         if (!intersection.material) {
             return background_color_;
@@ -297,6 +320,7 @@ private:
 
         Color result = Color::black();
 
+        // Local illumination: Lambertian and Phong materials use this path.
         for (const PointLight<T>& light : scene.lights()) {
             const Vec3<T> to_light =
                 light.position - intersection.position;
@@ -308,9 +332,7 @@ private:
             }
 
             const T distance = std::sqrt(distance_squared);
-
             const Vec3<T> wi = to_light / distance;
-
             const T cosine = intersection.normal.dot(wi);
 
             if (cosine <= T{}) {
@@ -343,15 +365,96 @@ private:
             result.blue += response.blue * light.intensity.blue * scale;
         }
 
-        result.alpha = 1.0f;
+        // Avoid spawning secondary rays after the configured recursion limit.
+        if (depth < max_bounces_) {
+            const BSDFScatter<T> scatter =
+                intersection.material->bsdf().sample(
+                    wo,
+                    intersection.normal,
+                    intersection.front_face
+                );
 
+            if (enable_reflections_ && scatter.has_reflection) {
+                const Color reflected = traceSecondaryRay(
+                    scene,
+                    intersection,
+                    scatter.reflection_direction,
+                    depth + 1
+                );
+
+                addWeighted(result, reflected, scatter.reflection_weight);
+            }
+
+            if (enable_refractions_ && scatter.has_refraction) {
+                const Color refracted = traceSecondaryRay(
+                    scene,
+                    intersection,
+                    scatter.refraction_direction,
+                    depth + 1
+                );
+
+                addWeighted(result, refracted, scatter.refraction_weight);
+            }
+        }
+
+        result.alpha = 1.0f;
         return result;
     }
 
 
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
+    // Secondary rays
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]]
+    auto traceSecondaryRay(
+        const Scene<T>& scene,
+        const Intersection<T>& intersection,
+        const Vec3<T>& direction,
+        std::uint32_t depth
+    ) const -> Color {
+        const Vec3<T> ray_direction = direction.normalized();
+
+        if (ray_direction.squaredLength() == T{}) {
+            return Color::black();
+        }
+
+        // Offset along the geometric normal, choosing the side into which
+        // the secondary ray travels. This avoids self-intersection while
+        // remaining correct for both reflection and transmission.
+        const T side =
+            ray_direction.dot(intersection.geometric_normal) >= T{}
+                ? T{1}
+                : T{-1};
+
+        const Vec3<T> origin =
+            intersection.position +
+            intersection.geometric_normal * (shadow_bias_ * side);
+
+        const Ray<T> secondary_ray{
+            origin,
+            ray_direction,
+            T{},
+            std::numeric_limits<T>::max()
+        };
+
+        return traceRay(scene, secondary_ray, depth);
+    }
+
+    static void addWeighted(
+        Color& destination,
+        const Color& source,
+        const Color& weight
+    ) noexcept {
+        destination.red += source.red * weight.red;
+        destination.green += source.green * weight.green;
+        destination.blue += source.blue * weight.blue;
+    }
+
+
+    //--------------------------------------------------------------------------
     // Shadow rays
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     [[nodiscard]]
     auto isOccluded(
@@ -387,9 +490,9 @@ private:
     }
 
 
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
     // Image output
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     static void writePixel(
         Image& image,
@@ -404,15 +507,19 @@ private:
     }
 
 
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
     // Data
-    //----------------------------------------------------------------------
+    //--------------------------------------------------------------------------
 
     Color background_color_ = Color{0.05f, 0.05f, 0.08f};
 
     T shadow_bias_ = static_cast<T>(0.0001);
 
     std::uint32_t samples_per_pixel_ = 1;
+    std::uint32_t max_bounces_ = 4;
+
+    bool enable_reflections_ = true;
+    bool enable_refractions_ = true;
 };
 
 

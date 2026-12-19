@@ -357,6 +357,37 @@ auto main() -> int {
         )
     );
 
+    auto mirror_material =
+    std::make_shared<Materiald>(
+        std::make_shared<MirrorBSDFd>(
+            Color{0.92f, 0.96f, 1.0f}
+        )
+    );
+
+    auto glass_material =
+        std::make_shared<Materiald>(
+            std::make_shared<DielectricBSDFd>(
+                1.5,
+                Color::white()
+            )
+        );
+
+    auto mix_material = std::make_shared<Materiald>(
+    std::make_shared<CompositeBSDFd>(
+        std::make_shared<PhongBSDFd>(
+            Color{0.8f, 0.15f, 0.05f},
+            Color{1.0f, 1.0f, 1.0f},
+            64.0
+        ),
+        std::make_shared<MirrorBSDFd>(
+            Color{0.4f, 0.4f, 0.4f}
+        ),
+        std::make_shared<DielectricBSDFd>(
+            1.5
+        )
+    )
+);
+
 
     //----------------------------------------------------------------------
     // Grid layout
@@ -403,7 +434,7 @@ auto main() -> int {
             Vec3d{}, 1.25
         ),
         grid_position(0, 0),
-        phong_material
+        mix_material
     );
 
     add_solid(
@@ -412,7 +443,7 @@ auto main() -> int {
             Vec3d{ 1.25,  1.25,  1.0}
         ),
         grid_position(1, 0),
-        phong_material
+        mix_material
     );
 
     // SolidCone has its base at local y = 0 and its apex at local y = height.
@@ -420,7 +451,7 @@ auto main() -> int {
     {
         auto node = std::make_shared<GeometryNoded>(
             std::make_shared<SolidConed>(1.2, 2.6),
-            phong_material
+            mix_material
         );
 
         const Vec3d p = grid_position(2, 0);
@@ -456,7 +487,7 @@ auto main() -> int {
             1.25
         ),
         grid_position(1, 1),
-        phong_material
+        mix_material
     );
 
     add_solid(
@@ -466,7 +497,7 @@ auto main() -> int {
             0.35
         ),
         grid_position(2, 1),
-        phong_material
+        mirror_material
     );
 
     add_solid(
@@ -477,7 +508,7 @@ auto main() -> int {
             1.5
         ),
         grid_position(3, 1),
-        phong_material
+        mix_material
     );
 
     auto prism = std::make_shared<SolidTriangularPrismd>(
@@ -530,7 +561,7 @@ auto main() -> int {
             0.32
         ),
         grid_position(3, 2),
-        phong_material
+        glass_material
     );
 
     //----------------------------------------------------------------------
@@ -687,6 +718,17 @@ auto main() -> int {
         );
     }
 
+    //----------------------------------------------------------------------
+    // 6. Add to scene
+    //----------------------------------------------------------------------
+
+    add_solid(
+        flange,
+        grid_position(3, 3),
+        mix_material
+    );
+
+
 
     //----------------------------------------------------------------------
     // Wavy Bézier floor: 3 x 3 connected patches
@@ -729,17 +771,6 @@ auto main() -> int {
         "Wavy floor: %zu vertices, %zu triangles\n",
         floor_mesh->vertices().size(),
         floor_mesh->triangleCount()
-    );
-
-
-    //----------------------------------------------------------------------
-    // 6. Add to scene
-    //----------------------------------------------------------------------
-
-    add_solid(
-        flange,
-        grid_position(3, 3),
-        phong_material
     );
 
 
@@ -901,6 +932,9 @@ auto main() -> int {
 
     renderer.setSamplesPerPixel(4);
     renderer.setShadowBias(0.0001);
+    renderer.setMaxBounces(5);
+    renderer.setEnableReflections(true);
+    renderer.setEnableRefractions(true);
 
     renderer.render(scene, camera, image);
 
