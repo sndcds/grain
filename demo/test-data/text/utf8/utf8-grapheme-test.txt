@@ -1,0 +1,34 @@
+
+
+# Grapheme segmentation test
+
+Hello, world!
+
+German: Grüße, ÄÖÜ, Straße, Café.
+
+Combining characters:
+é é
+Å Å
+ñ ñ
+
+Greek: Καλημέρα κόσμε!
+Cyrillic: Привет, мир!
+Arabic: مرحبا بالعالم!
+Hebrew: שלום עולם
+Japanese: こんにちは世界
+Chinese: 你好，世界
+Korean: 안녕하세요 세계
+
+Emoji:
+😀 😎 🚀 🌍
+👍 👍🏻 👍🏼 👍🏽 👍🏾 👍🏿
+👨‍👩‍👧‍👦
+👩‍💻 👨‍🚀
+🏳️‍🌈
+
+Flags:
+🇩🇪 🇩🇰 🇫🇷 🇯🇵 🇺🇸
+
+Mixed:
+Grain — C++23 — Unicode — UTF-8 — 🎨
+

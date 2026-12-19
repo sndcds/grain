@@ -373,20 +373,20 @@ auto main() -> int {
         );
 
     auto mix_material = std::make_shared<Materiald>(
-    std::make_shared<CompositeBSDFd>(
-        std::make_shared<PhongBSDFd>(
-            Color{0.3f, 0.25f, 0.15f},
-            Color{0.8f, 1.0f, 1.0f},
-            32.0
-        ),
-        std::make_shared<MirrorBSDFd>(
-            Color{0.6f, 0.6f, 0.6f}
-        ),
-        std::make_shared<DielectricBSDFd>(
-            1.5
+        std::make_shared<CompositeBSDFd>(
+            std::make_shared<PhongBSDFd>(
+                Color{0.3f, 0.25f, 0.15f},
+                Color{0.8f, 1.0f, 1.0f},
+                32.0
+            ),
+            std::make_shared<MirrorBSDFd>(
+                Color{0.6f, 0.6f, 0.6f}
+            ),
+            std::make_shared<DielectricBSDFd>(
+                1.5
+            )
         )
-    )
-);
+    );
 
 
     //----------------------------------------------------------------------
