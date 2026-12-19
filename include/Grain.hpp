@@ -132,6 +132,7 @@
 #include "grain/UI/Button.hpp"
 #include "grain/UI/Slider.hpp"
 #include "grain/UI/TextField.hpp"
+#include "grain/UI/TextEditor.hpp"
 #include "grain/UI/LayoutEngine.hpp"
 #include "grain/UI/LayoutResult.hpp"
 #include "grain/UI/LayoutStyle.hpp"

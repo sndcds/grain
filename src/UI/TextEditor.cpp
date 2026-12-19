@@ -1,0 +1,289 @@
+#include <grain/UI/TextEditor.hpp>
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+namespace Grain {
+
+namespace {
+auto lessPosition(const TextPosition& a, const TextPosition& b) -> bool {
+    return a.paragraph < b.paragraph ||
+        (a.paragraph == b.paragraph && a.grapheme < b.grapheme);
+}
+}
+
+TextDocument::TextDocument() {
+    TextParagraphStyle normal;
+    normal.id = next_style_id_++;
+    styles_.emplace(normal.id, normal);
+    paragraphs_.push_back(TextParagraph{{}, normal.id, {}});
+}
+
+auto TextDocument::paragraphStyle(TextStyleId id) const -> const TextParagraphStyle& {
+    const auto it = styles_.find(id);
+    if (it == styles_.end()) {
+        throw std::out_of_range("Unknown paragraph style");
+    }
+    return it->second;
+}
+
+auto TextDocument::plainText() const -> String {
+    String result;
+    for (std::size_t i = 0; i < paragraphs_.size(); ++i) {
+        if (i != 0) result.append("\n");
+        result.append(paragraphs_[i].text);
+    }
+    return result;
+}
+
+auto TextDocument::addParagraphStyle(TextParagraphStyle style) -> TextStyleId {
+    style.id = next_style_id_++;
+    styles_.emplace(style.id, std::move(style));
+    return next_style_id_ - 1;
+}
+
+auto TextDocument::setParagraphStyle(std::size_t paragraph, TextStyleId style_id) -> bool {
+    if (paragraph >= paragraphs_.size() || !styles_.contains(style_id)) return false;
+    paragraphs_[paragraph].style_id = style_id;
+    return true;
+}
+
+auto TextDocument::byteAtGrapheme(std::string_view utf8, std::size_t index) -> std::size_t {
+    Text::GraphemeSegmenter segmenter(utf8);
+    return segmenter.byteOffset(std::min(index, segmenter.count()));
+}
+
+auto TextDocument::splitLines(std::string_view utf8) -> std::vector<std::string> {
+    std::vector<std::string> result;
+    std::size_t begin = 0;
+    while (true) {
+        const auto end = utf8.find('\n', begin);
+        result.emplace_back(utf8.substr(begin, end == std::string_view::npos ? end : end - begin));
+        if (end == std::string_view::npos) break;
+        begin = end + 1;
+    }
+    return result;
+}
+
+auto TextDocument::clamp(TextPosition position) const -> TextPosition {
+    if (paragraphs_.empty()) return {};
+    position.paragraph = std::min(position.paragraph, paragraphs_.size() - 1);
+    position.grapheme = std::min(position.grapheme, graphemeCount(position.paragraph));
+    return position;
+}
+
+auto TextDocument::graphemeCount(std::size_t paragraph) const -> std::size_t {
+    if (paragraph >= paragraphs_.size()) return 0;
+    return Text::GraphemeSegmenter(paragraphs_[paragraph].text.view()).count();
+}
+
+void TextDocument::normalizeSections(TextParagraph& paragraph) {
+    const auto count = Text::GraphemeSegmenter(paragraph.text.view()).count();
+    for (auto& section : paragraph.sections) {
+        section.start = std::min(section.start, count);
+        section.length = std::min(section.length, count - section.start);
+    }
+    std::erase_if(paragraph.sections, [](const TextSection& s) { return s.length == 0; });
+}
+
+auto TextDocument::insert(TextPosition position, std::string_view utf8) -> TextPosition {
+    position = clamp(position);
+    if (!String(utf8).isValidUtf8()) return position;
+
+    const auto lines = splitLines(utf8);
+    auto& paragraph = paragraphs_[position.paragraph];
+    const auto byte = byteAtGrapheme(paragraph.text.view(), position.grapheme);
+
+    if (lines.size() == 1) {
+        std::string updated(paragraph.text.view());
+        updated.insert(byte, lines.front());
+        paragraph.text.assign(std::string_view(updated));
+        const auto added = Text::GraphemeSegmenter(lines.front()).count();
+        for (auto& section : paragraph.sections) {
+            if (section.start >= position.grapheme) section.start += added;
+            else if (section.start + section.length > position.grapheme) section.length += added;
+        }
+        return {position.paragraph, position.grapheme + added};
+    }
+
+    const TextStyleId style_id = paragraph.style_id;
+    std::string prefix(paragraph.text.view().substr(0, byte));
+    std::string suffix(paragraph.text.view().substr(byte));
+    paragraph.text.assign(std::string_view(prefix + lines.front()));
+    paragraph.sections.clear();
+
+    std::size_t insert_at = position.paragraph + 1;
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        TextParagraph next;
+        next.style_id = style_id;
+        if (i + 1 == lines.size()) {
+            next.text.assign(std::string_view(lines[i] + suffix));
+        }
+        else {
+            next.text.assign(std::string_view(lines[i]));
+        }
+        paragraphs_.insert(paragraphs_.begin() + static_cast<std::ptrdiff_t>(insert_at), std::move(next));
+        ++insert_at;
+    }
+
+    const auto last_index = position.paragraph + lines.size() - 1;
+    const auto cursor_index = Text::GraphemeSegmenter(lines.back()).count();
+    return {last_index, cursor_index};
+}
+
+auto TextDocument::erase(TextPosition first, TextPosition last) -> TextPosition {
+    first = clamp(first);
+    last = clamp(last);
+    if (lessPosition(last, first)) std::swap(first, last);
+    if (first == last) return first;
+
+    auto& start = paragraphs_[first.paragraph];
+    const auto start_byte = byteAtGrapheme(start.text.view(), first.grapheme);
+    const auto end_byte = byteAtGrapheme(paragraphs_[last.paragraph].text.view(), last.grapheme);
+
+    std::string merged(start.text.view().substr(0, start_byte));
+    merged.append(paragraphs_[last.paragraph].text.view().substr(end_byte));
+    start.text.assign(std::string_view(merged));
+    start.sections.clear();
+
+    paragraphs_.erase(
+        paragraphs_.begin() + static_cast<std::ptrdiff_t>(first.paragraph + 1),
+        paragraphs_.begin() + static_cast<std::ptrdiff_t>(last.paragraph + 1)
+    );
+    return {first.paragraph, Text::GraphemeSegmenter(start.text.view().substr(0, start_byte)).count()};
+}
+
+auto TextDocument::applySectionStyle(TextPosition first, TextPosition last, const TextSectionStyle& style) -> bool {
+    first = clamp(first);
+    last = clamp(last);
+    if (lessPosition(last, first)) std::swap(first, last);
+    if (first == last) return false;
+
+    if (first.paragraph != last.paragraph) {
+        // Styling across paragraph boundaries is intentionally applied paragraph-by-paragraph.
+        for (std::size_t p = first.paragraph; p <= last.paragraph; ++p) {
+            const auto begin = p == first.paragraph ? first.grapheme : 0;
+            const auto end = p == last.paragraph ? last.grapheme : graphemeCount(p);
+            if (end > begin) paragraphs_[p].sections.push_back({begin, end - begin, style});
+            normalizeSections(paragraphs_[p]);
+        }
+        return true;
+    }
+
+    paragraphs_[first.paragraph].sections.push_back({
+        first.grapheme, last.grapheme - first.grapheme, style
+    });
+    normalizeSections(paragraphs_[first.paragraph]);
+    return true;
+}
+
+TextEditor::TextEditor() = default;
+
+void TextEditor::setClipboard(ClipboardRead read, ClipboardWrite write) {
+    clipboard_read_ = std::move(read);
+    clipboard_write_ = std::move(write);
+}
+
+void TextEditor::setCursor(TextPosition position, bool extend_selection) {
+    position = document_.clamp(position);
+    if (extend_selection) {
+        if (!selection_) selection_ = TextSelection{cursor_, position};
+        else selection_->focus = position;
+    } else {
+        selection_.reset();
+    }
+    cursor_ = position;
+}
+
+void TextEditor::selectAll() {
+    const auto& paragraphs = document_.paragraphs();
+    if (paragraphs.empty()) return;
+    selection_ = TextSelection{{0, 0}, {paragraphs.size() - 1, document_.graphemeCount(paragraphs.size() - 1)}};
+    cursor_ = selection_->focus;
+}
+
+void TextEditor::clearSelection() { selection_.reset(); }
+
+auto TextEditor::orderedSelection() const -> std::optional<std::pair<TextPosition, TextPosition>> {
+    if (!selection_ || selection_->empty()) return std::nullopt;
+    auto a = selection_->anchor;
+    auto b = selection_->focus;
+    if (lessPosition(b, a)) std::swap(a, b);
+    return std::pair{a, b};
+}
+
+void TextEditor::replaceSelection(std::string_view utf8) {
+    if (const auto range = orderedSelection()) cursor_ = document_.erase(range->first, range->second);
+    cursor_ = document_.insert(cursor_, utf8);
+    selection_.reset();
+}
+
+void TextEditor::insertText(std::string_view utf8) { replaceSelection(utf8); }
+
+void TextEditor::backspace() {
+    if (orderedSelection()) { deleteSelection(); return; }
+    if (cursor_.grapheme > 0) {
+        auto previous = cursor_;
+        --previous.grapheme;
+        cursor_ = document_.erase(previous, cursor_);
+    } else if (cursor_.paragraph > 0) {
+        auto previous = TextPosition{cursor_.paragraph - 1, document_.graphemeCount(cursor_.paragraph - 1)};
+        cursor_ = document_.erase(previous, cursor_);
+    }
+}
+
+void TextEditor::deleteForward() {
+    if (orderedSelection()) { deleteSelection(); return; }
+    const auto count = document_.graphemeCount(cursor_.paragraph);
+    if (cursor_.grapheme < count) {
+        auto next = cursor_;
+        ++next.grapheme;
+        cursor_ = document_.erase(cursor_, next);
+    } else if (cursor_.paragraph + 1 < document_.paragraphCount()) {
+        cursor_ = document_.erase(cursor_, {cursor_.paragraph + 1, 0});
+    }
+}
+
+void TextEditor::deleteSelection() {
+    if (const auto range = orderedSelection()) cursor_ = document_.erase(range->first, range->second);
+    selection_.reset();
+}
+
+void TextEditor::copy() {
+    const auto range = orderedSelection();
+    if (!range || !clipboard_write_) return;
+    const auto& ps = document_.paragraphs();
+    std::string text;
+    for (std::size_t p = range->first.paragraph; p <= range->second.paragraph; ++p) {
+        if (p != range->first.paragraph) text.push_back('\n');
+        const auto begin = p == range->first.paragraph ? range->first.grapheme : 0;
+        const auto end = p == range->second.paragraph ? range->second.grapheme : document_.graphemeCount(p);
+        const auto view = ps[p].text.view();
+        text.append(view.substr(TextDocument::byteAtGrapheme(view, begin),
+                                TextDocument::byteAtGrapheme(view, end) - TextDocument::byteAtGrapheme(view, begin)));
+    }
+    clipboard_write_(text);
+}
+
+void TextEditor::cut() { copy(); deleteSelection(); }
+
+void TextEditor::paste() {
+    if (clipboard_read_) {
+        const auto text = clipboard_read_();
+        insertText(text);
+    }
+}
+
+auto TextEditor::setParagraphStyle(TextStyleId style_id) -> bool {
+    const auto paragraph = cursor_.paragraph;
+    return document_.setParagraphStyle(paragraph, style_id);
+}
+
+auto TextEditor::applySectionStyle(const TextSectionStyle& style) -> bool {
+    const auto range = orderedSelection();
+    if (!range) return false;
+    return document_.applySectionStyle(range->first, range->second, style);
+}
+
+} // namespace Grain

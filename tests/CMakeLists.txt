@@ -31,6 +31,7 @@ add_executable(
 
         Text/GlyphEncodingTests.cpp
         Text/GraphemeSegmenterTests.cpp
+        Text/TextEditorTests.cpp
 
         Input/InputTests.cpp
         DSP/FFTTests.cpp
