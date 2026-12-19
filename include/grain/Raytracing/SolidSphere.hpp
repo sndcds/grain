@@ -1,15 +1,17 @@
 
 #pragma once
 
-#include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/SolidGeometry.hpp>
 
 #include <cmath>
+#include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class SolidSphere final : public Geometry<T> {
+class SolidSphere final : public SolidGeometry<T> {
 public:
     SolidSphere(const Vec3<T>& center, T radius)
         : center_(center),
@@ -93,6 +95,19 @@ public:
         );
 
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const Vec3<T> q = point - center_;
+        return static_cast<T>(std::sqrt(q.dot(q))) - radius_;
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return (T{4} / T{3}) * std::numbers::pi_v<T> *
+               radius_ * radius_ * radius_;
     }
 
 private:

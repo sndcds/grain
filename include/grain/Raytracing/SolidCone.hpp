@@ -1,17 +1,18 @@
 
 #pragma once
 
-#include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/SolidGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class SolidCone final : public Geometry<T> {
+class SolidCone final : public SolidGeometry<T> {
 public:
     //--------------------------------------------------------------------------
     // Construction
@@ -311,6 +312,24 @@ public:
         return true;
     }
 
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        // The cone is based at y=0 and its apex is at y=height_.
+        // This max-of-boundaries form has the exact inside/outside sign;
+        // it is a conservative distance estimate near the circular rim.
+        const T radial = static_cast<T>(std::hypot(point.x, point.z));
+        const T side = radial - radius_ * (T{1} - point.y / height_);
+        const T bottom = -point.y;
+        const T top = point.y - height_;
+        return std::max({side, bottom, top});
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return std::numbers::pi_v<T> * radius_ * radius_ * height_ / T{3};
+    }
 
 private:
     //--------------------------------------------------------------------------

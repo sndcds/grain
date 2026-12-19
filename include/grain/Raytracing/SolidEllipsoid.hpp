@@ -1,17 +1,18 @@
 
 #pragma once
 
-#include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/SolidGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class SolidEllipsoid final : public Geometry<T> {
+class SolidEllipsoid final : public SolidGeometry<T> {
 public:
     //--------------------------------------------------------------------------
     // Construction
@@ -182,6 +183,32 @@ public:
         return true;
     }
 
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const Vec3<T> q = point - center_;
+        const Vec3<T> scaled{
+            q.x / radii_.x, q.y / radii_.y, q.z / radii_.z
+        };
+        const Vec3<T> gradient_scaled{
+            q.x / (radii_.x * radii_.x),
+            q.y / (radii_.y * radii_.y),
+            q.z / (radii_.z * radii_.z)
+        };
+        const T k0 = static_cast<T>(std::sqrt(scaled.dot(scaled)));
+        const T k1 = static_cast<T>(std::sqrt(gradient_scaled.dot(gradient_scaled)));
+        if (k1 <= std::numeric_limits<T>::epsilon()) {
+            return -std::min({radii_.x, radii_.y, radii_.z});
+        }
+        return k0 * (k0 - T{1}) / k1;
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return (T{4} / T{3}) * std::numbers::pi_v<T> *
+               radii_.x * radii_.y * radii_.z;
+    }
 
 private:
     //--------------------------------------------------------------------------

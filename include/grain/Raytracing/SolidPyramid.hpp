@@ -1,5 +1,6 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
 
 #include <algorithm>
@@ -10,7 +11,7 @@ namespace Grain::Raytracing {
 // Closed square pyramid. Square base lies in XZ at y=-height/2;
 // apex is at y=+height/2.
 template <ScalarType T>
-class SolidPyramid final : public Geometry<T> {
+class SolidPyramid final : public SolidGeometry<T> {
 public:
     SolidPyramid(const Vec3<T>& center, T base_width, T height)
         : center_(center), base_width_(base_width), height_(height) {
@@ -57,6 +58,28 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const T half_base = base_width_ / T{2};
+        const T half_h = height_ / T{2};
+        const T norm = static_cast<T>(std::sqrt(
+            height_ * height_ + half_base * half_base
+        ));
+        const Vec3<T> q = point - center_;
+        const T bottom = -q.y - half_h;
+        const T x_plus = (height_ * q.x + half_base * q.y - half_base * half_h) / norm;
+        const T x_minus = (-height_ * q.x + half_base * q.y - half_base * half_h) / norm;
+        const T z_plus = (height_ * q.z + half_base * q.y - half_base * half_h) / norm;
+        const T z_minus = (-height_ * q.z + half_base * q.y - half_base * half_h) / norm;
+        return std::max({bottom, x_plus, x_minus, z_plus, z_minus});
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return base_width_ * base_width_ * height_ / T{3};
     }
 
 private:

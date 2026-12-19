@@ -1,9 +1,11 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
 
 #include <algorithm>
 #include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
@@ -11,7 +13,7 @@ namespace Grain::Raytracing {
 // Oriented box with half-extents and Euler rotation in degrees.
 // Rotation order is X, then Y, then Z. The local box is centered at origin.
 template <ScalarType T>
-class SolidOrientedBox final : public Geometry<T> {
+class SolidOrientedBox final : public SolidGeometry<T> {
 public:
     SolidOrientedBox(
         const Vec3<T>& center,
@@ -84,6 +86,27 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, world_normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const Vec3<T> p = toLocal(point - center_);
+        const Vec3<T> q{
+            std::abs(p.x) - half_extents_.x,
+            std::abs(p.y) - half_extents_.y,
+            std::abs(p.z) - half_extents_.z
+        };
+        const Vec3<T> outside{
+            std::max(q.x, T{}), std::max(q.y, T{}), std::max(q.z, T{})
+        };
+        return static_cast<T>(std::sqrt(outside.dot(outside))) +
+               std::min(std::max({q.x, q.y, q.z}), T{});
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return T{8} * half_extents_.x * half_extents_.y * half_extents_.z;
     }
 
 private:

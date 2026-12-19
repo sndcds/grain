@@ -1,5 +1,6 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
 
 #include <algorithm>
@@ -11,7 +12,7 @@ namespace Grain::Raytracing {
 // in XY: vertical back at x=-width/2, bottom at y=-height/2, and a sloping
 // face rising to the front top edge. It is extruded along Z by depth.
 template <ScalarType T>
-class SolidWedge final : public Geometry<T> {
+class SolidWedge final : public SolidGeometry<T> {
 public:
     SolidWedge(const Vec3<T>& center, T width, T height, T depth)
         : center_(center), width_(width), height_(height), depth_(depth) {
@@ -57,6 +58,28 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const T hw = width_ / T{2};
+        const T hh = height_ / T{2};
+        const T hd = depth_ / T{2};
+        const T slope_norm = static_cast<T>(
+            std::sqrt(width_ * width_ + height_ * height_)
+        );
+        const Vec3<T> q = point - center_;
+        const T left = -q.x - hw;
+        const T bottom = -q.y - hh;
+        const T slope = (height_ * q.x + width_ * q.y) / slope_norm;
+        const T extrusion = std::abs(q.z) - hd;
+        return std::max({left, bottom, slope, extrusion});
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return width_ * height_ * depth_ / T{2};
     }
 
 private:

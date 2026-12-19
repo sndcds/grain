@@ -1,8 +1,11 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
 
 #include <cmath>
+#include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
@@ -10,7 +13,7 @@ namespace Grain::Raytracing {
 // Ring torus around local Y. major_radius must be greater than minor_radius
 // so this represents a ring torus rather than a spindle or self-intersecting torus.
 template <ScalarType T>
-class SolidTorus final : public Geometry<T> {
+class SolidTorus final : public SolidGeometry<T> {
 public:
     SolidTorus(const Vec3<T>& center, T major_radius, T minor_radius)
         : center_(center), major_radius_(major_radius), minor_radius_(minor_radius) {
@@ -50,6 +53,20 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const Vec3<T> q = point - center_;
+        const T radial = static_cast<T>(std::hypot(q.x, q.z)) - major_radius_;
+        return static_cast<T>(std::hypot(radial, q.y)) - minor_radius_;
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return T{2} * std::numbers::pi_v<T> * std::numbers::pi_v<T> *
+               major_radius_ * minor_radius_ * minor_radius_;
     }
 
 private:

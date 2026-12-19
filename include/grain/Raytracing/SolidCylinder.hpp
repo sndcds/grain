@@ -1,17 +1,18 @@
 
 #pragma once
 
-#include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/SolidGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <limits>
 #include <stdexcept>
 
 namespace Grain::Raytracing {
 
 template <ScalarType T>
-class SolidCylinder final : public Geometry<T> {
+class SolidCylinder final : public SolidGeometry<T> {
 public:
     //--------------------------------------------------------------------------
     // Construction
@@ -279,6 +280,22 @@ public:
         return true;
     }
 
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const T radial = static_cast<T>(std::hypot(point.x, point.z)) - radius_;
+        const T vertical = std::abs(point.y) - half_height_;
+        const T ox = std::max(radial, T{});
+        const T oy = std::max(vertical, T{});
+        return static_cast<T>(std::hypot(ox, oy)) +
+               std::min(std::max(radial, vertical), T{});
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return std::numbers::pi_v<T> * radius_ * radius_ * height_;
+    }
 
 private:
     //--------------------------------------------------------------------------

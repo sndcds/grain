@@ -105,7 +105,7 @@ auto main() -> int {
     }
 
     {
-        auto box = std::make_shared<SolidBox>(
+        auto box = std::make_shared<SolidBox<double>>(
             Vec3d{-12.0, 0.0, -1.0},
             Vec3d{-8.0, 4.0, 1.0}
         );

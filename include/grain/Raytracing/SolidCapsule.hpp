@@ -1,6 +1,9 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
+
+#include <numbers>
 
 #include <algorithm>
 #include <stdexcept>
@@ -10,7 +13,7 @@ namespace Grain::Raytracing {
 // Capsule aligned to local Y. The two hemispherical ends are centered at
 // y = +/- half_segment_length; total height is segment_length + 2 * radius.
 template <ScalarType T>
-class SolidCapsule final : public Geometry<T> {
+class SolidCapsule final : public SolidGeometry<T> {
 public:
     SolidCapsule(const Vec3<T>& center, T radius, T segment_length)
         : center_(center), radius_(radius), segment_length_(segment_length) {
@@ -54,6 +57,25 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const T half_segment = segment_length_ / T{2};
+        const Vec3<T> q = point - center_;
+        const T y = std::clamp(q.y, -half_segment, half_segment);
+        const Vec3<T> d{q.x, q.y - y, q.z};
+        return static_cast<T>(std::sqrt(d.dot(d))) - radius_;
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        const T sphere_volume = (T{4} / T{3}) * std::numbers::pi_v<T> *
+                                radius_ * radius_ * radius_;
+        const T cylinder_volume = std::numbers::pi_v<T> *
+                                  radius_ * radius_ * segment_length_;
+        return sphere_volume + cylinder_volume;
     }
 
 private:

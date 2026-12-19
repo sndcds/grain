@@ -1,5 +1,6 @@
 #pragma once
 
+#include <grain/Raytracing/SolidGeometry.hpp>
 #include <grain/Raytracing/SolidSdf.hpp>
 
 #include <algorithm>
@@ -11,7 +12,7 @@ namespace Grain::Raytracing {
 // lies in XY, has its base at y=-height/2 and apex at y=+height/2;
 // the prism is extruded along Z by depth.
 template <ScalarType T>
-class SolidTriangularPrism final : public Geometry<T> {
+class SolidTriangularPrism final : public SolidGeometry<T> {
 public:
     SolidTriangularPrism(const Vec3<T>& center, T width, T height, T depth)
         : center_(center), width_(width), height_(height), depth_(depth) {
@@ -66,6 +67,29 @@ public:
         intersection.position = ray.at(t);
         intersection.setFaceNormal(ray.direction, normal);
         return true;
+    }
+
+
+    [[nodiscard]]
+    auto signedDistance(const Vec3<T>& point) const -> T override {
+        const T half_w = width_ / T{2};
+        const T half_h = height_ / T{2};
+        const T half_d = depth_ / T{2};
+        const Vec3<T> q = point - center_;
+        const T base = -q.y - half_h;
+        const T slope_norm = static_cast<T>(
+            std::sqrt(height_ * height_ + half_w * half_w)
+        );
+        const T left = (height_ * q.x - half_w * q.y + half_w * half_h) / slope_norm;
+        const T right = (-height_ * q.x - half_w * q.y + half_w * half_h) / slope_norm;
+        const T triangle = std::max({base, left, right});
+        const T slab = std::abs(q.z) - half_d;
+        return std::max(triangle, slab);
+    }
+
+    [[nodiscard]]
+    auto volume() const -> T override {
+        return width_ * height_ * depth_ / T{2};
     }
 
 private:
