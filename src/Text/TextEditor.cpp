@@ -1,4 +1,4 @@
-#include <grain/UI/TextEditor.hpp>
+#include <grain/Text/TextEditor.hpp>
 
 #include <algorithm>
 #include <stdexcept>
