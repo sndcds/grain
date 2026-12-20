@@ -34,6 +34,7 @@ private:
     Grain::Events::Emitter<>::Connection text_connection_;
     Grain::Events::Emitter<>::Connection obj_connection_;
     Grain::Events::Emitter<>::Connection tree_connection_;
+    Grain::Events::Emitter<>::Connection text_editor_connection_;
     Grain::Events::Emitter<>::Connection zoom_in_connection_;
     Grain::Events::Emitter<>::Connection zoom_out_connection_;
     Grain::Events::Emitter<>::Connection zoom_reset_connection_;

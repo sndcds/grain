@@ -6,7 +6,10 @@ This is a refactored version of the Grain `ViewportDemo`.
 
 - **Triangle**: vector drawing example.
 - **Text**: draws 1,000 lines of text, clipping work to the dirty region.
+- **Text Editor**: interactive `TextEditorView` with grapheme-aware editing, selection, wrapping, undo/redo and viewport scrolling.
 - **OBJ**: selectable placeholder for a future OBJ loader and renderer.
+
+The Text Editor mode hosts a real `TextEditorView` as a child component of `DemoContentView`, so normal component focus and keyboard event routing remain active.
 
 Each mode implements `Grain::DemoMode`, which provides:
 

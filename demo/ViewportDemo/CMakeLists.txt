@@ -5,6 +5,7 @@ add_executable(
     Modes/DemoContentView.cpp
     Modes/TriangleMode.cpp
     Modes/TextMode.cpp
+    Modes/TextEditorMode.cpp
     Modes/ObjMode.cpp
     Modes/TreeMode.cpp
 )

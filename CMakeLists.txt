@@ -284,6 +284,7 @@ target_sources(
         src/String/Character.cpp
 
         src/Text/TextWordLayout.cpp
+        src/Text/TextEditor.cpp
         src/Text/GlyphDictionary.cpp
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp
@@ -340,7 +341,7 @@ target_sources(
         src/UI/Button.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
-        src/Text/TextEditor.cpp
+        src/UI/TextEditorView.cpp
         src/UI/LayoutEngine.cpp
         src/UI/UIMenuItem.cpp
         src/UI/UIMenuSeparator.cpp
@@ -480,6 +481,8 @@ target_sources(
         include/grain/Text/Font.hpp
         include/grain/Text/FontPath.hpp
         include/grain/Text/TextWordLayout.hpp
+        include/grain/Text/TextEditor.hpp
+        include/grain/Text/TextLayout.hpp
         include/grain/Text/Unicode/GraphemeSegmenter.hpp
         include/grain/Text/Unicode/detail/GraphemeUnicodeData.hpp
 
@@ -512,7 +515,7 @@ target_sources(
         include/grain/UI/Button.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp
-        include/grain/Text/TextEditor.hpp
+        include/grain/UI/TextEditorView.hpp
         include/grain/UI/LayoutEngine.hpp
         include/grain/UI/LayoutResult.hpp
         include/grain/UI/LayoutStyle.hpp

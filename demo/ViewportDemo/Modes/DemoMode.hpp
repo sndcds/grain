@@ -19,6 +19,11 @@ public:
         const Sized& size
     ) = 0;
 
+    [[nodiscard]]
+    virtual auto usesTextEditorView() const -> bool {
+        return false;
+    }
+
     virtual void onMouseEvent(const Event& event) {
         (void)event;
     }

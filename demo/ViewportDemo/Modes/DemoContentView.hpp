@@ -1,6 +1,8 @@
 #pragma once
 
 #include <grain/UI/View.hpp>
+#include <grain/UI/TextEditorView.hpp>
+#include <grain/UI/Viewport.hpp>
 
 #include "DemoMode.hpp"
 
@@ -10,6 +12,9 @@ namespace Grain {
 
 class DemoContentView : public View {
 public:
+    DemoContentView();
+
+    void setViewport(Viewport* viewport);
     void setMode(std::unique_ptr<DemoMode> mode);
 
     [[nodiscard]]
@@ -24,6 +29,8 @@ public:
 
 private:
     std::unique_ptr<DemoMode> mode_;
+    TextEditorView* text_editor_view_ = nullptr;
+    Viewport* viewport_ = nullptr;
 };
 
 } // namespace Grain

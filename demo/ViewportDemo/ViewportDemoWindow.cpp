@@ -8,6 +8,7 @@
 #include "Modes/TextMode.hpp"
 #include "Modes/ObjMode.hpp"
 #include "Modes/TreeMode.hpp"
+#include "Modes/TextEditorMode.hpp"
 
 #include <cmath>
 #include <memory>
@@ -223,6 +224,9 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     auto& tree_button = menu.addChild<Button>("Tree");
     tree_button.setStyle(styles_.componentStyle("menu-item"));
 
+    auto& text_editor_button = menu.addChild<Button>("Text Editor");
+    text_editor_button.setStyle(styles_.componentStyle("menu-item"));
+
     auto& zoom_out = menu.addChild<Button>("-");
     zoom_out.setStyle(styles_.componentStyle("zoom-button"));
 
@@ -263,6 +267,7 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
 
     content_view_ = &viewport.contentView().addChild<DemoContentView>();
     content_view_->setStyle(styles_.viewStyle("content"));
+    content_view_->setViewport(&viewport);
 
     auto& palette = main.addChild<SurfaceView>(
         Color::fromRGBA32(0xECEEF2FF)
@@ -303,6 +308,10 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
         setMode(std::make_unique<TreeMode>(
             "./demo/test-data/tree-extended.json"
         ));
+    });
+
+    text_editor_connection_ = text_editor_button.clicked.connect([this]() {
+        setMode(std::make_unique<TextEditorMode>());
     });
 
     zoom_out_connection_ = zoom_out.clicked.connect([this]() {
