@@ -366,36 +366,41 @@ void TextEditorView::ensureCaretVisible() {
 
 void TextEditorView::onFocusChanged(bool focused) { caret_visible_ = focused; invalidate(); }
 
-auto TextEditorView::handleEvent(const Event& event) -> bool {
-    if (!enabled_ || !editable_) return false;
-    const bool shift = event.hasKeyModifier(KeyModifiers::Shift);
-    const bool command = event.hasKeyModifier(KeyModifiers::Command) || event.hasKeyModifier(KeyModifiers::Super) || event.hasKeyModifier(KeyModifiers::Control);
 
-    if (event.type_ == EventType::MouseButtonDown && event.mouse_button_ == MouseButton::Left) {
-        const Vec2d local_pos{
-            event.mouse_pos_.x - bounds().x,
-            event.mouse_pos_.y - bounds().y
-        };
+auto TextEditorView::handleEvent(const Event& event) -> bool {
+    if (!enabled_ || !editable_) {
+        return false;
+    }
+
+    const bool shift = event.hasKeyModifier(KeyModifiers::Shift);
+    const bool command =
+        event.hasKeyModifier(KeyModifiers::Command) ||
+        event.hasKeyModifier(KeyModifiers::Super) ||
+        event.hasKeyModifier(KeyModifiers::Control);
+
+    // Handle mouse interaction.
+    if (event.type_ == EventType::MouseButtonDown &&
+        event.mouse_button_ == MouseButton::Left) {
+
+        const Vec2d local_pos = toLocalPosition(event.mouse_pos_);
         const auto position = positionAt(local_pos);
-        if (event.mouse_click_count_ >= 2) {
-            editor_->setCursor(position);
-        } else {
-            editor_->setCursor(position, shift);
-        }
+
+        editor_->setCursor(position, shift);
+
         dragging_ = true;
         invalidate();
         return true;
     }
+
     if (event.type_ == EventType::MouseMove && dragging_) {
-        const Vec2d local_pos{
-            event.mouse_pos_.x - bounds().x,
-            event.mouse_pos_.y - bounds().y
-        };
+        const Vec2d local_pos = toLocalPosition(event.mouse_pos_);
 
         editor_->setCursor(positionAt(local_pos), true);
+
         invalidate();
         return true;
     }
+
     if (event.type_ == EventType::MouseButtonUp && dragging_) {
         dragging_ = false;
         return true;
@@ -445,15 +450,7 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         return true;
     }
 
-    // Insert actual text supplied by the platform.
-    if (!event.text_.empty()) {
-        editor_->insertText(event.text_.view());
-        invalidateLayout();
-        ensureCaretVisible();
-        return true;
-    }
-
-    // Handle non-text keys.
+    // Handle navigation and editing keys.
     switch (event.key_) {
     case KeyCode::Left:
         moveHorizontal(-1, shift);
@@ -497,12 +494,37 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         break;
 
     default:
-        return false;
+        // Insert actual text supplied by the platform.
+        if (event.text_.empty()) {
+            return false;
+        }
+
+        editor_->insertText(event.text_.view());
+        break;
     }
 
     invalidateLayout();
     ensureCaretVisible();
     return true;
 }
+
+
+auto TextEditorView::toLocalPosition(
+    const Vec2d& screen_position
+) const -> Vec2d {
+
+    Vec2d content_position = screen_position;
+
+    if (viewport_ != nullptr) {
+        content_position =
+            viewport_->screenToContentPosition(screen_position);
+    }
+
+    return {
+        content_position.x - bounds().x,
+        content_position.y - bounds().y
+    };
+}
+
 
 } // namespace Grain

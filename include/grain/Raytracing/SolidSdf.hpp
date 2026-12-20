@@ -1,16 +1,15 @@
 #pragma once
 
 #include <grain/Raytracing/Geometry.hpp>
+#include <grain/Raytracing/RayMarcher.hpp>
 
-#include <algorithm>
 #include <cmath>
-#include <limits>
+#include <utility>
 
 namespace Grain::Raytracing::Detail {
 
-// Shared numerical intersection support for signed-distance solids.
-// Ray direction is deliberately not normalized: the returned t remains
-// the parameter of the caller's original ray.
+// Compatibility adapter for existing signed-distance geometry classes.
+// New code can use RayMarcher directly and configure its stepping policy.
 template <ScalarType T, typename DistanceFunction>
 [[nodiscard]]
 auto intersectSdf(
@@ -20,76 +19,21 @@ auto intersectSdf(
     T& hit_t,
     Vec3<T>& hit_normal
 ) -> bool {
-    if (!ray.isValid()) {
+    RayMarcher<T> marcher;
+    Intersection<T> intersection;
+
+    if (!marcher.intersect(
+        ray,
+        bounds,
+        std::forward<DistanceFunction>(signed_distance),
+        intersection
+    )) {
         return false;
     }
 
-    T near_t{};
-    T far_t{};
-    if (!bounds.intersects(ray, near_t, far_t)) {
-        return false;
-    }
-
-    const T direction_length = static_cast<T>(std::sqrt(
-        ray.direction.dot(ray.direction)
-    ));
-    if (!(direction_length > T{})) {
-        return false;
-    }
-
-    const T extent_scale = std::max({
-        bounds.extent().x,
-        bounds.extent().y,
-        bounds.extent().z,
-        T{1}
-    });
-    const T epsilon = std::max(
-        std::numeric_limits<T>::epsilon() * extent_scale * T{128},
-        extent_scale * T{1e-5}
-    );
-
-    T t = near_t;
-    constexpr int max_steps = 512;
-
-    for (int step = 0; step < max_steps && t <= far_t; ++step) {
-        const Vec3<T> p = ray.at(t);
-        const T distance = signed_distance(p);
-
-        if (!std::isfinite(distance)) {
-            return false;
-        }
-
-        if (std::abs(distance) <= epsilon) {
-            const T h = std::max(epsilon * T{2}, extent_scale * T{1e-6});
-
-            const Vec3<T> dx{h, T{}, T{}};
-            const Vec3<T> dy{T{}, h, T{}};
-            const Vec3<T> dz{T{}, T{}, h};
-
-            hit_normal = Vec3<T>{
-                signed_distance(p + dx) - signed_distance(p - dx),
-                signed_distance(p + dy) - signed_distance(p - dy),
-                signed_distance(p + dz) - signed_distance(p - dz)
-            };
-
-            if (hit_normal.squaredLength() <= T{}) {
-                return false;
-            }
-
-            hit_normal.normalize();
-            hit_t = t;
-            return true;
-        }
-
-        // A conservative fraction avoids stepping across sharp features.
-        const T step_distance = std::max(
-            std::abs(distance) * T{0.8},
-            epsilon * T{0.25}
-        );
-        t += step_distance / direction_length;
-    }
-
-    return false;
+    hit_t = intersection.distance;
+    hit_normal = intersection.geometric_normal;
+    return true;
 }
 
 template <ScalarType T>

@@ -565,6 +565,7 @@ target_sources(
         include/grain/Raytracing/Material.hpp
         include/grain/Raytracing/PointLight.hpp
         include/grain/Raytracing/Ray.hpp
+        include/grain/Raytracing/RayMarcher.hpp
         include/grain/Raytracing/RayScreen.hpp
         include/grain/Raytracing/Raytracing.hpp
         include/grain/Raytracing/Scene.hpp

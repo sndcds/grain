@@ -936,4 +936,34 @@ void Viewport::onMouseEvent(const Event& event) {
     }
 }
 
+
+//------------------------------------------------------------------------------
+//  Utils
+//------------------------------------------------------------------------------
+
+auto Viewport::screenToContentPosition(
+    const Vec2d& position
+) const -> Vec2d {
+
+    const Rectd& viewport_bounds = bounds();
+
+    return {
+        viewport_bounds.x + ((position.x - viewport_bounds.x) / zoom_),
+        viewport_bounds.y + ((position.y - viewport_bounds.y) / zoom_)
+    };
+}
+
+
+auto Viewport::contentToScreenPosition(
+    const Vec2d& position
+) const -> Vec2d {
+
+    const Rectd& viewport_bounds = bounds();
+
+    return {
+        viewport_bounds.x + ((position.x - viewport_bounds.x) * zoom_),
+        viewport_bounds.y + ((position.y - viewport_bounds.y) * zoom_)
+    };
+}
+
 } // namespace Grain

@@ -16,24 +16,26 @@ DemoContentView::DemoContentView() {
     text_editor_view_ = &addChild<TextEditorView>();
     text_editor_view_->setStyle(editor_style);
     text_editor_view_->setVisible(false);
-    text_editor_view_->editor().insertText(
-        "TextEditorView demo\n\n"
-        "This is the interactive, grapheme-aware text editor component "
-        "inside the ViewportDemo. Click anywhere to place the caret, "
-        "drag to select text, and type to edit.\n\n"
-        "Keyboard shortcuts\n"
-        "• Command/Ctrl + A — select all\n"
-        "• Command/Ctrl + C / X / V — copy, cut and paste\n"
-        "• Command/Ctrl + Z — undo\n"
-        "• Command/Ctrl + Shift + Z or Y — redo\n\n"
-        "Try entering several paragraphs and resizing or scrolling the "
-        "viewport. Automatic line wrapping is enabled.\n\n"
-        "Unicode and grapheme handling\n"
-        "Accented text: café, naïve, Ångström.\n"
-        "Combining sequence: é. Emoji: 👩‍💻  🌍  🧑🏽‍🎨.\n\n"
-        "The editor model keeps cursor and selection positions in grapheme "
-        "clusters rather than UTF-8 bytes.\n"
-    );
+    for (int i = 0; i < 200; i++) {
+        text_editor_view_->editor().insertText(
+            "TextEditorView demo\n\n"
+            "This is the interactive, grapheme-aware text editor component "
+            "inside the ViewportDemo. Click anywhere to place the caret, "
+            "drag to select text, and type to edit.\n\n"
+            "Keyboard shortcuts\n"
+            "• Command/Ctrl + A — select all\n"
+            "• Command/Ctrl + C / X / V — copy, cut and paste\n"
+            "• Command/Ctrl + Z — undo\n"
+            "• Command/Ctrl + Shift + Z or Y — redo\n\n"
+            "Try entering several paragraphs and resizing or scrolling the "
+            "viewport. Automatic line wrapping is enabled.\n\n"
+            "Unicode and grapheme handling\n"
+            "Accented text: café, naïve, Ångström.\n"
+            "Combining sequence: é. Emoji: 👩‍💻  🌍  🧑🏽‍🎨.\n\n"
+            "The editor model keeps cursor and selection positions in grapheme "
+            "clusters rather than UTF-8 bytes.\n"
+        );
+    }
 }
 
 void DemoContentView::setViewport(Viewport* viewport) {

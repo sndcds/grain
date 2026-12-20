@@ -149,8 +149,7 @@ public:
     void layoutSizing() override;
     void layoutGrow() override;
 
-    auto layoutPositioning(const Rectd& bounds)
-        -> LayoutResult& override;
+    auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
 
     //--------------------------------------------------------------------------
@@ -163,6 +162,14 @@ public:
     ) override;
 
     void onMouseEvent(const Event& event) override;
+
+
+    //--------------------------------------------------------------------------
+    //  Utils
+    //--------------------------------------------------------------------------
+
+    [[nodiscard]] auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
+    [[nodiscard]] auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
 
 
 private:

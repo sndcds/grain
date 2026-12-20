@@ -62,6 +62,8 @@ private:
     void moveToLineEdge(bool end, bool extend);
     void invalidateLayout();
 
+    auto toLocalPosition(const Vec2d& screen_position) const -> Vec2d;
+
     TextEditor owned_editor_;
     TextEditor* editor_ = &owned_editor_;
     Viewport* viewport_ = nullptr;
