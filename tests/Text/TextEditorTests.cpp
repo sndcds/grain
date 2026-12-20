@@ -1,4 +1,4 @@
-#include <grain/UI/TextEditor.hpp>
+#include <grain/Text/TextEditor.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
