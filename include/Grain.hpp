@@ -83,6 +83,7 @@
 #include "grain/Text/GlyphDictionary.hpp"
 #include "grain/Text/GlyphEncoder.hpp"
 #include "grain/Text/GlyphDecoder.hpp"
+#include "grain/Text/TextEditor.hpp"
 
 #include "grain/Events/Emitter.hpp"
 
@@ -132,7 +133,7 @@
 #include "grain/UI/Button.hpp"
 #include "grain/UI/Slider.hpp"
 #include "grain/UI/TextField.hpp"
-#include "grain/Text/TextEditor.hpp"
+#include "grain/UI/TextEditorView.hpp"
 #include "grain/UI/LayoutEngine.hpp"
 #include "grain/UI/LayoutResult.hpp"
 #include "grain/UI/LayoutStyle.hpp"
