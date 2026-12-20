@@ -340,7 +340,7 @@ target_sources(
         src/UI/Button.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
-        src/UI/TextEditor.cpp
+        src/Text/TextEditor.cpp
         src/UI/LayoutEngine.cpp
         src/UI/UIMenuItem.cpp
         src/UI/UIMenuSeparator.cpp
@@ -512,7 +512,7 @@ target_sources(
         include/grain/UI/Button.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp
-        include/grain/UI/TextEditor.hpp
+        include/grain/Text/TextEditor.hpp
         include/grain/UI/LayoutEngine.hpp
         include/grain/UI/LayoutResult.hpp
         include/grain/UI/LayoutStyle.hpp
