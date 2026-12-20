@@ -220,12 +220,10 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
                     continue;
                 }
 
-                // First look for a deeper target.
                 if (auto* target = view->hitTest(pos)) {
                     return target;
                 }
 
-                // Otherwise, the View itself is the target.
                 return view;
             }
         }
@@ -239,14 +237,16 @@ void View::drawChildren(
     GraphicContext& gc,
     const Rectd& dirty_rect
 ) {
-    // updateHoveredComponent(hitTest(mousePos()));
-
     gc.clip(dirty_rect);
 
     for (auto& child : children_) {
 
         if (child->type() == UIElementType::Component) {
             auto* component = static_cast<Component*>(child.get());
+
+            if (!component->visible()) {
+                continue;
+            }
 
             if (dirty_rect.intersects(component->bounds())) {
                 component->draw(gc, dirty_rect);

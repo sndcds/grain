@@ -168,9 +168,20 @@ void TextEditorView::updateContentSize() {
 }
 
 void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
+
     ensureLayout(gc);
+
+    gc.save();
+    gc.translate(bounds().x, bounds().y);
+
     gc.setFillColor(background_color_);
-    gc.fillRect(bounds());
+    gc.fillRect({
+        0.0,
+        0.0,
+        bounds().width,
+        bounds().height
+    });
+
     (void)dirty_rect;
     const auto& document = editor_->document();
     const auto range = selectionRange();
@@ -253,6 +264,8 @@ void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
             gc.fillRect({x, line.top + 1.0, 1.5, std::max(1.0, line.height - 2.0)});
         }
     }
+
+    gc.restore();
 }
 
 auto TextEditorView::xForGrapheme(const VisualLine& line, std::size_t grapheme) const -> double {
@@ -359,7 +372,11 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
     const bool command = event.hasKeyModifier(KeyModifiers::Command) || event.hasKeyModifier(KeyModifiers::Super) || event.hasKeyModifier(KeyModifiers::Control);
 
     if (event.type_ == EventType::MouseButtonDown && event.mouse_button_ == MouseButton::Left) {
-        const auto position = positionAt(event.mouse_pos_);
+        const Vec2d local_pos{
+            event.mouse_pos_.x - bounds().x,
+            event.mouse_pos_.y - bounds().y
+        };
+        const auto position = positionAt(local_pos);
         if (event.mouse_click_count_ >= 2) {
             editor_->setCursor(position);
         } else {
@@ -370,7 +387,12 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         return true;
     }
     if (event.type_ == EventType::MouseMove && dragging_) {
-        editor_->setCursor(positionAt(event.mouse_pos_), true);
+        const Vec2d local_pos{
+            event.mouse_pos_.x - bounds().x,
+            event.mouse_pos_.y - bounds().y
+        };
+
+        editor_->setCursor(positionAt(local_pos), true);
         invalidate();
         return true;
     }
@@ -378,31 +400,106 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         dragging_ = false;
         return true;
     }
-    if (event.type_ != EventType::KeyDown) return false;
 
-    switch (event.key_) {
-        case KeyCode::Left: moveHorizontal(-1, shift); break;
-        case KeyCode::Right: moveHorizontal(1, shift); break;
-        case KeyCode::Up: moveVertical(-1, shift); break;
-        case KeyCode::Down: moveVertical(1, shift); break;
-        case KeyCode::Home: moveToLineEdge(false, shift); break;
-        case KeyCode::End: moveToLineEdge(true, shift); break;
-        case KeyCode::Backspace: editor_->backspace(); break;
-        case KeyCode::Delete: editor_->deleteForward(); break;
-        case KeyCode::Enter:
-        case KeyCode::CarriageReturn: editor_->insertText("\n"); break;
-        case KeyCode::Tab: editor_->insertText("\t"); break;
-        case KeyCode::A: if (command) editor_->selectAll(); else return false; break;
-        case KeyCode::C: if (command) editor_->copy(); else return false; break;
-        case KeyCode::X: if (command) editor_->cut(); else return false; break;
-        case KeyCode::V: if (command) editor_->paste(); else return false; break;
-        case KeyCode::Z: if (command) { if (shift) editor_->redo(); else editor_->undo(); } else return false; break;
-        case KeyCode::Y: if (command) editor_->redo(); else return false; break;
-        default:
-            if (!event.text_.empty() && !command) editor_->insertText(event.text_.view());
-            else return false;
-            break;
+    if (event.type_ != EventType::KeyDown) {
+        return false;
     }
+
+    // Handle keyboard shortcuts first.
+    if (command) {
+        switch (event.key_) {
+        case KeyCode::A:
+            editor_->selectAll();
+            break;
+
+        case KeyCode::C:
+            editor_->copy();
+            break;
+
+        case KeyCode::X:
+            editor_->cut();
+            break;
+
+        case KeyCode::V:
+            editor_->paste();
+            break;
+
+        case KeyCode::Z:
+            if (shift) {
+                editor_->redo();
+            } else {
+                editor_->undo();
+            }
+            break;
+
+        case KeyCode::Y:
+            editor_->redo();
+            break;
+
+        default:
+            return false;
+        }
+
+        invalidateLayout();
+        ensureCaretVisible();
+        return true;
+    }
+
+    // Insert actual text supplied by the platform.
+    if (!event.text_.empty()) {
+        editor_->insertText(event.text_.view());
+        invalidateLayout();
+        ensureCaretVisible();
+        return true;
+    }
+
+    // Handle non-text keys.
+    switch (event.key_) {
+    case KeyCode::Left:
+        moveHorizontal(-1, shift);
+        break;
+
+    case KeyCode::Right:
+        moveHorizontal(1, shift);
+        break;
+
+    case KeyCode::Up:
+        moveVertical(-1, shift);
+        break;
+
+    case KeyCode::Down:
+        moveVertical(1, shift);
+        break;
+
+    case KeyCode::Home:
+        moveToLineEdge(false, shift);
+        break;
+
+    case KeyCode::End:
+        moveToLineEdge(true, shift);
+        break;
+
+    case KeyCode::Backspace:
+        editor_->backspace();
+        break;
+
+    case KeyCode::Delete:
+        editor_->deleteForward();
+        break;
+
+    case KeyCode::Enter:
+    case KeyCode::CarriageReturn:
+        editor_->insertText("\n");
+        break;
+
+    case KeyCode::Tab:
+        editor_->insertText("\t");
+        break;
+
+    default:
+        return false;
+    }
+
     invalidateLayout();
     ensureCaretVisible();
     return true;
