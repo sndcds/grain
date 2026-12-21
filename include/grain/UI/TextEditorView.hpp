@@ -10,7 +10,9 @@
 
 namespace Grain {
 
-/** A multiline, grapheme-aware visual editor for a TextEditor model. */
+/**
+ * A multiline, grapheme-aware visual editor for a TextEditor model.
+ */
 class TextEditorView : public Component {
 public:
     explicit TextEditorView();

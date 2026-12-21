@@ -80,6 +80,7 @@ add_executable(
         Synth/LadderFilterNodeTests.cpp
 
         Raytracing/BSDFTests.cpp
+        Raytracing/GeometrySceneTests.cpp
 )
 
 target_link_libraries(

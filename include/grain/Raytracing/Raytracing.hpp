@@ -3,7 +3,8 @@
 #include <grain/Raytracing/Ray.hpp>
 #include <grain/Raytracing/Intersection.hpp>
 #include <grain/Raytracing/Geometry.hpp>
-#include <grain/Raytracing/RayMarcher.hpp>
+#include <grain/Raytracing/SdfGeometry.hpp>
+#include <grain/Raytracing/SdfGroup.hpp>
 #include <grain/Raytracing/SolidSphere.hpp>
 #include <grain/Raytracing/TriangleMesh.hpp>
 #include <grain/Raytracing/BezierPatch.hpp>

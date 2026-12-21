@@ -110,11 +110,37 @@ public:
     }
 
 private:
-    [[nodiscard]]
-    auto toLocal(const Vec3<T>& point) const -> Vec3<T> {
-        const Vec3<T> rotated = Detail::rotateEuler(
-            point - translation_, -rotation_radians_
-        );
+    [[nodiscard]] auto toLocal(const Vec3<T>& point) const -> Vec3<T> {
+        const Vec3<T> p = point - translation_;
+
+        const T cx = std::cos(rotation_radians_.x);
+        const T sx = std::sin(rotation_radians_.x);
+        const T cy = std::cos(rotation_radians_.y);
+        const T sy = std::sin(rotation_radians_.y);
+        const T cz = std::cos(rotation_radians_.z);
+        const T sz = std::sin(rotation_radians_.z);
+
+        // Inverse Z rotation.
+        const Vec3<T> z_rotated{
+            cz * p.x + sz * p.y,
+            -sz * p.x + cz * p.y,
+            p.z
+        };
+
+        // Inverse Y rotation.
+        const Vec3<T> y_rotated{
+            cy * z_rotated.x - sy * z_rotated.z,
+            z_rotated.y,
+            sy * z_rotated.x + cy * z_rotated.z
+        };
+
+        // Inverse X rotation.
+        const Vec3<T> rotated{
+            y_rotated.x,
+            cx * y_rotated.y + sx * y_rotated.z,
+            -sx * y_rotated.y + cx * y_rotated.z
+        };
+
         return {
             rotated.x / scale_.x,
             rotated.y / scale_.y,
@@ -122,8 +148,7 @@ private:
         };
     }
 
-    [[nodiscard]]
-    auto calculateBounds() const -> Bounds3<T> {
+    [[nodiscard]] auto calculateBounds() const -> Bounds3<T> {
         const Bounds3<T> child_bounds = child_->bounds();
         Bounds3<T> result;
         if (!child_bounds.isValid()) {

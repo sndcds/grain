@@ -1,10 +1,10 @@
 add_executable(
-        raytracing_marcher_demo
-        RaytracingMarcherDemo.cpp
+        raytracing_mixed_scene_demo
+        RaytracingMixedSceneDemo.cpp
 )
 
 target_link_libraries(
-        raytracing_marcher_demo
+        raytracing_mixed_scene_demo
         PRIVATE
         Grain
 )

@@ -561,11 +561,11 @@ target_sources(
         include/grain/Raytracing/BVHAcceleration.hpp
         include/grain/Raytracing/Camera.hpp
         include/grain/Raytracing/Geometry.hpp
+        include/grain/Raytracing/SdfGeometry.hpp
         include/grain/Raytracing/Intersection.hpp
         include/grain/Raytracing/Material.hpp
         include/grain/Raytracing/PointLight.hpp
         include/grain/Raytracing/Ray.hpp
-        include/grain/Raytracing/RayMarcher.hpp
         include/grain/Raytracing/RayScreen.hpp
         include/grain/Raytracing/Raytracing.hpp
         include/grain/Raytracing/Scene.hpp

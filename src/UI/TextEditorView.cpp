@@ -16,9 +16,11 @@ auto before(const TextPosition& a, const TextPosition& b) -> bool {
         (a.paragraph == b.paragraph && a.grapheme < b.grapheme);
 }
 
+
 auto codePointCount(std::string_view text) -> int32_t {
     return static_cast<int32_t>(String(text).length());
 }
+
 
 auto fontFor(const TextParagraphStyle& style) -> Font {
     return Font(style.font_name, std::max(1.0f, style.font_size));
@@ -26,21 +28,35 @@ auto fontFor(const TextParagraphStyle& style) -> Font {
 
 } // namespace
 
-TextEditorView::TextEditorView() : TextEditorView(owned_editor_) {}
 
-TextEditorView::TextEditorView(TextEditor& editor) : Component(), editor_(&editor) {
+TextEditorView::TextEditorView()
+    : TextEditorView(owned_editor_)
+{
+}
+
+
+TextEditorView::TextEditorView(TextEditor& editor)
+    : Component(), editor_(&editor)
+{
     static const LayoutComponentStyle default_style{};
     setStyle(default_style);
     can_get_focus_ = true;
     editable_ = true;
 }
 
+
 void TextEditorView::setEditor(TextEditor& editor) {
     editor_ = &editor;
     invalidateLayout();
 }
 
-void TextEditorView::setPadding(double left, double top, double right, double bottom) {
+
+void TextEditorView::setPadding(
+    double left,
+    double top,
+    double right,
+    double bottom)
+{
     padding_left_ = std::max(0.0, left);
     padding_top_ = std::max(0.0, top);
     padding_right_ = std::max(0.0, right);
@@ -54,23 +70,45 @@ void TextEditorView::setWrapLines(bool wrap) {
     invalidateLayout();
 }
 
-void TextEditorView::setCaretColor(const Color& color) { caret_color_ = color; invalidate(); }
-void TextEditorView::setSelectionColor(const Color& color) { selection_color_ = color; invalidate(); }
-void TextEditorView::setBackgroundColor(const Color& color) { background_color_ = color; invalidate(); }
+
+void TextEditorView::setCaretColor(const Color& color) {
+    caret_color_ = color; invalidate();
+}
+
+
+void TextEditorView::setSelectionColor(const Color& color) {
+    selection_color_ = color; invalidate();
+}
+
+
+void TextEditorView::setBackgroundColor(const Color& color) {
+    background_color_ = color; invalidate();
+}
+
 
 void TextEditorView::invalidateLayout() {
     layout_valid_ = false;
     invalidate();
 }
 
+
 void TextEditorView::layoutSizing() {
-    layout_result_.intrinsic_size = {preferred_width_, preferred_height_, 0.0, 0.0};
+    layout_result_.intrinsic_size = {
+        preferred_width_,
+        preferred_height_,
+        0.0,
+        0.0
+    };
 }
 
+
 void TextEditorView::layoutPreferredSizing() {
-    layout_result_.preferred_size.width = preferred_width_ + padding_left_ + padding_right_;
-    layout_result_.preferred_size.height = preferred_height_ + padding_top_ + padding_bottom_;
+    layout_result_.preferred_size.width =
+        preferred_width_ + padding_left_ + padding_right_;
+    layout_result_.preferred_size.height =
+        preferred_height_ + padding_top_ + padding_bottom_;
 }
+
 
 auto TextEditorView::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     Component::layoutPositioning(bounds);
@@ -78,12 +116,16 @@ auto TextEditorView::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     return layout_result_;
 }
 
+
 void TextEditorView::rebuildLayout(GraphicContext& gc) {
     lines_.clear();
+
     const auto& document = editor_->document();
     double y = padding_top_;
     double widest_line = 0.0;
-    const bool should_wrap = wrap_lines_ && editor_->lineBreakMode() == TextLineBreakMode::Automatic;
+    const bool should_wrap =
+        wrap_lines_ &&
+        editor_->lineBreakMode() == TextLineBreakMode::Automatic;
 
     for (std::size_t p = 0; p < document.paragraphCount(); ++p) {
         const auto& paragraph = document.paragraphs()[p];
@@ -159,13 +201,16 @@ void TextEditorView::rebuildLayout(GraphicContext& gc) {
     updateContentSize();
 }
 
+
 void TextEditorView::ensureLayout(GraphicContext& gc) {
     if (!layout_valid_) rebuildLayout(gc);
 }
 
+
 void TextEditorView::updateContentSize() {
     if (viewport_) viewport_->setContentSize({std::max(bounds().width, content_width_), content_height_});
 }
+
 
 void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
@@ -268,6 +313,7 @@ void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     gc.restore();
 }
 
+
 auto TextEditorView::xForGrapheme(const VisualLine& line, std::size_t grapheme) const -> double {
     if (!line.layout || grapheme <= line.begin) return 0.0;
     const auto& paragraph = editor_->document().paragraphs()[line.paragraph];
@@ -277,6 +323,7 @@ auto TextEditorView::xForGrapheme(const VisualLine& line, std::size_t grapheme) 
     const auto text = paragraph.text.view().substr(byte_a, byte_b - byte_a);
     return line.layout->offsetForIndex(codePointCount(text));
 }
+
 
 auto TextEditorView::lineForPosition(TextPosition position) const -> std::size_t {
     for (std::size_t i = 0; i < lines_.size(); ++i) {
@@ -288,6 +335,7 @@ auto TextEditorView::lineForPosition(TextPosition position) const -> std::size_t
     }
     return lines_.empty() ? 0 : lines_.size() - 1;
 }
+
 
 auto TextEditorView::positionAt(const Vec2d& point) const -> TextPosition {
     if (lines_.empty()) return {};
@@ -308,6 +356,7 @@ auto TextEditorView::positionAt(const Vec2d& point) const -> TextPosition {
     return {line.paragraph, best};
 }
 
+
 auto TextEditorView::selectionRange() const -> std::optional<std::pair<TextPosition, TextPosition>> {
     if (!editor_->selection() || editor_->selection()->empty()) return std::nullopt;
     auto a = editor_->selection()->anchor;
@@ -315,6 +364,7 @@ auto TextEditorView::selectionRange() const -> std::optional<std::pair<TextPosit
     if (before(b, a)) std::swap(a, b);
     return std::pair{a, b};
 }
+
 
 void TextEditorView::moveHorizontal(int direction, bool extend) {
     auto position = editor_->cursor();
@@ -332,6 +382,7 @@ void TextEditorView::moveHorizontal(int direction, bool extend) {
     editor_->setCursor(position, extend);
 }
 
+
 void TextEditorView::moveVertical(int direction, bool extend) {
     if (lines_.empty()) return;
     const auto current = lineForPosition(editor_->cursor());
@@ -341,11 +392,13 @@ void TextEditorView::moveVertical(int direction, bool extend) {
     editor_->setCursor(positionAt({x, lines_[target].top + lines_[target].height * 0.5}), extend);
 }
 
+
 void TextEditorView::moveToLineEdge(bool end, bool extend) {
     if (lines_.empty()) return;
     const auto& line = lines_[lineForPosition(editor_->cursor())];
     editor_->setCursor({line.paragraph, end ? line.end : line.begin}, extend);
 }
+
 
 void TextEditorView::ensureCaretVisible() {
     if (!viewport_ || lines_.empty()) return;
@@ -364,7 +417,10 @@ void TextEditorView::ensureCaretVisible() {
     viewport_->setScrollPosition(next);
 }
 
-void TextEditorView::onFocusChanged(bool focused) { caret_visible_ = focused; invalidate(); }
+
+void TextEditorView::onFocusChanged(bool focused) {
+    caret_visible_ = focused; invalidate();
+}
 
 
 auto TextEditorView::handleEvent(const Event& event) -> bool {
