@@ -1,6 +1,6 @@
-
 #include <grain/Text/TextDocument.hpp>
 
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -8,6 +8,8 @@ namespace Grain::Text {
 
 TextDocument::TextDocument()
     : dictionary_(std::make_shared<GlyphDictionary>()) {
+
+    paragraph_styles_.emplace_back();
     paragraphs_.emplace_back(dictionary_);
 }
 
@@ -267,6 +269,56 @@ void TextDocument::ensureValidStructure() {
     if (paragraphs_.empty()) {
         paragraphs_.emplace_back(dictionary_);
     }
+}
+
+auto TextDocument::paragraphStyleCount() const noexcept -> std::size_t {
+    return paragraph_styles_.size();
+}
+
+auto TextDocument::paragraphStyle(
+    ParagraphStyleId style_id
+) const -> const ParagraphStyle* {
+
+    if (style_id >= paragraph_styles_.size()) {
+        return nullptr;
+    }
+
+    return &paragraph_styles_[style_id];
+}
+
+auto TextDocument::addParagraphStyle(
+    const ParagraphStyle& style
+) -> ParagraphStyleId {
+
+    if (paragraph_styles_.size() >=
+        std::numeric_limits<ParagraphStyleId>::max()) {
+        throw std::length_error("Too many paragraph styles");
+        }
+
+    const auto style_id =
+        static_cast<ParagraphStyleId>(paragraph_styles_.size());
+
+    paragraph_styles_.push_back(style);
+
+    return style_id;
+}
+
+auto TextDocument::setParagraphStyle(
+    std::size_t paragraph_index,
+    ParagraphStyleId style_id
+) -> bool {
+
+    if (paragraph_index >= paragraphs_.size()) {
+        return false;
+    }
+
+    if (style_id >= paragraph_styles_.size()) {
+        return false;
+    }
+
+    paragraphs_[paragraph_index].setStyleId(style_id);
+
+    return true;
 }
 
 } // namespace Grain::Text

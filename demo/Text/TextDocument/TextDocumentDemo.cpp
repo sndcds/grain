@@ -48,14 +48,97 @@ auto main(int argc, char* argv[]) -> int {
     TextDocument document;
     document.assign(source_text);
 
+    // --------------------------------------------------------
+    // Define paragraph styles.
+    // --------------------------------------------------------
+
+    ParagraphStyle title_style;
+    title_style.font_family = "Arial";
+    title_style.font_size = 32.0;
+    title_style.alignment = TextAlignment::Center;
+    title_style.space_before = 12.0;
+    title_style.space_after = 24.0;
+
+    const auto title_style_id =
+        document.addParagraphStyle(title_style);
+
+    ParagraphStyle heading_style;
+    heading_style.font_family = "Arial";
+    heading_style.font_size = 22.0;
+    heading_style.alignment = TextAlignment::Left;
+    heading_style.space_before = 18.0;
+    heading_style.space_after = 8.0;
+
+    const auto heading_style_id =
+        document.addParagraphStyle(heading_style);
+
+    ParagraphStyle body_style;
+    body_style.font_family = "Arial";
+    body_style.font_size = 16.0;
+    body_style.alignment = TextAlignment::Left;
+    body_style.line_height = 22.0;
+    body_style.space_after = 8.0;
+
+    const auto body_style_id =
+        document.addParagraphStyle(body_style);
+
+    // --------------------------------------------------------
+    // Assign styles to paragraphs.
+    // --------------------------------------------------------
+
+    if (document.paragraphCount() > 0) {
+        document.setParagraphStyle(0, title_style_id);
+    }
+
+    if (document.paragraphCount() > 1) {
+        document.setParagraphStyle(1, heading_style_id);
+    }
+
+    for (std::size_t i = 2; i < document.paragraphCount(); ++i) {
+        document.setParagraphStyle(i, body_style_id);
+    }
+
+    // --------------------------------------------------------
     // Print document information.
+    // --------------------------------------------------------
+
     std::cout << "TextDocument\n";
     std::cout << "============\n";
     std::cout << "File: " << file_path << '\n';
     std::cout << "UTF-8 bytes: " << source_text.size() << '\n';
-    std::cout << "Paragraphs: " << document.paragraphCount() << "\n\n";
+    std::cout << "Paragraphs: " << document.paragraphCount() << '\n';
+    std::cout << "Paragraph styles: "
+              << document.paragraphStyleCount() << "\n\n";
 
+    // Print available styles.
+    std::cout << "Paragraph styles\n";
+    std::cout << "================\n";
+
+    for (ParagraphStyleId i = 0;
+         i < document.paragraphStyleCount();
+         ++i) {
+
+        const auto* style = document.paragraphStyle(i);
+
+        if (style == nullptr) {
+            continue;
+        }
+
+        std::cout << "Style " << i << '\n';
+        std::cout << "  Font family: " << style->font_family << '\n';
+        std::cout << "  Font size:   " << style->font_size << '\n';
+        std::cout << "  Alignment:   "
+                  << static_cast<int>(style->alignment) << '\n';
+        std::cout << "  Line height: " << style->line_height << "\n\n";
+    }
+
+    // --------------------------------------------------------
     // Print individual paragraphs.
+    // --------------------------------------------------------
+
+    std::cout << "Paragraphs\n";
+    std::cout << "==========\n";
+
     for (std::size_t i = 0; i < document.paragraphCount(); ++i) {
         const auto* paragraph = document.paragraph(i);
 
@@ -64,16 +147,29 @@ auto main(int argc, char* argv[]) -> int {
         }
 
         const auto paragraph_text = paragraph->text().utf8();
+        const auto style_id = paragraph->styleId();
+        const auto* style = document.paragraphStyle(style_id);
 
         std::cout << "Paragraph " << i << '\n';
         std::cout << "  UTF-8 bytes: " << paragraph_text.size() << '\n';
         std::cout << "  Graphemes:   " << paragraph->graphemeCount() << '\n';
+        std::cout << "  Style ID:    " << style_id << '\n';
+
+        if (style != nullptr) {
+            std::cout << "  Font:        " << style->font_family
+                      << " (" << style->font_size << ")\n";
+        }
+
         std::cout << "  Line ending: "
                   << lineEndingName(paragraph->lineEndingAfter()) << '\n';
+
         std::cout << "  Text:        \"" << paragraph_text << "\"\n\n";
     }
 
-    // Reconstruct the original document.
+    // --------------------------------------------------------
+    // Verify round-trip reconstruction.
+    // --------------------------------------------------------
+
     const auto reconstructed_text = document.plainText();
 
     std::cout << "Round-trip verification\n";

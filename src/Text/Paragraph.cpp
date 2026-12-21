@@ -68,16 +68,12 @@ void Paragraph::setText(std::string_view utf8) {
     );
 }
 
-auto Paragraph::style() const noexcept -> const ParagraphStyle& {
-    return style_;
+auto Paragraph::styleId() const noexcept -> ParagraphStyleId {
+    return style_id_;
 }
 
-auto Paragraph::style() noexcept -> ParagraphStyle& {
-    return style_;
-}
-
-void Paragraph::setStyle(const ParagraphStyle& style) {
-    style_ = style;
+void Paragraph::setStyleId(ParagraphStyleId style_id) noexcept {
+    style_id_ = style_id;
 }
 
 auto Paragraph::formatting() const noexcept

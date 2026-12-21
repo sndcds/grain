@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Text/GraphemeText.hpp>
@@ -9,6 +8,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+
 
 namespace Grain::Text {
 
@@ -58,6 +59,8 @@ enum class LineEnding : int8_t {
     CR,
     CRLF
 };
+
+using ParagraphStyleId = std::uint32_t;
 
 struct ParagraphStyle {
     std::string font_family;
@@ -146,12 +149,9 @@ public:
 
     // Paragraph style.
     [[nodiscard]]
-    auto style() const noexcept -> const ParagraphStyle&;
+    auto styleId() const noexcept -> ParagraphStyleId;
 
-    [[nodiscard]]
-    auto style() noexcept -> ParagraphStyle&;
-
-    void setStyle(const ParagraphStyle& style);
+    void setStyleId(ParagraphStyleId style_id) noexcept;
 
     // Character formatting.
     [[nodiscard]]
@@ -187,7 +187,8 @@ public:
 
 private:
     GraphemeText text_;
-    ParagraphStyle style_;
+
+    ParagraphStyleId style_id_ = 0;
 
     std::vector<FormattedRange> formatting_;
     std::vector<InlineObject> inline_objects_;

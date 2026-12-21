@@ -1,6 +1,6 @@
-
 #pragma once
 
+#include <grain/Text/Paragraph.hpp>
 #include <grain/Text/Paragraph.hpp>
 
 #include <cstddef>
@@ -53,9 +53,32 @@ public:
     // Paragraph properties.
     auto setLineEnding(size_type index, LineEnding ending) -> bool;
 
+    // Paragraph styles.
+    [[nodiscard]]
+    auto paragraphStyleCount() const noexcept -> std::size_t;
+
+    [[nodiscard]]
+    auto paragraphStyle(ParagraphStyleId style_id) const
+        -> const ParagraphStyle*;
+
+    auto addParagraphStyle(const ParagraphStyle& style)
+        -> ParagraphStyleId;
+
+    auto setParagraphStyle(
+        ParagraphStyleId style_id,
+        const ParagraphStyle& style
+    ) -> bool;
+
+    // Assign a style to a paragraph.
+    auto setParagraphStyle(
+        std::size_t paragraph_index,
+        ParagraphStyleId style_id
+    ) -> bool;
+
 private:
     std::shared_ptr<GlyphDictionary> dictionary_;
     std::vector<Paragraph> paragraphs_;
+    std::vector<ParagraphStyle> paragraph_styles_;
 
     [[nodiscard]] static auto decodeLineEnding(
         std::string_view input,
