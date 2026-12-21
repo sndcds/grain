@@ -4,6 +4,7 @@
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -18,7 +19,24 @@ auto before(const TextPosition& a, const TextPosition& b) -> bool {
 
 
 auto codePointCount(std::string_view text) -> int32_t {
-    return static_cast<int32_t>(String(text).length());
+    int32_t count = 0;
+    for (const unsigned char byte : text) {
+        if ((byte & 0xC0u) != 0x80u) ++count;
+    }
+    return count;
+}
+
+
+auto isBreakSpace(std::string_view grapheme) -> bool {
+    return grapheme == " " || grapheme == "\t";
+}
+
+
+auto isWordGrapheme(std::string_view grapheme) -> bool {
+    if (grapheme.empty()) return false;
+    const auto first = static_cast<unsigned char>(grapheme.front());
+    if (first >= 0x80u) return true;
+    return std::isalnum(first) != 0 || first == '_';
 }
 
 
@@ -47,7 +65,15 @@ TextEditorView::TextEditorView(TextEditor& editor)
 
 void TextEditorView::setEditor(TextEditor& editor) {
     editor_ = &editor;
+    desired_cursor_x_.reset();
     invalidateLayout();
+}
+
+
+void TextEditorView::refresh() {
+    desired_cursor_x_.reset();
+    invalidateLayout();
+    caret_scroll_pending_ = true;
 }
 
 
@@ -127,64 +153,138 @@ void TextEditorView::rebuildLayout(GraphicContext& gc) {
         wrap_lines_ &&
         editor_->lineBreakMode() == TextLineBreakMode::Automatic;
 
-    for (std::size_t p = 0; p < document.paragraphCount(); ++p) {
-        const auto& paragraph = document.paragraphs()[p];
+    for (std::size_t paragraph_index = 0;
+         paragraph_index < document.paragraphCount();
+         ++paragraph_index) {
+        const auto& paragraph = document.paragraphs()[paragraph_index];
         const auto& style = document.paragraphStyle(paragraph.style_id);
-        Font font = fontFor(style);
-        Text::GraphemeSegmenter segmenter(paragraph.text.view());
-        const auto count = segmenter.count();
+        const Font font = fontFor(style);
+        const std::string_view paragraph_text = paragraph.text.view();
+        Text::GraphemeSegmenter segmenter(paragraph_text);
+        const std::size_t grapheme_count = segmenter.count();
+
+        // Measure the paragraph once. The old editor also separated line
+        // measurement from line drawing; doing this here avoids constructing
+        // every possible prefix layout while searching for a wrap point.
+        auto paragraph_layout = gc.createTextLayout(paragraph.text, font);
+
+        std::vector<int32_t> codepoint_offsets(grapheme_count + 1, 0);
+        for (std::size_t grapheme = 0; grapheme < grapheme_count; ++grapheme) {
+            const auto begin = segmenter.byteOffset(grapheme);
+            const auto end = segmenter.byteOffset(grapheme + 1);
+            codepoint_offsets[grapheme + 1] =
+                codepoint_offsets[grapheme] +
+                codePointCount(paragraph_text.substr(begin, end - begin));
+        }
+
         const double left = padding_left_ + style.indent_left;
-        const double right_limit = std::max(left + 1.0, bounds().width - padding_right_ - style.indent_right);
+        const double right_limit = std::max(
+            left + 1.0,
+            bounds().width - padding_right_ - style.indent_right
+        );
+
         std::size_t start = 0;
         bool first_line = true;
         do {
             const double indent = first_line ? style.first_line_indent : 0.0;
             const double line_x = left + indent;
-            std::size_t end = start;
-            std::unique_ptr<TextLayout> chosen;
-            String chosen_text;
-            while (end <= count) {
-                const auto byte_start = segmenter.byteOffset(start);
-                const auto byte_end = segmenter.byteOffset(end);
-                String candidate(paragraph.text.view().substr(byte_start, byte_end - byte_start));
-                auto candidate_layout = gc.createTextLayout(candidate, font);
-                if (!candidate_layout) break;
-                if (should_wrap && end > start + 1 && line_x + candidate_layout->width() > right_limit) break;
-                chosen_text = std::move(candidate);
-                chosen = std::move(candidate_layout);
-                if (!should_wrap || end == count) { ++end; break; }
-                ++end;
+            std::size_t end = grapheme_count;
+
+            if (should_wrap && paragraph_layout && start < grapheme_count) {
+                const double available_width = std::max(1.0, right_limit - line_x);
+                const double start_offset = paragraph_layout->offsetForIndex(
+                    codepoint_offsets[start]
+                );
+
+                // Find the last grapheme boundary that fits. Offsets are
+                // measured from one paragraph layout, so each candidate is
+                // O(1) and no temporary TextLayout objects are needed.
+                std::size_t low = start + 1;
+                std::size_t high = grapheme_count;
+                std::size_t fit = start + 1;
+                while (low <= high) {
+                    const std::size_t middle = low + (high - low) / 2;
+                    const double width = paragraph_layout->offsetForIndex(
+                        codepoint_offsets[middle]
+                    ) - start_offset;
+                    if (width <= available_width) {
+                        fit = middle;
+                        low = middle + 1;
+                    } else {
+                        if (middle == 0) break;
+                        high = middle - 1;
+                    }
+                }
+                end = fit;
+
+                // Prefer a word boundary when one exists in the fitted range.
+                // The whitespace remains in the preceding line, preserving
+                // the document text exactly.
+                if (end < grapheme_count && end > start + 1) {
+                    for (std::size_t candidate = end; candidate > start + 1; --candidate) {
+                        const auto byte_begin = segmenter.byteOffset(candidate - 1);
+                        const auto byte_end = segmenter.byteOffset(candidate);
+                        if (isBreakSpace(paragraph_text.substr(
+                                byte_begin, byte_end - byte_begin))) {
+                            end = candidate;
+                            break;
+                        }
+                    }
+                }
             }
-            if (end > start) --end;
-            if (!chosen) {
-                chosen_text = String{};
-                chosen = gc.createTextLayout(chosen_text, font);
-            }
-            const double ascent = chosen ? chosen->ascent() : style.font_size;
-            const double descent = chosen ? chosen->descent() : style.font_size * 0.25;
-            const double line_height = std::max(1.0, (ascent + descent) * style.line_spacing);
+
+            if (start == grapheme_count) end = start;
+
+            const auto byte_begin = segmenter.byteOffset(start);
+            const auto byte_end = segmenter.byteOffset(end);
+            String line_text(paragraph_text.substr(byte_begin, byte_end - byte_begin));
+            auto line_layout = gc.createTextLayout(line_text, font);
+
+            const double ascent = line_layout ? line_layout->ascent() : style.font_size;
+            const double descent = line_layout ? line_layout->descent() : style.font_size * 0.25;
+            const double line_height = std::max(
+                1.0,
+                (ascent + descent) * style.line_spacing
+            );
+
             if (first_line) y += style.space_before;
+
             VisualLine line;
-            line.paragraph = p;
+            line.paragraph = paragraph_index;
             line.begin = start;
             line.end = end;
             line.x = line_x;
             line.top = y;
             line.baseline = y + ascent;
             line.height = line_height;
-            line.text = std::move(chosen_text);
-            line.layout = std::move(chosen);
-            if (line.layout) widest_line = std::max(widest_line, line.x + line.layout->width());
+            line.text = std::move(line_text);
+            line.codepoint_offsets.reserve(end - start + 1);
+            for (std::size_t boundary = start; boundary <= end; ++boundary) {
+                line.codepoint_offsets.push_back(
+                    codepoint_offsets[boundary] - codepoint_offsets[start]
+                );
+            }
+            line.layout = std::move(line_layout);
+
+            if (line.layout) {
+                widest_line = std::max(
+                    widest_line,
+                    line.x + line.layout->width()
+                );
+            }
+
             lines_.push_back(std::move(line));
             y += line_height;
             start = end;
             first_line = false;
-        } while (start < count || (count == 0 && first_line));
-        if (p + 1 < document.paragraphCount() &&
-            document.paragraphs()[p + 1].style_id != paragraph.style_id) {
-            y += style.space_after_different_style;
-        } else {
-            y += style.space_after_same_style;
+        } while (start < grapheme_count || first_line);
+
+        if (paragraph_index + 1 < document.paragraphCount()) {
+            const bool different_style =
+                document.paragraphs()[paragraph_index + 1].style_id != paragraph.style_id;
+            y += different_style
+                ? style.space_after_different_style
+                : style.space_after_same_style;
         }
     }
 
@@ -193,9 +293,13 @@ void TextEditorView::rebuildLayout(GraphicContext& gc) {
         line.layout = gc.createTextLayout(String{}, Font(14.0f));
         line.height = 18.0;
         line.baseline = padding_top_ + 14.0;
+        line.codepoint_offsets = {0};
         lines_.push_back(std::move(line));
     }
-    content_width_ = should_wrap ? bounds().width : widest_line + padding_right_;
+
+    content_width_ = should_wrap
+        ? std::max(0.0, bounds().width)
+        : widest_line + padding_right_;
     content_height_ = y + padding_bottom_;
     layout_valid_ = true;
     updateContentSize();
@@ -215,6 +319,10 @@ void TextEditorView::updateContentSize() {
 void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
     ensureLayout(gc);
+    if (caret_scroll_pending_) {
+        caret_scroll_pending_ = false;
+        ensureCaretVisible();
+    }
 
     gc.save();
     gc.translate(bounds().x, bounds().y);
@@ -261,14 +369,17 @@ void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
                 if (b <= a) continue;
                 const auto x1 = line.x + xForGrapheme(line, a);
                 const auto x2 = line.x + xForGrapheme(line, b);
-                const auto line_byte_begin = TextDocument::byteAtGrapheme(paragraph.text.view(), line.begin);
-                const auto section_byte_begin = TextDocument::byteAtGrapheme(paragraph.text.view(), a);
-                const auto section_byte_end = TextDocument::byteAtGrapheme(paragraph.text.view(), b);
-                const auto section_text = paragraph.text.view().substr(
-                    section_byte_begin, section_byte_end - section_byte_begin);
-                const auto local_start = codePointCount(paragraph.text.view().substr(
-                    line_byte_begin, section_byte_begin - line_byte_begin));
-                const auto local_end = local_start + codePointCount(section_text);
+                const auto local_start = line.codepoint_offsets[a - line.begin];
+                const auto local_end = line.codepoint_offsets[b - line.begin];
+                const auto section_byte_begin = TextDocument::byteAtGrapheme(
+                    paragraph.text.view(), a
+                );
+                const auto section_byte_end = TextDocument::byteAtGrapheme(
+                    paragraph.text.view(), b
+                );
+                const String section_text(paragraph.text.view().substr(
+                    section_byte_begin, section_byte_end - section_byte_begin
+                ));
                 if (section.style.foreground && line.layout) {
                     gc.drawTextLayoutRange(*line.layout, {line.x, line.baseline},
                         local_start, local_end, *section.style.foreground);
@@ -314,16 +425,18 @@ void TextEditorView::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 }
 
 
-auto TextEditorView::xForGrapheme(const VisualLine& line, std::size_t grapheme) const -> double {
+auto TextEditorView::xForGrapheme(
+    const VisualLine& line,
+    std::size_t grapheme
+) const -> double {
     if (!line.layout || grapheme <= line.begin) return 0.0;
-    const auto& paragraph = editor_->document().paragraphs()[line.paragraph];
-    Text::GraphemeSegmenter segmenter(paragraph.text.view());
-    const auto byte_a = segmenter.byteOffset(line.begin);
-    const auto byte_b = segmenter.byteOffset(std::min(grapheme, line.end));
-    const auto text = paragraph.text.view().substr(byte_a, byte_b - byte_a);
-    return line.layout->offsetForIndex(codePointCount(text));
-}
 
+    const auto local_index = std::min(
+        grapheme - line.begin,
+        line.codepoint_offsets.size() - 1
+    );
+    return line.layout->offsetForIndex(line.codepoint_offsets[local_index]);
+}
 
 auto TextEditorView::lineForPosition(TextPosition position) const -> std::size_t {
     for (std::size_t i = 0; i < lines_.size(); ++i) {
@@ -343,8 +456,6 @@ auto TextEditorView::positionAt(const Vec2d& point) const -> TextPosition {
         return std::abs((a.top + a.height * 0.5) - point.y) < std::abs((b.top + b.height * 0.5) - point.y);
     });
     const auto& line = *it;
-    const auto& paragraph = editor_->document().paragraphs()[line.paragraph];
-    Text::GraphemeSegmenter segmenter(paragraph.text.view());
     std::size_t best = line.begin;
     double best_distance = std::numeric_limits<double>::max();
     for (std::size_t g = line.begin; g <= line.end; ++g) {
@@ -352,7 +463,6 @@ auto TextEditorView::positionAt(const Vec2d& point) const -> TextPosition {
         const double distance = std::abs(point.x - x);
         if (distance < best_distance) { best_distance = distance; best = g; }
     }
-    (void)segmenter;
     return {line.paragraph, best};
 }
 
@@ -388,8 +498,15 @@ void TextEditorView::moveVertical(int direction, bool extend) {
     const auto current = lineForPosition(editor_->cursor());
     const auto target = static_cast<std::size_t>(std::clamp<long long>(static_cast<long long>(current) + direction, 0, static_cast<long long>(lines_.size() - 1)));
     const auto& from = lines_[current];
-    const double x = from.x + xForGrapheme(from, editor_->cursor().grapheme);
-    editor_->setCursor(positionAt({x, lines_[target].top + lines_[target].height * 0.5}), extend);
+    if (!desired_cursor_x_) {
+        desired_cursor_x_ = from.x + xForGrapheme(from, editor_->cursor().grapheme);
+    }
+    editor_->setCursor(positionAt({
+        *desired_cursor_x_,
+        lines_[target].top + lines_[target].height * 0.5
+    }), extend);
+    caret_scroll_pending_ = true;
+    invalidate();
 }
 
 
@@ -443,6 +560,47 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
 
         editor_->setCursor(position, shift);
 
+        if (!shift && event.mouse_click_count_ >= 3) {
+            const auto& document = editor_->document();
+            if (position.paragraph < document.paragraphCount()) {
+                editor_->setCursor({position.paragraph, 0});
+                editor_->setCursor({
+                    position.paragraph,
+                    document.graphemeCount(position.paragraph)
+                }, true);
+            }
+        } else if (!shift && event.mouse_click_count_ == 2) {
+            const auto& document = editor_->document();
+            if (position.paragraph < document.paragraphCount()) {
+                const auto& text = document.paragraphs()[position.paragraph].text;
+                Text::GraphemeSegmenter segmenter(text.view());
+                const auto count = segmenter.count();
+                if (count > 0) {
+                    const auto selected = std::min(position.grapheme, count - 1);
+                    const auto byteAt = [&](std::size_t index) {
+                        return segmenter.byteOffset(index);
+                    };
+                    const auto graphemeText = [&](std::size_t index) {
+                        const auto begin = byteAt(index);
+                        const auto end = byteAt(index + 1);
+                        return text.view().substr(begin, end - begin);
+                    };
+
+                    std::size_t begin = selected;
+                    std::size_t end = selected + 1;
+                    if (isWordGrapheme(graphemeText(selected))) {
+                        while (begin > 0 && isWordGrapheme(graphemeText(begin - 1))) --begin;
+                        while (end < count && isWordGrapheme(graphemeText(end))) ++end;
+                    }
+                    editor_->setCursor({position.paragraph, begin});
+                    editor_->setCursor({position.paragraph, end}, true);
+                }
+            }
+        }
+
+        desired_cursor_x_.reset();
+        caret_scroll_pending_ = true;
+
         dragging_ = true;
         invalidate();
         return true;
@@ -452,6 +610,8 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         const Vec2d local_pos = toLocalPosition(event.mouse_pos_);
 
         editor_->setCursor(positionAt(local_pos), true);
+        desired_cursor_x_.reset();
+        caret_scroll_pending_ = true;
 
         invalidate();
         return true;
@@ -501,8 +661,7 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
             return false;
         }
 
-        invalidateLayout();
-        ensureCaretVisible();
+        refresh();
         return true;
     }
 
@@ -532,6 +691,14 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         moveToLineEdge(true, shift);
         break;
 
+    case KeyCode::PageUp:
+        if (viewport_) viewport_->scrollBy({0.0, -std::max(1.0, bounds().height - 32.0)});
+        return true;
+
+    case KeyCode::PageDown:
+        if (viewport_) viewport_->scrollBy({0.0, std::max(1.0, bounds().height - 32.0)});
+        return true;
+
     case KeyCode::Backspace:
         editor_->backspace();
         break;
@@ -559,8 +726,21 @@ auto TextEditorView::handleEvent(const Event& event) -> bool {
         break;
     }
 
-    invalidateLayout();
-    ensureCaretVisible();
+    const bool changed_text =
+        event.key_ == KeyCode::Backspace ||
+        event.key_ == KeyCode::Delete ||
+        event.key_ == KeyCode::Enter ||
+        event.key_ == KeyCode::CarriageReturn ||
+        event.key_ == KeyCode::Tab ||
+        !event.text_.empty();
+
+    desired_cursor_x_.reset();
+    if (changed_text) {
+        refresh();
+    } else {
+        caret_scroll_pending_ = true;
+        invalidate();
+    }
     return true;
 }
 

@@ -262,7 +262,7 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
 
     auto& viewport = main.addChild<DemoViewport>();
     viewport_ = &viewport;
-    viewport.setResizeMode(ViewportResizeMode::KeepVisibleCenter);
+    viewport.setResizeMode(ViewportResizeMode::KeepScrollPosition);
     viewport.setStyle(styles_.viewStyle("viewport"));
 
     content_view_ = &viewport.contentView().addChild<DemoContentView>();

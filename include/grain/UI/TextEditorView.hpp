@@ -23,6 +23,9 @@ public:
     [[nodiscard]] auto editor() const -> const TextEditor& { return *editor_; }
     void setEditor(TextEditor& editor);
 
+    /** Call after modifying editor().document() directly. */
+    void refresh();
+
     void setViewport(Viewport* viewport) { viewport_ = viewport; updateContentSize(); }
     void setPadding(double left, double top, double right, double bottom);
     void setWrapLines(bool wrap);
@@ -48,6 +51,8 @@ private:
         double baseline = 0.0;
         double height = 0.0;
         String text;
+        // Code-point index for each local grapheme boundary.
+        std::vector<int32_t> codepoint_offsets;
         std::unique_ptr<TextLayout> layout;
     };
 
@@ -82,6 +87,8 @@ private:
     bool layout_valid_ = false;
     bool dragging_ = false;
     bool caret_visible_ = true;
+    bool caret_scroll_pending_ = false;
+    std::optional<double> desired_cursor_x_;
     Color caret_color_{0.08f, 0.08f, 0.08f, 1.0f};
     Color selection_color_{0.25f, 0.48f, 0.85f, 0.35f};
     Color background_color_{1.0f, 1.0f, 1.0f, 1.0f};

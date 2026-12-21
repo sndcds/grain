@@ -90,7 +90,6 @@ public:
 
         // Generate smooth vertex normals if none were provided.
         if (normals_.empty()) {
-            std::cout << "Generate smooth vertex normals\n";
             generateVertexNormals();
         }
 
