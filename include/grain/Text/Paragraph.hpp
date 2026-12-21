@@ -9,6 +9,10 @@
 #include <utility>
 #include <vector>
 
+namespace Grain {
+class Font;
+}
+
 namespace Grain::Text {
 
 using GraphemeIndex = std::uint32_t;
@@ -26,8 +30,8 @@ struct TextRange {
     GraphemeIndex length = 0;
 
     [[nodiscard]]
-    auto end() const noexcept -> GraphemeIndex {
-        return start + length;
+    auto end() const noexcept -> std::uint64_t {
+        return static_cast<std::uint64_t>(start) + length;
     }
 };
 
@@ -182,6 +186,10 @@ public:
     auto lineEndingAfter() const noexcept -> LineEnding;
 
     void setLineEndingAfter(LineEnding ending) noexcept;
+
+    // Measurement.
+    [[nodiscard]]
+    auto graphemeAdvances(const Font& font) const -> std::vector<double>;
 
 private:
     GraphemeText text_;

@@ -319,6 +319,23 @@ auto TextDocument::setParagraphStyle(
     return true;
 }
 
+auto TextDocument::setParagraphStyle(
+    std::size_t paragraph_index,
+    ParagraphStyleId style_id
+) -> bool {
+    if (paragraph_index >= paragraphs_.size()) {
+        return false;
+    }
+
+    if (style_id >= paragraph_styles_.size()) {
+        return false;
+    }
+
+    paragraphs_[paragraph_index].setStyleId(style_id);
+
+    return true;
+}
+
 auto TextDocument::font(ParagraphStyleId style_id) const -> const Font* {
     if (style_id >= paragraph_styles_.size()) {
         return nullptr;

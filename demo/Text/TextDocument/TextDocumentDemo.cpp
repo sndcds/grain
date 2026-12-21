@@ -10,7 +10,8 @@ namespace {
 
 using namespace Grain::Text;
 
-[[nodiscard]] auto lineEndingName(LineEnding ending) -> const char* {
+[[nodiscard]]
+auto lineEndingName(LineEnding ending) -> const char* {
     switch (ending) {
         case LineEnding::None: return "None";
         case LineEnding::LF:   return "LF";
@@ -31,7 +32,10 @@ auto main(int argc, char* argv[]) -> int {
 
     const std::string file_path = argv[1];
 
+    // --------------------------------------------------------
     // Load the complete file as UTF-8.
+    // --------------------------------------------------------
+
     std::ifstream file(file_path, std::ios::binary);
 
     if (!file) {
@@ -44,7 +48,10 @@ auto main(int argc, char* argv[]) -> int {
         std::istreambuf_iterator<char>()
     };
 
+    // --------------------------------------------------------
     // Create a document and populate its paragraphs.
+    // --------------------------------------------------------
+
     TextDocument document;
     document.assign(source_text);
 
@@ -94,7 +101,9 @@ auto main(int argc, char* argv[]) -> int {
         document.setParagraphStyle(1, heading_style_id);
     }
 
-    for (std::size_t i = 2; i < document.paragraphCount(); ++i) {
+    for (std::size_t i = 2;
+         i < document.paragraphCount();
+         ++i) {
         document.setParagraphStyle(i, body_style_id);
     }
 
@@ -110,7 +119,10 @@ auto main(int argc, char* argv[]) -> int {
     std::cout << "Paragraph styles: "
               << document.paragraphStyleCount() << "\n\n";
 
-    // Print available styles.
+    // --------------------------------------------------------
+    // Print available paragraph styles.
+    // --------------------------------------------------------
+
     std::cout << "Paragraph styles\n";
     std::cout << "================\n";
 
@@ -125,21 +137,87 @@ auto main(int argc, char* argv[]) -> int {
         }
 
         std::cout << "Style " << i << '\n';
-        std::cout << "  Font family: " << style->font_family << '\n';
-        std::cout << "  Font size:   " << style->font_size << '\n';
-        std::cout << "  Alignment:   "
+        std::cout << "  Font: " << style->font_family
+                  << " (" << style->font_size << ")\n";
+        std::cout << "  Alignment: "
                   << static_cast<int>(style->alignment) << '\n';
-        std::cout << "  Line height: " << style->line_height << "\n\n";
+        std::cout << "  Line height: "
+                  << style->line_height << '\n';
+        std::cout << "  Space before: "
+                  << style->space_before << '\n';
+        std::cout << "  Space after: "
+                  << style->space_after << "\n\n";
+    }
+
+    // --------------------------------------------------------
+    // Print paragraph measurements.
+    // --------------------------------------------------------
+
+    std::cout << "Paragraph measurements\n";
+    std::cout << "======================\n";
+
+    for (std::size_t i = 0;
+         i < document.paragraphCount();
+         ++i) {
+
+        const auto* paragraph = document.paragraph(i);
+
+        if (paragraph == nullptr) {
+            continue;
+        }
+
+        const auto paragraph_text = paragraph->text().utf8();
+        const auto style_id = paragraph->styleId();
+
+        const auto* style = document.paragraphStyle(style_id);
+        const auto* font = document.font(style_id);
+
+        std::cout << "\nParagraph " << i << '\n';
+        std::cout << "  Text:        \"" << paragraph_text << "\"\n";
+        std::cout << "  Graphemes:   "
+                  << paragraph->graphemeCount() << '\n';
+        std::cout << "  Style ID:    " << style_id << '\n';
+
+        if (style != nullptr) {
+            std::cout << "  Font:        "
+                      << style->font_family
+                      << " (" << style->font_size << ")\n";
+        }
+
+        if (font == nullptr) {
+            std::cout << "  Measurement: unavailable (invalid font)\n";
+            continue;
+        }
+
+        const auto advances = paragraph->graphemeAdvances(*font);
+
+        double total_width = 0.0;
+
+        std::cout << "  Measurements:\n";
+
+        for (std::size_t j = 0; j < advances.size(); ++j) {
+            const auto advance = advances[j];
+
+            std::cout << "    [" << j << "] advance: "
+                      << advance << " px\n";
+
+            total_width += advance;
+        }
+
+        std::cout << "  Total width: " << total_width << " px\n";
     }
 
     // --------------------------------------------------------
     // Print individual paragraphs.
     // --------------------------------------------------------
 
-    std::cout << "Paragraphs\n";
+    std::cout << "\nParagraphs\n";
     std::cout << "==========\n";
 
-    for (std::size_t i = 0; i < document.paragraphCount(); ++i) {
+    for (std::size_t i = 0;
+         i < document.paragraphCount();
+         ++i) {
+
         const auto* paragraph = document.paragraph(i);
 
         if (paragraph == nullptr) {
@@ -152,18 +230,22 @@ auto main(int argc, char* argv[]) -> int {
 
         std::cout << "Paragraph " << i << '\n';
         std::cout << "  UTF-8 bytes: " << paragraph_text.size() << '\n';
-        std::cout << "  Graphemes:   " << paragraph->graphemeCount() << '\n';
+        std::cout << "  Graphemes:   "
+                  << paragraph->graphemeCount() << '\n';
         std::cout << "  Style ID:    " << style_id << '\n';
 
         if (style != nullptr) {
-            std::cout << "  Font:        " << style->font_family
+            std::cout << "  Font:        "
+                      << style->font_family
                       << " (" << style->font_size << ")\n";
         }
 
         std::cout << "  Line ending: "
-                  << lineEndingName(paragraph->lineEndingAfter()) << '\n';
+                  << lineEndingName(paragraph->lineEndingAfter())
+                  << '\n';
 
-        std::cout << "  Text:        \"" << paragraph_text << "\"\n\n";
+        std::cout << "  Text:        \""
+                  << paragraph_text << "\"\n\n";
     }
 
     // --------------------------------------------------------
@@ -174,8 +256,10 @@ auto main(int argc, char* argv[]) -> int {
 
     std::cout << "Round-trip verification\n";
     std::cout << "=======================\n";
-    std::cout << "Original bytes:      " << source_text.size() << '\n';
-    std::cout << "Reconstructed bytes: " << reconstructed_text.size() << '\n';
+    std::cout << "Original bytes:      "
+              << source_text.size() << '\n';
+    std::cout << "Reconstructed bytes: "
+              << reconstructed_text.size() << '\n';
     std::cout << "Identical:           "
               << (source_text == reconstructed_text ? "yes" : "NO")
               << '\n';

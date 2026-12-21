@@ -1,7 +1,10 @@
-
 #include <grain/Text/Paragraph.hpp>
+#include <grain/Text/Font.hpp>
+#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
 #include <algorithm>
+#include <limits>
+#include <stdexcept>
 #include <utility>
 
 namespace Grain::Text {
@@ -144,6 +147,42 @@ auto Paragraph::lineEndingAfter() const noexcept -> LineEnding {
 
 void Paragraph::setLineEndingAfter(LineEnding ending) noexcept {
     line_ending_after_ = ending;
+}
+
+auto Paragraph::graphemeAdvances(const Font& font) const
+    -> std::vector<double> {
+
+    const auto utf8 = text_.utf8();
+
+    GraphemeSegmenter segmenter(utf8);
+
+    std::vector<double> advances;
+    advances.reserve(segmenter.count());
+
+    for (std::size_t i = 0; i < segmenter.count(); ++i) {
+        const auto byte_start = segmenter.byteOffset(i);
+        const auto byte_end = segmenter.byteOffset(i + 1);
+
+        const auto byte_length = byte_end - byte_start;
+
+        if (byte_length >
+            static_cast<std::size_t>(
+                std::numeric_limits<std::int32_t>::max()
+            )) {
+            throw std::length_error("Grapheme is too large to measure");
+            }
+
+        const auto* grapheme = utf8.data() + byte_start;
+
+        const auto advance = font.glyphAdvanceWidth(
+            grapheme,
+            static_cast<std::int32_t>(byte_length)
+        );
+
+        advances.push_back(advance);
+    }
+
+    return advances;
 }
 
 } // namespace Grain::Text
