@@ -1,9 +1,11 @@
+
 #pragma once
 
 #include <grain/Text/Paragraph.hpp>
-#include <grain/Text/Paragraph.hpp>
+#include <grain/Text/Font.hpp>
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -17,26 +19,33 @@ public:
 
     TextDocument();
 
-    [[nodiscard]] auto paragraphCount() const noexcept -> size_type;
+    [[nodiscard]]
+    auto paragraphCount() const noexcept -> size_type;
 
-    [[nodiscard]] auto empty() const noexcept -> bool;
+    [[nodiscard]]
+    auto empty() const noexcept -> bool;
 
-    [[nodiscard]] auto dictionary() const noexcept
+    [[nodiscard]]
+    auto dictionary() const noexcept
         -> const std::shared_ptr<GlyphDictionary>&;
 
-    [[nodiscard]] auto paragraphs() const noexcept
+    [[nodiscard]]
+    auto paragraphs() const noexcept
         -> const std::vector<Paragraph>&;
 
-    [[nodiscard]] auto paragraph(size_type index) const
+    [[nodiscard]]
+    auto paragraph(size_type index) const
         -> const Paragraph*;
 
-    [[nodiscard]] auto paragraph(size_type index)
+    [[nodiscard]]
+    auto paragraph(size_type index)
         -> Paragraph*;
 
     // Import and export.
     void assign(std::string_view utf8);
 
-    [[nodiscard]] auto plainText() const -> std::string;
+    [[nodiscard]]
+    auto plainText() const -> std::string;
 
     // Paragraph management.
     auto appendParagraph(std::string_view utf8 = {}) -> size_type;
@@ -75,22 +84,31 @@ public:
         ParagraphStyleId style_id
     ) -> bool;
 
+    // Font cache.
+    [[nodiscard]]
+    auto font(ParagraphStyleId style_id) const -> const Font*;
+
 private:
     std::shared_ptr<GlyphDictionary> dictionary_;
     std::vector<Paragraph> paragraphs_;
     std::vector<ParagraphStyle> paragraph_styles_;
 
-    [[nodiscard]] static auto decodeLineEnding(
+    mutable std::map<ParagraphStyleId, std::shared_ptr<Font>> fonts_;
+
+    [[nodiscard]]
+    static auto decodeLineEnding(
         std::string_view input,
         size_type position,
         size_type& length
     ) noexcept -> LineEnding;
 
-    [[nodiscard]] static auto encodeLineEnding(
+    [[nodiscard]]
+    static auto encodeLineEnding(
         LineEnding ending
     ) noexcept -> std::string_view;
 
-    [[nodiscard]] auto makeParagraph(
+    [[nodiscard]]
+    auto makeParagraph(
         std::string_view utf8
     ) const -> Paragraph;
 

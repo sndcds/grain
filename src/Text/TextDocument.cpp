@@ -304,21 +304,46 @@ auto TextDocument::addParagraphStyle(
 }
 
 auto TextDocument::setParagraphStyle(
-    std::size_t paragraph_index,
-    ParagraphStyleId style_id
+    ParagraphStyleId style_id,
+    const ParagraphStyle& paragraph_style
 ) -> bool {
-
-    if (paragraph_index >= paragraphs_.size()) {
-        return false;
-    }
-
     if (style_id >= paragraph_styles_.size()) {
         return false;
     }
 
-    paragraphs_[paragraph_index].setStyleId(style_id);
+    paragraph_styles_[style_id] = paragraph_style;
+
+    // Invalidate cached font.
+    fonts_.erase(style_id);
 
     return true;
+}
+
+auto TextDocument::font(ParagraphStyleId style_id) const -> const Font* {
+    if (style_id >= paragraph_styles_.size()) {
+        return nullptr;
+    }
+
+    if (const auto it = fonts_.find(style_id); it != fonts_.end()) {
+        return it->second.get();
+    }
+
+    const auto& style = paragraph_styles_[style_id];
+
+    auto new_font = std::make_shared<Font>(
+        String(style.font_family),
+        static_cast<float>(style.font_size)
+    );
+
+    if (!new_font->isValid()) {
+        return nullptr;
+    }
+
+    const auto* result = new_font.get();
+
+    fonts_.emplace(style_id, std::move(new_font));
+
+    return result;
 }
 
 } // namespace Grain::Text

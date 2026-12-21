@@ -9,8 +9,6 @@
 #include <utility>
 #include <vector>
 
-
-
 namespace Grain::Text {
 
 using GraphemeIndex = std::uint32_t;
