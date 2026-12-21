@@ -1,6 +1,6 @@
 add_executable(
         raytracing_demo
-        RaytracingDemo.cpp
+        RaytracingBasicDemo.cpp
 )
 
 target_link_libraries(

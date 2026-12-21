@@ -29,9 +29,11 @@ add_executable(
         String/StringTests.cpp
         String/StringUtf8Tests.cpp
 
+        Text/TextEditorTests.cpp
         Text/GlyphEncodingTests.cpp
         Text/GraphemeSegmenterTests.cpp
-        Text/TextEditorTests.cpp
+        Text/GraphemeTranscoderTests.cpp
+        Text/GraphemeTextTests.cpp
 
         Input/InputTests.cpp
         DSP/FFTTests.cpp

@@ -283,12 +283,16 @@ target_sources(
         src/String/StringUtf8.cpp
         src/String/Character.cpp
 
+        src/Text/TextDocument.cpp
         src/Text/TextWordLayout.cpp
         src/Text/TextEditor.cpp
+        src/Text/Paragraph.cpp
         src/Text/GlyphDictionary.cpp
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp
         src/Text/GraphemeSegmenter.cpp
+        src/Text/GraphemeTranscoder.cpp
+        src/Text/GraphemeText.cpp
 
         src/Database/PSQL.cpp
 
@@ -480,11 +484,14 @@ target_sources(
 
         include/grain/Text/Font.hpp
         include/grain/Text/FontPath.hpp
+        include/grain/Text/TextDocument.hpp
         include/grain/Text/TextWordLayout.hpp
         include/grain/Text/TextEditor.hpp
         include/grain/Text/TextLayout.hpp
         include/grain/Text/Unicode/GraphemeSegmenter.hpp
         include/grain/Text/Unicode/detail/GraphemeUnicodeData.hpp
+        include/grain/Text/GraphemeTranscoder.hpp
+        include/grain/Text/GraphemeText.hpp
 
         include/grain/Image/Image.hpp
         include/grain/Image/ImageAccess.hpp

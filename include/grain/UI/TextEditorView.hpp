@@ -23,6 +23,11 @@ public:
     [[nodiscard]] auto editor() const -> const TextEditor& { return *editor_; }
     void setEditor(TextEditor& editor);
 
+    void setClipboard(
+        TextEditor::ClipboardRead read,
+        TextEditor::ClipboardWrite write
+    );
+
     /** Call after modifying editor().document() directly. */
     void refresh();
 

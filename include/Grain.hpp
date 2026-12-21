@@ -83,7 +83,9 @@
 #include "grain/Text/GlyphDictionary.hpp"
 #include "grain/Text/GlyphEncoder.hpp"
 #include "grain/Text/GlyphDecoder.hpp"
+#include "grain/Text/GraphemeTranscoder.hpp"
 #include "grain/Text/TextEditor.hpp"
+#include "grain/Text/TextDocument.hpp"
 
 #include "grain/Events/Emitter.hpp"
 

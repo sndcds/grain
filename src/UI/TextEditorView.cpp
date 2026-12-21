@@ -70,6 +70,14 @@ void TextEditorView::setEditor(TextEditor& editor) {
 }
 
 
+void TextEditorView::setClipboard(
+    TextEditor::ClipboardRead read,
+    TextEditor::ClipboardWrite write)
+{
+    editor_->setClipboard(std::move(read), std::move(write));
+}
+
+
 void TextEditorView::refresh() {
     desired_cursor_x_.reset();
     invalidateLayout();

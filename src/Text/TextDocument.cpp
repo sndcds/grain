@@ -1,0 +1,272 @@
+
+#include <grain/Text/TextDocument.hpp>
+
+#include <stdexcept>
+#include <utility>
+
+namespace Grain::Text {
+
+TextDocument::TextDocument()
+    : dictionary_(std::make_shared<GlyphDictionary>()) {
+    paragraphs_.emplace_back(dictionary_);
+}
+
+auto TextDocument::paragraphCount() const noexcept -> size_type {
+    return paragraphs_.size();
+}
+
+auto TextDocument::empty() const noexcept -> bool {
+    return paragraphs_.empty() ||
+           (paragraphs_.size() == 1 &&
+            paragraphs_.front().text().empty());
+}
+
+auto TextDocument::dictionary() const noexcept
+    -> const std::shared_ptr<GlyphDictionary>& {
+    return dictionary_;
+}
+
+auto TextDocument::paragraphs() const noexcept
+    -> const std::vector<Paragraph>& {
+    return paragraphs_;
+}
+
+auto TextDocument::paragraph(size_type index) const
+    -> const Paragraph* {
+    if (index >= paragraphs_.size()) {
+        return nullptr;
+    }
+
+    return &paragraphs_[index];
+}
+
+auto TextDocument::paragraph(size_type index)
+    -> Paragraph* {
+    if (index >= paragraphs_.size()) {
+        return nullptr;
+    }
+
+    return &paragraphs_[index];
+}
+
+auto TextDocument::decodeLineEnding(
+    std::string_view input,
+    size_type position,
+    size_type& length
+) noexcept -> LineEnding {
+    length = 0;
+
+    if (position >= input.size()) {
+        return LineEnding::None;
+    }
+
+    if (input[position] == '\r') {
+        if (
+            position + 1 < input.size() &&
+            input[position + 1] == '\n'
+        ) {
+            length = 2;
+            return LineEnding::CRLF;
+        }
+
+        length = 1;
+        return LineEnding::CR;
+    }
+
+    if (input[position] == '\n') {
+        length = 1;
+        return LineEnding::LF;
+    }
+
+    return LineEnding::None;
+}
+
+auto TextDocument::encodeLineEnding(
+    LineEnding ending
+) noexcept -> std::string_view {
+    switch (ending) {
+        case LineEnding::LF:
+            return "\n";
+
+        case LineEnding::CR:
+            return "\r";
+
+        case LineEnding::CRLF:
+            return "\r\n";
+
+        case LineEnding::None:
+        default:
+            return {};
+    }
+}
+
+auto TextDocument::makeParagraph(
+    std::string_view utf8
+) const -> Paragraph {
+    Paragraph result(dictionary_);
+    result.text().assign(utf8);
+    return result;
+}
+
+void TextDocument::assign(std::string_view utf8) {
+    std::vector<Paragraph> new_paragraphs;
+
+    size_type position = 0;
+
+    while (position < utf8.size()) {
+        const auto paragraph_start = position;
+
+        while (
+            position < utf8.size() &&
+            utf8[position] != '\n' &&
+            utf8[position] != '\r'
+        ) {
+            ++position;
+        }
+
+        const auto paragraph_text = utf8.substr(
+            paragraph_start,
+            position - paragraph_start
+        );
+
+        size_type ending_length = 0;
+
+        const auto ending = decodeLineEnding(
+            utf8,
+            position,
+            ending_length
+        );
+
+        auto paragraph = makeParagraph(paragraph_text);
+        paragraph.setLineEndingAfter(ending);
+
+        new_paragraphs.push_back(std::move(paragraph));
+
+        position += ending_length;
+    }
+
+    // An empty document still contains one empty paragraph.
+    if (new_paragraphs.empty()) {
+        new_paragraphs.emplace_back(dictionary_);
+    }
+
+    paragraphs_ = std::move(new_paragraphs);
+    ensureValidStructure();
+}
+
+auto TextDocument::plainText() const -> std::string {
+    std::size_t total_bytes = 0;
+
+    for (const auto& paragraph : paragraphs_) {
+        total_bytes += paragraph.text().utf8().size();
+        total_bytes += encodeLineEnding(paragraph.lineEndingAfter()).size();
+    }
+
+    std::string result;
+    result.reserve(total_bytes);
+
+    for (const auto& paragraph : paragraphs_) {
+        result.append(paragraph.text().utf8());
+        result.append(encodeLineEnding(paragraph.lineEndingAfter()));
+    }
+
+    return result;
+}
+
+auto TextDocument::appendParagraph(
+    std::string_view utf8
+) -> size_type {
+    if (paragraphs_.empty()) {
+        paragraphs_.emplace_back(dictionary_);
+    }
+
+    paragraphs_.back().setLineEndingAfter(LineEnding::LF);
+
+    auto paragraph = makeParagraph(utf8);
+
+    paragraphs_.push_back(std::move(paragraph));
+
+    return paragraphs_.size() - 1;
+}
+
+auto TextDocument::insertParagraph(
+    size_type index,
+    std::string_view utf8
+) -> bool {
+    if (index > paragraphs_.size()) {
+        return false;
+    }
+
+    auto paragraph = makeParagraph(utf8);
+
+    if (paragraphs_.empty()) {
+        paragraphs_.push_back(std::move(paragraph));
+        return true;
+    }
+
+    if (index == paragraphs_.size()) {
+        return appendParagraph(utf8), true;
+    }
+
+    // The inserted paragraph takes the existing paragraph's
+    // line ending. The preceding paragraph gets a new LF.
+    paragraph.setLineEndingAfter(paragraphs_[index].lineEndingAfter());
+
+    paragraphs_[index].setLineEndingAfter(LineEnding::LF);
+
+    paragraphs_.insert(
+        paragraphs_.begin() + static_cast<std::ptrdiff_t>(index),
+        std::move(paragraph)
+    );
+
+    return true;
+}
+
+auto TextDocument::eraseParagraph(size_type index) -> bool {
+    if (index >= paragraphs_.size()) {
+        return false;
+    }
+
+    if (paragraphs_.size() == 1) {
+        paragraphs_.front() = Paragraph{dictionary_};
+        return true;
+    }
+
+    paragraphs_.erase(
+        paragraphs_.begin() + static_cast<std::ptrdiff_t>(index)
+    );
+
+    ensureValidStructure();
+
+    return true;
+}
+
+void TextDocument::clear() {
+    paragraphs_.clear();
+    paragraphs_.emplace_back(dictionary_);
+}
+
+auto TextDocument::setLineEnding(
+    size_type index,
+    LineEnding ending
+) -> bool {
+    if (index >= paragraphs_.size()) {
+        return false;
+    }
+
+    paragraphs_[index].setLineEndingAfter(ending);
+
+    // The final paragraph can also have a line ending.
+    // This preserves trailing newlines without requiring
+    // an additional empty paragraph.
+
+    return true;
+}
+
+void TextDocument::ensureValidStructure() {
+    if (paragraphs_.empty()) {
+        paragraphs_.emplace_back(dictionary_);
+    }
+}
+
+} // namespace Grain::Text

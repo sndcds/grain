@@ -1,0 +1,16 @@
+{
+    "organization": {
+        "id": 1,
+        "name": "Cultural Center",
+        "venues": [
+            {
+                "id": 10,
+                "name": "Main Hall"
+            },
+            {
+                "id": 11,
+                "name": "Small Stage"
+            }
+        ]
+    }
+}

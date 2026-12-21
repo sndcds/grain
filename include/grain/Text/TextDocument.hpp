@@ -1,0 +1,77 @@
+
+#pragma once
+
+#include <grain/Text/Paragraph.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace Grain::Text {
+
+class TextDocument {
+public:
+    using size_type = std::size_t;
+
+    TextDocument();
+
+    [[nodiscard]] auto paragraphCount() const noexcept -> size_type;
+
+    [[nodiscard]] auto empty() const noexcept -> bool;
+
+    [[nodiscard]] auto dictionary() const noexcept
+        -> const std::shared_ptr<GlyphDictionary>&;
+
+    [[nodiscard]] auto paragraphs() const noexcept
+        -> const std::vector<Paragraph>&;
+
+    [[nodiscard]] auto paragraph(size_type index) const
+        -> const Paragraph*;
+
+    [[nodiscard]] auto paragraph(size_type index)
+        -> Paragraph*;
+
+    // Import and export.
+    void assign(std::string_view utf8);
+
+    [[nodiscard]] auto plainText() const -> std::string;
+
+    // Paragraph management.
+    auto appendParagraph(std::string_view utf8 = {}) -> size_type;
+
+    auto insertParagraph(
+        size_type index,
+        std::string_view utf8 = {}
+    ) -> bool;
+
+    auto eraseParagraph(size_type index) -> bool;
+
+    void clear();
+
+    // Paragraph properties.
+    auto setLineEnding(size_type index, LineEnding ending) -> bool;
+
+private:
+    std::shared_ptr<GlyphDictionary> dictionary_;
+    std::vector<Paragraph> paragraphs_;
+
+    [[nodiscard]] static auto decodeLineEnding(
+        std::string_view input,
+        size_type position,
+        size_type& length
+    ) noexcept -> LineEnding;
+
+    [[nodiscard]] static auto encodeLineEnding(
+        LineEnding ending
+    ) noexcept -> std::string_view;
+
+    [[nodiscard]] auto makeParagraph(
+        std::string_view utf8
+    ) const -> Paragraph;
+
+    void ensureValidStructure();
+};
+
+} // namespace Grain::Text
