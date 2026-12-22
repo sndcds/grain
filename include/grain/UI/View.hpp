@@ -120,7 +120,7 @@ public:
 
 	void positionChildren(const Vec2d& position);
 
-	void setStyle(const LayoutViewStyle& style) {
+	virtual void setStyle(const LayoutViewStyle& style) {
 		style_ = &style;
 	}
 

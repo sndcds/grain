@@ -26,7 +26,6 @@ auto editorViewStyle() -> const LayoutViewStyle& {
 
 } // namespace
 
-
 TextEditor::TextEditor() {
     editor_view_ = &contentView().addChild<TextEditorView>();
 
@@ -34,7 +33,6 @@ TextEditor::TextEditor() {
 
     updateDocumentLayout();
 }
-
 
 void TextEditor::setDocument(Text::TextDocument document) {
     editor_view_->setDocument(std::move(document));
@@ -44,24 +42,30 @@ void TextEditor::setDocument(Text::TextDocument document) {
     requestRedraw();
 }
 
-
 void TextEditor::updateDocumentLayout() {
-    const double layout_width = bounds().width > 0.0
-        ? bounds().width / zoom()
-        : 600.0;
+    // Start with the viewport width before scrollbar allocation.
+    double layout_width =
+        std::max(0.0, bounds().width / zoom());
 
-    editor_view_->setLayoutWidth(
-        std::max(0.0, layout_width)
-    );
+    for (int i = 0; i < 3; ++i) {
+        // Measure the document using the current available width.
+        const Sized viewport_size = contentViewportSize();
 
-    const Sized document_size = editor_view_->contentSize();
+        layout_width = std::max(
+            0.0,
+            viewport_size.width / zoom()
+        );
 
-    setContentSize({
-        layout_width,
-        document_size.height
-    });
+        editor_view_->setLayoutWidth(
+            std::max(0.0, layout_width - 48.0)
+        );
+
+        const Sized document_size = editor_view_->contentSize();
+
+        // Include the paragraph view's horizontal margins.
+        setContentSize(document_size);
+    }
 }
-
 
 auto TextEditor::layoutPositioning(const Rectd& bounds)
     -> LayoutResult&

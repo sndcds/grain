@@ -139,7 +139,7 @@ public:
     //  Layout
     //--------------------------------------------------------------------------
 
-    void setStyle(const LayoutViewStyle& style) {
+    void setStyle(const LayoutViewStyle& style) override {
         View::setStyle(style);
 
         clip_style_.direction = style.direction;
@@ -168,9 +168,16 @@ public:
     //  Utils
     //--------------------------------------------------------------------------
 
-    [[nodiscard]] auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
-    [[nodiscard]] auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
+    [[nodiscard]]
+    auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
 
+    [[nodiscard]]
+    auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
+
+
+protected:
+    [[nodiscard]]
+    auto contentViewportSize() const -> Sized;
 
 private:
     struct ScrollBarGeometry {
@@ -194,8 +201,6 @@ private:
         -> ScrollBarGeometry;
 
     [[nodiscard]] auto maximumScrollPositionInternal() const -> Vec2d;
-
-    [[nodiscard]] auto contentViewportSize() const -> Sized;
 
     void drawScrollBar(
         GraphicContext& gc,

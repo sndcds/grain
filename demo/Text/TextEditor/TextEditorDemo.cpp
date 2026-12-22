@@ -27,7 +27,7 @@ auto main() -> int {
 
     LayoutViewStyle root_style;
     root_style.direction = LayoutDirection::TopToBottom;
-    root_style.element.padding = {24, 24, 24, 24};
+    root_style.element.padding = {0, 0, 0, 0};
     root_style.element.sizing.width.type = LayoutSizingType::Grow;
     root_style.element.sizing.height.type = LayoutSizingType::Grow;
 
