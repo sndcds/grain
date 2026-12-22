@@ -363,4 +363,30 @@ auto TextDocument::font(ParagraphStyleId style_id) const -> const Font* {
     return result;
 }
 
+auto TextDocument::revision() const noexcept -> std::uint64_t {
+    return revision_;
+}
+
+auto TextDocument::structureRevision() const noexcept -> std::uint64_t {
+    return structure_revision_;
+}
+
+auto TextDocument::styleRevision() const noexcept -> std::uint64_t {
+    return style_revision_;
+}
+
+void TextDocument::markChanged() noexcept {
+    ++revision_;
+}
+
+void TextDocument::markStructureChanged() noexcept {
+    ++structure_revision_;
+    markChanged();
+}
+
+void TextDocument::markStylesChanged() noexcept {
+    ++style_revision_;
+    markChanged();
+}
+
 } // namespace Grain::Text

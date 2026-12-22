@@ -29,6 +29,7 @@ auto Paragraph::text() const noexcept -> const GraphemeText& {
 }
 
 auto Paragraph::text() noexcept -> GraphemeText& {
+    markChanged();
     return text_;
 }
 
@@ -42,6 +43,7 @@ auto Paragraph::empty() const noexcept -> bool {
 
 void Paragraph::setText(std::string_view utf8) {
     text_.assign(utf8);
+    markChanged();
 
     const auto count = graphemeCount();
 
@@ -76,7 +78,12 @@ auto Paragraph::styleId() const noexcept -> ParagraphStyleId {
 }
 
 void Paragraph::setStyleId(ParagraphStyleId style_id) noexcept {
+    if (style_id_ == style_id) {
+        return;
+    }
+
     style_id_ = style_id;
+    markChanged();
 }
 
 auto Paragraph::formatting() const noexcept
@@ -86,6 +93,7 @@ auto Paragraph::formatting() const noexcept
 
 auto Paragraph::formatting() noexcept
     -> std::vector<FormattedRange>& {
+    markChanged();
     return formatting_;
 }
 
@@ -105,10 +113,12 @@ void Paragraph::addFormatting(const FormattedRange& range) {
     }
 
     formatting_.push_back(std::move(normalized));
+    markChanged();
 }
 
 void Paragraph::clearFormatting() noexcept {
     formatting_.clear();
+    markChanged();
 }
 
 auto Paragraph::inlineObjects() const noexcept
@@ -118,6 +128,7 @@ auto Paragraph::inlineObjects() const noexcept
 
 auto Paragraph::inlineObjects() noexcept
     -> std::vector<InlineObject>& {
+    markChanged();
     return inline_objects_;
 }
 
@@ -146,7 +157,12 @@ auto Paragraph::lineEndingAfter() const noexcept -> LineEnding {
 }
 
 void Paragraph::setLineEndingAfter(LineEnding ending) noexcept {
+    if (line_ending_after_ == ending) {
+        return;
+    }
+
     line_ending_after_ = ending;
+    markChanged();
 }
 
 auto Paragraph::graphemeAdvances(const Font& font) const
@@ -231,6 +247,14 @@ void Paragraph::graphemeAdvances(
 
         advances.push_back(advance);
     }
+}
+
+auto Paragraph::revision() const noexcept -> std::uint64_t {
+    return revision_;
+}
+
+void Paragraph::markChanged() noexcept {
+    ++revision_;
 }
 
 } // namespace Grain::Text

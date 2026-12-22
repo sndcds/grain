@@ -88,7 +88,20 @@ public:
     [[nodiscard]]
     auto font(ParagraphStyleId style_id) const -> const Font*;
 
+    [[nodiscard]]
+    auto revision() const noexcept -> std::uint64_t;
+
+    [[nodiscard]]
+    auto structureRevision() const noexcept -> std::uint64_t;
+
+    [[nodiscard]]
+    auto styleRevision() const noexcept -> std::uint64_t;
+
 private:
+    std::uint64_t revision_ = 0;
+    std::uint64_t structure_revision_ = 0;
+    std::uint64_t style_revision_ = 0;
+
     std::shared_ptr<GlyphDictionary> dictionary_;
     std::vector<Paragraph> paragraphs_;
     std::vector<ParagraphStyle> paragraph_styles_;
@@ -113,6 +126,10 @@ private:
     ) const -> Paragraph;
 
     void ensureValidStructure();
+
+    void markChanged() noexcept;
+    void markStructureChanged() noexcept;
+    void markStylesChanged() noexcept;
 };
 
 } // namespace Grain::Text

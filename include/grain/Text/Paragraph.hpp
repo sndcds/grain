@@ -199,9 +199,12 @@ public:
         bool use_pair_adjustments = false
     ) const;
 
+    [[nodiscard]]
+    auto revision() const noexcept -> std::uint64_t;
 
 private:
     GraphemeText text_;
+    std::uint64_t revision_ = 0;
 
     ParagraphStyleId style_id_ = 0;
 
@@ -209,6 +212,8 @@ private:
     std::vector<InlineObject> inline_objects_;
 
     LineEnding line_ending_after_ = LineEnding::None;
+
+    void markChanged() noexcept;
 };
 
 } // namespace Grain::Text
