@@ -215,12 +215,9 @@ auto TextDocument::insertParagraph(
         return true;
     }
 
-    // The existing paragraph's line ending belongs to the
-    // newly inserted paragraph. The preceding paragraph gets LF.
-    const auto existing_ending = paragraphs_[index].lineEndingAfter();
-
-    paragraph.setLineEndingAfter(existing_ending);
-    paragraphs_[index].setLineEndingAfter(LineEnding::LF);
+    // The inserted paragraph precedes the existing paragraph.
+    // Give it a line ending and preserve the existing endings.
+    paragraph.setLineEndingAfter(LineEnding::LF);
 
     paragraphs_.insert(
         paragraphs_.begin() + static_cast<std::ptrdiff_t>(index),
