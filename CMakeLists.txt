@@ -284,6 +284,7 @@ target_sources(
         src/String/Character.cpp
 
         src/Text/TextDocument.cpp
+        src/Text/TextDocumentLayout.cpp
         src/Text/TextWordLayout.cpp
         src/Text/TextEditor.cpp
         src/Text/Paragraph.cpp

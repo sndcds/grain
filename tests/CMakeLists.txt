@@ -35,6 +35,7 @@ add_executable(
         Text/GraphemeTranscoderTests.cpp
         Text/GraphemeTextTests.cpp
         Text/ParagraphLayoutTests.cpp
+        Text/TextDocumentLayoutTests.cpp
         Text/TextDocumentTests.cpp
         Text/ParagraphHeightIndexTests.cpp
 

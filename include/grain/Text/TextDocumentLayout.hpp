@@ -1,0 +1,69 @@
+#pragma once
+
+#include <grain/Text/ParagraphHeightIndex.hpp>
+#include <grain/Text/ParagraphLayout.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace Grain::Text {
+
+class TextDocument;
+
+class TextDocumentLayout {
+public:
+    using size_type = std::size_t;
+
+    TextDocumentLayout(
+        const TextDocument& document,
+        double width,
+        double estimated_paragraph_height
+    );
+
+    [[nodiscard]]
+    auto width() const noexcept -> double;
+
+    [[nodiscard]]
+    auto paragraphCount() const -> size_type;
+
+    [[nodiscard]]
+    auto totalHeight() const -> double;
+
+    [[nodiscard]]
+    auto paragraphTop(size_type index) const -> double;
+
+    [[nodiscard]]
+    auto paragraphHeight(size_type index) const -> double;
+
+    [[nodiscard]]
+    auto paragraphAt(double y) const
+        -> std::optional<size_type>;
+
+    // Creates or refreshes the layout when necessary.
+    // Returns nullptr for an invalid paragraph index.
+    auto paragraphLayout(size_type index)
+        -> const ParagraphLayout*;
+
+private:
+    const TextDocument& document_;
+
+    double width_ = 0.0;
+    double estimated_paragraph_height_ = 0.0;
+
+    mutable ParagraphHeightIndex height_index_;
+
+    mutable std::uint64_t structure_revision_ = 0;
+    mutable std::uint64_t style_revision_ = 0;
+
+    mutable std::vector<std::uint64_t> paragraph_revisions_;
+    mutable std::vector<std::unique_ptr<ParagraphLayout>> paragraph_layouts_;
+
+    void synchronize() const;
+
+    auto layoutParagraph(size_type index) -> bool;
+};
+
+} // namespace Grain::Text
