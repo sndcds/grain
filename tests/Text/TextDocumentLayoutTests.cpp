@@ -484,3 +484,27 @@ TEST_CASE("TextDocumentLayout returns visible laid out paragraphs",
     CHECK(paragraphs[1].geometry.top == 52.0);
     CHECK(paragraphs[1].geometry.height == 32.0);
 }
+
+TEST_CASE("TextDocumentLayout tracks layout revisions",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    const auto initial_revision = layout.layoutRevision();
+
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+
+    CHECK(layout.layoutRevision() > initial_revision);
+
+    const auto first_layout_revision = layout.layoutRevision();
+
+    document.paragraph(0)->setText("A longer paragraph");
+
+    // Synchronization detects the paragraph change.
+    static_cast<void>(layout.paragraphCount());
+
+    CHECK(layout.layoutRevision() > first_layout_revision);
+}

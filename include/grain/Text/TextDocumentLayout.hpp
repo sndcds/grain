@@ -91,8 +91,13 @@ public:
         double overscan = 200.0
     ) -> void;
 
+    [[nodiscard]]
+    auto layoutRevision() const noexcept -> std::uint64_t;
+
 private:
     const TextDocument& document_;
+
+    mutable std::uint64_t layout_revision_ = 0;
 
     double width_ = 0.0;
     double estimated_paragraph_height_ = 0.0;

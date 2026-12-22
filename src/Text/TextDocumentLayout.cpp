@@ -124,69 +124,82 @@ auto TextDocumentLayout::paragraphLayout(size_type index)
     return paragraph_layouts_[index].get();
 }
 
-void TextDocumentLayout::synchronize() const {
-    const auto count = document_.paragraphCount();
+auto TextDocumentLayout::synchronize() const -> void {
 
-    // Paragraph structure changed: indices may refer to different
-    // paragraphs, so all cached layouts and heights must be discarded.
-    if (structure_revision_ != document_.structureRevision()) {
+    const auto current_structure_revision = document_.structureRevision();
+    const auto current_style_revision = document_.styleRevision();
+
+    const auto paragraph_count = document_.paragraphCount();
+
+    // Document structure changed.
+    if (structure_revision_ != current_structure_revision) {
+
         height_index_ = {};
 
         height_index_.setParagraphCount(
-            count,
+            paragraph_count,
             estimated_paragraph_height_
         );
 
-        paragraph_revisions_.resize(count);
+        paragraph_revisions_.resize(paragraph_count);
         paragraph_layouts_.clear();
-        paragraph_layouts_.resize(count);
+        paragraph_layouts_.resize(paragraph_count);
 
-        for (size_type i = 0; i < count; ++i) {
-            paragraph_revisions_[i] =
-                document_.paragraph(i)->revision();
+        for (size_type index = 0; index < paragraph_count; ++index) {
+            const auto* paragraph = document_.paragraph(index);
+
+            paragraph_revisions_[index] = paragraph->revision();
         }
 
-        structure_revision_ = document_.structureRevision();
-        style_revision_ = document_.styleRevision();
+        structure_revision_ = current_structure_revision;
+        style_revision_ = current_style_revision;
+
+        ++layout_revision_;
 
         return;
     }
 
-    // A paragraph style definition may affect many paragraphs.
-    if (style_revision_ != document_.styleRevision()) {
-        for (size_type i = 0; i < count; ++i) {
-            paragraph_layouts_[i].reset();
+    // Paragraph styles changed.
+    if (style_revision_ != current_style_revision) {
 
+        for (auto& paragraph_layout : paragraph_layouts_) {
+            paragraph_layout.reset();
+        }
+
+        for (size_type index = 0; index < paragraph_count; ++index) {
             height_index_.setHeight(
-                i,
+                index,
                 estimated_paragraph_height_
             );
 
-            paragraph_revisions_[i] =
-                document_.paragraph(i)->revision();
+            const auto* paragraph = document_.paragraph(index);
+            paragraph_revisions_[index] = paragraph->revision();
         }
 
-        style_revision_ = document_.styleRevision();
+        style_revision_ = current_style_revision;
+
+        ++layout_revision_;
+
         return;
     }
 
-    // Only invalidate paragraphs whose own revision changed.
-    for (size_type i = 0; i < count; ++i) {
-        const auto* paragraph = document_.paragraph(i);
-        const auto revision = paragraph->revision();
+    // Individual paragraphs changed.// Individual paragraphs changed.
+    for (size_type index = 0; index < paragraph_count; ++index) {
+        const auto* paragraph = document_.paragraph(index);
 
-        if (paragraph_revisions_[i] == revision) {
-            continue;
+        if (paragraph_revisions_[index] != paragraph->revision()) {
+
+            paragraph_layouts_[index].reset();
+
+            height_index_.setHeight(
+                index,
+                estimated_paragraph_height_
+            );
+
+            paragraph_revisions_[index] = paragraph->revision();
+
+            ++layout_revision_;
         }
-
-        paragraph_layouts_[i].reset();
-
-        height_index_.setHeight(
-            i,
-            estimated_paragraph_height_
-        );
-
-        paragraph_revisions_[i] = revision;
     }
 }
 
@@ -242,8 +255,13 @@ auto TextDocumentLayout::layoutParagraph(size_type index) -> bool {
         return false;
     }
 
-    height_index_.setHeight(index, height);
+    if (!height_index_.setHeight(index, height)) {
+        return false;
+    }
+
     paragraph_layouts_[index] = std::move(layout);
+
+    ++layout_revision_;
 
     return true;
 }
@@ -360,6 +378,10 @@ auto TextDocumentLayout::laidOutParagraphs(
     for (auto index = range.first; index < range.last; ++index) {
         paragraphs.push_back(laidOutParagraph(index));
     }
+}
+
+auto TextDocumentLayout::layoutRevision() const noexcept -> std::uint64_t {
+    return layout_revision_;
 }
 
 } // namespace Grain::Text
