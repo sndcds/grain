@@ -211,3 +211,23 @@ TEST_CASE("ParagraphLayout rejects invalid maximum widths", "[ParagraphLayout]")
         );
     }
 }
+
+TEST_CASE("Paragraph grapheme advances match full text width", "[ParagraphLayout]") {
+    auto font = makeFont();
+
+    const Paragraph paragraph{"AVATAR To Grain"};
+
+    std::vector<double> advances;
+    paragraph.graphemeAdvances(font, advances, true);
+
+    double total_width = 0.0;
+
+    for (const auto advance : advances) {
+        total_width += advance;
+    }
+
+    const auto utf8 = paragraph.text().utf8();
+    const auto text_width = font.textDimension(utf8.c_str()).width;
+    
+    CHECK(std::abs(total_width - text_width) < 0.01);
+}
