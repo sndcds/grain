@@ -1,0 +1,383 @@
+
+#include <grain/UI/Text/ParagraphLayoutView.hpp>
+
+#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <iterator>
+#include <string>
+#include <string_view>
+
+namespace Grain {
+
+using namespace Text;
+
+namespace {
+
+constexpr double left_margin = 24.0;
+constexpr double top_margin = 24.0;
+constexpr double estimated_paragraph_height = 32.0;
+
+const Color line_color{1.0f, 0.0f, 0.0f, 0.1f};
+const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.1f};
+const Color text_color{0.1f, 0.1f, 0.1f, 1.0f};
+const Color baseline_color{1.0f, 0.0f, 0.7f, 0.1f};
+
+auto lineText(
+    const Paragraph& paragraph,
+    GraphemeIndex start,
+    GraphemeIndex length
+) -> std::string {
+
+    const auto utf8 = paragraph.text().utf8();
+
+    const GraphemeSegmenter segmenter{utf8};
+
+    const auto byte_start = segmenter.byteOffset(start);
+    const auto byte_end = segmenter.byteOffset(
+        static_cast<std::size_t>(start) + length
+    );
+
+    return utf8.substr(
+        byte_start,
+        byte_end - byte_start
+    );
+}
+
+auto graphemeText(
+    const Paragraph& paragraph,
+    GraphemeIndex index
+) -> std::string {
+
+    return lineText(paragraph, index, 1);
+}
+
+auto isJustificationWhitespace(
+    std::string_view grapheme
+) -> bool {
+
+    if (grapheme.empty()) {
+        return false;
+    }
+
+    // ASCII whitespace: U+0009 through U+000D and U+0020.
+    if (grapheme.size() == 1) {
+        const auto character =
+            static_cast<unsigned char>(grapheme.front());
+
+        return
+            (character >= 0x09 && character <= 0x0D) ||
+            character == 0x20;
+    }
+
+    // CRLF is a single extended grapheme cluster.
+    if (grapheme == "\r\n") {
+        return true;
+    }
+
+    // Unicode White_Space property.
+    static constexpr std::string_view unicode_whitespace[] = {
+        "\xC2\x85",       // U+0085 NEXT LINE
+        "\xC2\xA0",       // U+00A0 NO-BREAK SPACE
+        "\xE1\x9A\x80",   // U+1680 OGHAM SPACE MARK
+
+        "\xE2\x80\x80",   // U+2000 EN QUAD
+        "\xE2\x80\x81",   // U+2001 EM QUAD
+        "\xE2\x80\x82",   // U+2002 EN SPACE
+        "\xE2\x80\x83",   // U+2003 EM SPACE
+        "\xE2\x80\x84",   // U+2004 THREE-PER-EM SPACE
+        "\xE2\x80\x85",   // U+2005 FOUR-PER-EM SPACE
+        "\xE2\x80\x86",   // U+2006 SIX-PER-EM SPACE
+        "\xE2\x80\x87",   // U+2007 FIGURE SPACE
+        "\xE2\x80\x88",   // U+2008 PUNCTUATION SPACE
+        "\xE2\x80\x89",   // U+2009 THIN SPACE
+        "\xE2\x80\x8A",   // U+200A HAIR SPACE
+
+        "\xE2\x80\xA8",   // U+2028 LINE SEPARATOR
+        "\xE2\x80\xA9",   // U+2029 PARAGRAPH SEPARATOR
+        "\xE2\x80\xAF",   // U+202F NARROW NO-BREAK SPACE
+        "\xE2\x81\x9F",   // U+205F MEDIUM MATHEMATICAL SPACE
+        "\xE3\x80\x80"    // U+3000 IDEOGRAPHIC SPACE
+    };
+
+    return std::find(
+        std::begin(unicode_whitespace),
+        std::end(unicode_whitespace),
+        grapheme
+    ) != std::end(unicode_whitespace);
+}
+
+} // namespace
+
+ParagraphLayoutView::ParagraphLayoutView(
+    double layout_width
+)
+    : layout_width_(layout_width) {
+}
+
+void ParagraphLayoutView::setDocument(
+    const Text::TextDocument& document
+) {
+    document_ = &document;
+
+    rebuildLayout();
+
+    requestRedraw();
+}
+
+void ParagraphLayoutView::setLayoutWidth(double width) {
+    if (width <= 0.0 || width == layout_width_) {
+        return;
+    }
+
+    layout_width_ = width;
+
+    rebuildLayout();
+
+    requestRedraw();
+}
+
+auto ParagraphLayoutView::contentSize() const -> Sized {
+
+    const auto height = layout_
+        ? layout_->totalHeight()
+        : 0.0;
+
+    return {
+        layout_width_ + left_margin * 2.0,
+        height + top_margin * 2.0
+    };
+}
+
+void ParagraphLayoutView::rebuildLayout() {
+
+    layout_.reset();
+    visible_paragraphs_.clear();
+
+    if (document_ == nullptr) {
+        return;
+    }
+
+    layout_ = std::make_unique<TextDocumentLayout>(
+        *document_,
+        layout_width_,
+        estimated_paragraph_height
+    );
+}
+
+void ParagraphLayoutView::drawContent(
+    GraphicContext& gc,
+    const Rectd& dirty_rect
+) {
+    if (document_ == nullptr || layout_ == nullptr) {
+        return;
+    }
+
+    layout_->laidOutParagraphs(
+        std::max(0.0, dirty_rect.y - top_margin),
+        dirty_rect.height,
+        visible_paragraphs_
+    );
+
+    gc.save();
+    gc.setStrokeWidth(1.0);
+
+    for (const auto& data : visible_paragraphs_) {
+
+        if (data.layout == nullptr) {
+            continue;
+        }
+
+        const auto* paragraph = document_->paragraph(data.index);
+
+        if (paragraph == nullptr) {
+            continue;
+        }
+
+        const auto* style =
+            document_->paragraphStyle(paragraph->styleId());
+
+        const auto* font =
+            document_->font(paragraph->styleId());
+
+        if (font == nullptr) {
+            continue;
+        }
+
+        const Color foreground =
+            style != nullptr
+                ? Color{
+                    style->foreground.r,
+                    style->foreground.g,
+                    style->foreground.b,
+                    style->foreground.a
+                }
+                : text_color;
+
+        const double line_height =
+            style != nullptr && style->line_height > 0.0
+                ? style->line_height
+                : font->lineHeight();
+
+        const double space_before =
+            style != nullptr
+                ? std::max(0.0, style->space_before)
+                : 0.0;
+
+        const double indent_left =
+            style != nullptr
+                ? style->indent_left
+                : 0.0;
+
+        const double paragraph_x =
+            left_margin + indent_left;
+
+        std::vector<double> advances;
+
+        paragraph->graphemeAdvances(
+            *font,
+            advances,
+            true
+        );
+
+        double line_y =
+            top_margin +
+            data.geometry.top +
+            space_before;
+
+        for (const auto& line : data.layout->lines()) {
+
+            const double line_x =
+                paragraph_x +
+                line.indent +
+                line.alignment_offset;
+
+            const bool justified =
+                style != nullptr &&
+                style->alignment == TextAlignment::Justified &&
+                line.justification_extra > 0.0;
+
+            if (!justified) {
+
+                const auto text = lineText(
+                    *paragraph,
+                    line.start,
+                    line.length
+                );
+
+                gc.drawText(
+                    String{text},
+                    {line_x, line_y},
+                    font,
+                    foreground
+                );
+
+            } else {
+
+                double x = line_x;
+
+                for (GraphemeIndex i = line.start;
+                     i < line.end();
+                     ++i) {
+
+                    if (i >= advances.size()) {
+                        break;
+                    }
+
+                    const auto text = graphemeText(
+                        *paragraph,
+                        i
+                    );
+
+                    gc.drawText(
+                        String{text},
+                        {x, line_y},
+                        font,
+                        foreground
+                    );
+
+                    x += advances[i];
+
+                    if (isJustificationWhitespace(text)) {
+                        x += line.justification_extra;
+                    }
+                }
+            }
+
+            // Red: complete visual line.
+            gc.setStrokeColor(line_color);
+            gc.strokeRect({
+                line_x,
+                line_y,
+                line.width + (
+                    justified
+                        ? line.justification_extra
+                        : 0.0
+                ),
+                line_height
+            });
+
+            // Pink: font baseline.
+            const double baseline_y =
+                line_y + font->ascent();
+
+            const double glyph_top =
+                baseline_y - font->ascent();
+
+            const double glyph_bottom =
+                baseline_y + font->descent();
+
+            const double glyph_height =
+                glyph_bottom - glyph_top;
+
+            gc.setStrokeColor(baseline_color);
+            gc.beginPath();
+            gc.moveTo({line_x, baseline_y});
+            gc.lineTo({line_x + line.width, baseline_y});
+            gc.strokePath();
+
+            // Green: individual grapheme bounds.
+            gc.setStrokeColor(grapheme_color);
+
+            double x = line_x;
+
+            for (GraphemeIndex i = line.start;
+                 i < line.end();
+                 ++i) {
+
+                if (i >= advances.size()) {
+                    break;
+                }
+
+                const double advance = advances[i];
+
+                gc.strokeRect({
+                    x,
+                    glyph_top,
+                    advance,
+                    glyph_height
+                });
+
+                x += advance;
+
+                if (justified) {
+                    const auto text = graphemeText(
+                        *paragraph,
+                        i
+                    );
+
+                    if (isJustificationWhitespace(text)) {
+                        x += line.justification_extra;
+                    }
+                }
+            }
+
+            line_y += line_height;
+        }
+    }
+
+    gc.restore();
+}
+
+} // namespace Grain

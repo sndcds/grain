@@ -123,6 +123,80 @@ auto calculateAlignmentOffset(
     }
 }
 
+auto countJustificationSpaces(
+    const Paragraph& paragraph,
+    const GraphemeSegmenter& segmenter,
+    GraphemeIndex start,
+    GraphemeIndex end
+) -> std::size_t {
+    const auto utf8 = paragraph.text().utf8();
+
+    // Exclude trailing whitespace, just as measureLineWidth() does.
+    while (end > start) {
+        const auto byte_start = segmenter.byteOffset(end - 1);
+        const auto byte_end = segmenter.byteOffset(end);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (!isBreakableWhitespace(grapheme)) {
+            break;
+        }
+
+        --end;
+    }
+
+    std::size_t count = 0;
+
+    for (auto index = start; index < end; ++index) {
+        const auto byte_start = segmenter.byteOffset(index);
+        const auto byte_end = segmenter.byteOffset(index + 1);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (isBreakableWhitespace(grapheme)) {
+            ++count;
+        }
+    }
+
+    return count;
+}
+
+auto calculateJustificationExtra(
+    TextAlignment alignment,
+    const Paragraph& paragraph,
+    const GraphemeSegmenter& segmenter,
+    GraphemeIndex start,
+    GraphemeIndex end,
+    double line_width,
+    double available_width
+) -> double {
+    if (alignment != TextAlignment::Justified) {
+        return 0.0;
+    }
+
+    const auto space_count = countJustificationSpaces(
+        paragraph,
+        segmenter,
+        start,
+        end
+    );
+
+    if (space_count == 0) {
+        return 0.0;
+    }
+
+    return std::max(
+        0.0,
+        available_width - line_width
+    ) / static_cast<double>(space_count);
+}
+
 } // namespace
 
 ParagraphLayout::ParagraphLayout(
@@ -220,6 +294,16 @@ ParagraphLayout::ParagraphLayout(
                     break_end
                 );
 
+                const auto justification_extra = calculateJustificationExtra(
+                    alignment,
+                    paragraph,
+                    segmenter,
+                    line_start,
+                    break_end,
+                    measured_width,
+                    line_max_width
+                );
+
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(break_end - line_start),
@@ -229,7 +313,8 @@ ParagraphLayout::ParagraphLayout(
                         alignment,
                         measured_width,
                         line_max_width
-                    )
+                    ),
+                    justification_extra
                 });
 
                 line_start = break_end;
@@ -244,6 +329,16 @@ ParagraphLayout::ParagraphLayout(
                     index
                 );
 
+                const auto justification_extra = calculateJustificationExtra(
+                    alignment,
+                    paragraph,
+                    segmenter,
+                    line_start,
+                    index,
+                    measured_width,
+                    line_max_width
+                );
+
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(index - line_start),
@@ -253,7 +348,8 @@ ParagraphLayout::ParagraphLayout(
                         alignment,
                         measured_width,
                         line_max_width
-                    )
+                    ),
+                    justification_extra
                 });
 
                 line_start = index;

@@ -1,7 +1,11 @@
+
 #include "ParagraphLayoutView.hpp"
 
 #include <algorithm>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace Grain {
 
@@ -23,9 +27,7 @@ auto lineText(
     GraphemeIndex start,
     GraphemeIndex length
 ) -> std::string {
-
     const auto utf8 = paragraph.text().utf8();
-
     const GraphemeSegmenter segmenter{utf8};
 
     const auto byte_start = segmenter.byteOffset(start);
@@ -37,6 +39,67 @@ auto lineText(
         byte_start,
         byte_end - byte_start
     );
+}
+
+auto graphemeText(
+    const Paragraph& paragraph,
+    const GraphemeSegmenter& segmenter,
+    GraphemeIndex index
+) -> std::string {
+    const auto utf8 = paragraph.text().utf8();
+
+    const auto byte_start = segmenter.byteOffset(index);
+    const auto byte_end = segmenter.byteOffset(index + 1);
+
+    return utf8.substr(
+        byte_start,
+        byte_end - byte_start
+    );
+}
+
+auto isJustificationWhitespace(
+    std::string_view grapheme
+) -> bool {
+    return
+        grapheme == " " ||
+        grapheme == "\t" ||
+        grapheme == "\xE1\x9A\x80" ||
+        grapheme == "\xE2\x80\x80" ||
+        grapheme == "\xE2\x80\x81" ||
+        grapheme == "\xE2\x80\x82" ||
+        grapheme == "\xE2\x80\x83" ||
+        grapheme == "\xE2\x80\x84" ||
+        grapheme == "\xE2\x80\x85" ||
+        grapheme == "\xE2\x80\x86" ||
+        grapheme == "\xE2\x80\x88" ||
+        grapheme == "\xE2\x80\x89" ||
+        grapheme == "\xE2\x80\x8A" ||
+        grapheme == "\xE2\x81\x9F" ||
+        grapheme == "\xE3\x80\x80";
+}
+
+auto lastVisibleGrapheme(
+    const Paragraph& paragraph,
+    const GraphemeSegmenter& segmenter,
+    const ParagraphLine& line
+) -> GraphemeIndex {
+    auto index = line.end();
+
+    while (index > line.start) {
+        const auto grapheme = graphemeText(
+            paragraph,
+            segmenter,
+            index - 1
+        );
+
+        if (!isJustificationWhitespace(grapheme)) {
+            break;
+        }
+
+        --index;
+    }
+
+    return index;
 }
 
 } // namespace
@@ -70,7 +133,6 @@ void ParagraphLayoutView::setLayoutWidth(double width) {
 }
 
 auto ParagraphLayoutView::contentSize() const -> Sized {
-
     const auto height = layout_
         ? layout_->totalHeight()
         : 0.0;
@@ -82,7 +144,6 @@ auto ParagraphLayoutView::contentSize() const -> Sized {
 }
 
 void ParagraphLayoutView::rebuildLayout() {
-
     layout_ = std::make_unique<TextDocumentLayout>(
         document_,
         layout_width_,
@@ -112,7 +173,6 @@ void ParagraphLayoutView::drawContent(
     gc.setStrokeWidth(1.0);
 
     for (const auto& data : visible_paragraphs_) {
-
         if (data.layout == nullptr) {
             continue;
         }
@@ -161,6 +221,14 @@ void ParagraphLayoutView::drawContent(
         const double paragraph_x =
             left_margin + indent_left;
 
+        const auto alignment =
+            style != nullptr
+                ? style->alignment
+                : TextAlignment::Left;
+
+        const bool justified =
+            alignment == TextAlignment::Justified;
+
         // Calculate advances only for paragraphs that are visible.
         std::vector<double> advances;
 
@@ -170,31 +238,77 @@ void ParagraphLayoutView::drawContent(
             true
         );
 
+        const GraphemeSegmenter segmenter{
+            paragraph->text().utf8()
+        };
+
         double line_y =
             top_margin +
             data.geometry.top +
             space_before;
 
         for (const auto& line : data.layout->lines()) {
-
-            const auto text = lineText(
-                *paragraph,
-                line.start,
-                line.length
-            );
+            const double line_x =
+                paragraph_x + line.indent + line.alignment_offset;
 
             // Draw the actual line.
-            gc.drawText(
-                String{text},
-                {paragraph_x + line.indent + line.alignment_offset, line_y},
-                font,
-                foreground
-            );
+            if (!justified || line.justification_extra <= 0.0) {
+                const auto text = lineText(
+                    *paragraph,
+                    line.start,
+                    line.length
+                );
+
+                gc.drawText(
+                    String{text},
+                    {line_x, line_y},
+                    font,
+                    foreground
+                );
+            }
+            else {
+                const auto last_visible_index = lastVisibleGrapheme(
+                    *paragraph,
+                    segmenter,
+                    line
+                );
+
+                double text_x = line_x;
+
+                for (GraphemeIndex i = line.start;
+                     i < line.end();
+                     ++i) {
+                    if (i >= advances.size()) {
+                        break;
+                    }
+
+                    const auto grapheme = graphemeText(
+                        *paragraph,
+                        segmenter,
+                        i
+                    );
+
+                    gc.drawText(
+                        String{grapheme},
+                        {text_x, line_y},
+                        font,
+                        foreground
+                    );
+
+                    text_x += advances[i];
+
+                    // Expand only whitespace between visible graphemes.
+                    if (i < last_visible_index &&
+                        isJustificationWhitespace(grapheme)) {
+                        text_x += line.justification_extra;
+                    }
+                }
+            }
 
             // Red: complete visual line.
             gc.setStrokeColor(line_color);
             gc.strokeRect({
-                paragraph_x + line.indent + line.alignment_offset,
+                line_x,
                 line_y,
                 line.width,
                 line_height
@@ -222,12 +336,15 @@ void ParagraphLayoutView::drawContent(
             // Green: individual grapheme bounds.
             gc.setStrokeColor(grapheme_color);
 
-            double x = paragraph_x + line.indent + line.alignment_offset;
+            const auto last_visible_index = justified
+                ? lastVisibleGrapheme(*paragraph, segmenter, line)
+                : line.end();
+
+            double x = line_x;
 
             for (GraphemeIndex i = line.start;
                  i < line.end();
                  ++i) {
-
                 if (i >= advances.size()) {
                     break;
                 }
@@ -242,6 +359,20 @@ void ParagraphLayoutView::drawContent(
                 });
 
                 x += advance;
+
+                if (justified &&
+                    i < last_visible_index &&
+                    line.justification_extra > 0.0) {
+                    const auto grapheme = graphemeText(
+                        *paragraph,
+                        segmenter,
+                        i
+                    );
+
+                    if (isJustificationWhitespace(grapheme)) {
+                        x += line.justification_extra;
+                    }
+                }
             }
 
             line_y += line_height;

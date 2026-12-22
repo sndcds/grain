@@ -335,3 +335,40 @@ TEST_CASE("ParagraphLayout calculates horizontal alignment offsets", "[Paragraph
     CHECK(std::abs(center_layout.lines()[0].alignment_offset - 50.0) < 0.01);
     CHECK(std::abs(right_layout.lines()[0].alignment_offset - 100.0) < 0.01);
 }
+
+TEST_CASE("ParagraphLayout calculates justification spacing", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"AA BB CC DD"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    // Force the paragraph to wrap after the second word.
+    const double max_width =
+        advances[0] +
+        advances[1] +
+        advances[2] +
+        advances[3] +
+        advances[4] +
+        20.0;
+
+    const ParagraphLayout layout{
+        paragraph,
+        font,
+        max_width,
+        0.0,
+        TextAlignment::Justified
+    };
+
+    REQUIRE(layout.lines().size() > 1);
+
+    // Wrapped lines with internal spaces should receive extra spacing.
+    CHECK(layout.lines()[0].justification_extra > 0.0);
+
+    // The final line must not be justified.
+    CHECK(layout.lines().back().justification_extra == 0.0);
+
+    // Justification does not use a horizontal alignment offset.
+    for (const auto& line : layout.lines()) {
+        CHECK(line.alignment_offset == 0.0);
+    }
+}
