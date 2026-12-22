@@ -288,6 +288,7 @@ target_sources(
         src/Text/TextEditor.cpp
         src/Text/Paragraph.cpp
         src/Text/ParagraphLayout.cpp
+        src/Text/ParagraphHeightIndex.cpp
         src/Text/GlyphDictionary.cpp
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp
@@ -493,6 +494,7 @@ target_sources(
         include/grain/Text/Unicode/detail/GraphemeUnicodeData.hpp
         include/grain/Text/GraphemeTranscoder.hpp
         include/grain/Text/GraphemeText.hpp
+        include/grain/Text/ParagraphHeightIndex.hpp
 
         include/grain/Image/Image.hpp
         include/grain/Image/ImageAccess.hpp

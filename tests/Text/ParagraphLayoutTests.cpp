@@ -2,6 +2,7 @@
 
 #include <grain/Text/Paragraph.hpp>
 #include <grain/Text/ParagraphLayout.hpp>
+#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 #include <grain/Text/Font.hpp>
 
 #include <cmath>
@@ -228,6 +229,33 @@ TEST_CASE("Paragraph grapheme advances match full text width", "[ParagraphLayout
 
     const auto utf8 = paragraph.text().utf8();
     const auto text_width = font.textDimension(utf8.c_str()).width;
-    
+
     CHECK(std::abs(total_width - text_width) < 0.01);
+}
+
+TEST_CASE("ParagraphLayout line widths match CoreText", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"AVATAR"};
+
+    const auto utf8 = paragraph.text().utf8();
+    GraphemeSegmenter segmenter(utf8);
+
+    const ParagraphLayout layout{paragraph, font, 35.0};
+
+    REQUIRE(layout.lines().size() > 1);
+
+    for (const auto& line : layout.lines()) {
+        const auto byte_start = segmenter.byteOffset(line.start);
+        const auto byte_end = segmenter.byteOffset(line.end());
+
+        const std::string line_text{
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        };
+
+        const auto expected_width =
+            font.textDimension(line_text.c_str()).width;
+
+        CHECK(std::abs(line.width - expected_width) < 0.01);
+    }
 }

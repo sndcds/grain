@@ -36,6 +36,7 @@ add_executable(
         Text/GraphemeTextTests.cpp
         Text/ParagraphLayoutTests.cpp
         Text/TextDocumentTests.cpp
+        Text/ParagraphHeightIndexTests.cpp
 
         Input/InputTests.cpp
         DSP/FFTTests.cpp
