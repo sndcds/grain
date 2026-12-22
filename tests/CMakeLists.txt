@@ -35,6 +35,7 @@ add_executable(
         Text/GraphemeTranscoderTests.cpp
         Text/GraphemeTextTests.cpp
         Text/ParagraphLayoutTests.cpp
+        Text/TextDocumentTests.cpp
 
         Input/InputTests.cpp
         DSP/FFTTests.cpp

@@ -154,6 +154,7 @@ void TextDocument::assign(std::string_view utf8) {
 
     paragraphs_ = std::move(new_paragraphs);
     ensureValidStructure();
+    markStructureChanged();
 }
 
 auto TextDocument::plainText() const -> std::string {
@@ -188,6 +189,8 @@ auto TextDocument::appendParagraph(
 
     paragraphs_.push_back(std::move(paragraph));
 
+    markStructureChanged();
+
     return paragraphs_.size() - 1;
 }
 
@@ -203,23 +206,28 @@ auto TextDocument::insertParagraph(
 
     if (paragraphs_.empty()) {
         paragraphs_.push_back(std::move(paragraph));
+        markStructureChanged();
         return true;
     }
 
     if (index == paragraphs_.size()) {
-        return appendParagraph(utf8), true;
+        appendParagraph(utf8);
+        return true;
     }
 
-    // The inserted paragraph takes the existing paragraph's
-    // line ending. The preceding paragraph gets a new LF.
-    paragraph.setLineEndingAfter(paragraphs_[index].lineEndingAfter());
+    // The existing paragraph's line ending belongs to the
+    // newly inserted paragraph. The preceding paragraph gets LF.
+    const auto existing_ending = paragraphs_[index].lineEndingAfter();
 
+    paragraph.setLineEndingAfter(existing_ending);
     paragraphs_[index].setLineEndingAfter(LineEnding::LF);
 
     paragraphs_.insert(
         paragraphs_.begin() + static_cast<std::ptrdiff_t>(index),
         std::move(paragraph)
     );
+
+    markStructureChanged();
 
     return true;
 }
@@ -231,6 +239,7 @@ auto TextDocument::eraseParagraph(size_type index) -> bool {
 
     if (paragraphs_.size() == 1) {
         paragraphs_.front() = Paragraph{dictionary_};
+        markStructureChanged();
         return true;
     }
 
@@ -239,6 +248,7 @@ auto TextDocument::eraseParagraph(size_type index) -> bool {
     );
 
     ensureValidStructure();
+    markStructureChanged();
 
     return true;
 }
@@ -246,6 +256,8 @@ auto TextDocument::eraseParagraph(size_type index) -> bool {
 void TextDocument::clear() {
     paragraphs_.clear();
     paragraphs_.emplace_back(dictionary_);
+
+    markStructureChanged();
 }
 
 auto TextDocument::setLineEnding(
@@ -256,11 +268,12 @@ auto TextDocument::setLineEnding(
         return false;
     }
 
-    paragraphs_[index].setLineEndingAfter(ending);
+    if (paragraphs_[index].lineEndingAfter() == ending) {
+        return true;
+    }
 
-    // The final paragraph can also have a line ending.
-    // This preserves trailing newlines without requiring
-    // an additional empty paragraph.
+    paragraphs_[index].setLineEndingAfter(ending);
+    markChanged();
 
     return true;
 }
@@ -300,6 +313,8 @@ auto TextDocument::addParagraphStyle(
 
     paragraph_styles_.push_back(style);
 
+    markStylesChanged();
+
     return style_id;
 }
 
@@ -313,8 +328,9 @@ auto TextDocument::setParagraphStyle(
 
     paragraph_styles_[style_id] = paragraph_style;
 
-    // Invalidate cached font.
     fonts_.erase(style_id);
+
+    markStylesChanged();
 
     return true;
 }
@@ -331,7 +347,13 @@ auto TextDocument::setParagraphStyle(
         return false;
     }
 
+    if (paragraphs_[paragraph_index].styleId() == style_id) {
+        return true;
+    }
+
     paragraphs_[paragraph_index].setStyleId(style_id);
+
+    markChanged();
 
     return true;
 }

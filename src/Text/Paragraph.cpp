@@ -3,9 +3,13 @@
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <utility>
+
 
 namespace Grain::Text {
 
@@ -117,6 +121,10 @@ void Paragraph::addFormatting(const FormattedRange& range) {
 }
 
 void Paragraph::clearFormatting() noexcept {
+    if (formatting_.empty()) {
+        return;
+    }
+
     formatting_.clear();
     markChanged();
 }
@@ -146,10 +154,17 @@ void Paragraph::addInlineObject(const InlineObject& object) {
             return left.position < right.position;
         }
     );
+
+    markChanged();
 }
 
 void Paragraph::clearInlineObjects() noexcept {
+    if (inline_objects_.empty()) {
+        return;
+    }
+
     inline_objects_.clear();
+    markChanged();
 }
 
 auto Paragraph::lineEndingAfter() const noexcept -> LineEnding {
