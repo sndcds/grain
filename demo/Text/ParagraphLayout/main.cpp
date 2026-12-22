@@ -38,14 +38,14 @@ auto main(int argc, char* argv[]) -> int {
     // Define the paragraph style.
     Grain::Text::ParagraphStyle style;
 
-    style.font_family = "Cochin";
-    style.font_size = 40.0 * 2;
-    style.line_height = 48.0 * 2;
+    style.font_family = "Kanken Grotesk";
+    style.font_size = 14.0;
+    style.line_height = style.font_size * 1.4;
 
     style.alignment = Grain::Text::TextAlignment::Left;
 
     style.space_before = 0.0;
-    style.space_after = style.line_height;
+    style.space_after = 0.0;
 
     // Register the style.
     const auto style_id = document.addParagraphStyle(style);

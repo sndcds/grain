@@ -1,8 +1,7 @@
-
 #include "ParagraphLayoutView.hpp"
 
 #include <algorithm>
-#include <string_view>
+#include <string>
 
 namespace Grain {
 
@@ -12,7 +11,7 @@ namespace {
 
 constexpr double left_margin = 24.0;
 constexpr double top_margin = 24.0;
-constexpr double paragraph_gap = 20.0;
+constexpr double estimated_paragraph_height = 32.0;
 
 const Color line_color{1.0f, 0.0f, 0.0f, 1.0f};
 const Color grapheme_color{0.0f, 0.75f, 0.0f, 1.0f};
@@ -24,6 +23,7 @@ auto lineText(
     GraphemeIndex start,
     GraphemeIndex length
 ) -> std::string {
+
     const auto utf8 = paragraph.text().utf8();
 
     const GraphemeSegmenter segmenter{utf8};
@@ -51,7 +51,9 @@ void ParagraphLayoutView::setDocument(
     TextDocument document
 ) {
     document_ = std::move(document);
+
     rebuildLayout();
+
     requestRedraw();
 }
 
@@ -61,27 +63,61 @@ void ParagraphLayoutView::setLayoutWidth(double width) {
     }
 
     layout_width_ = width;
+
     rebuildLayout();
+
     requestRedraw();
 }
 
 auto ParagraphLayoutView::contentSize() const -> Sized {
+
+    const auto height = layout_
+        ? layout_->totalHeight()
+        : 0.0;
+
     return {
         layout_width_ + left_margin * 2.0,
-        content_height_ + top_margin * 2.0
+        height + top_margin * 2.0
     };
 }
 
 void ParagraphLayoutView::rebuildLayout() {
-    paragraphs_.clear();
 
-    double y = top_margin;
+    layout_ = std::make_unique<TextDocumentLayout>(
+        document_,
+        layout_width_,
+        estimated_paragraph_height
+    );
 
-    for (std::size_t i = 0;
-         i < document_.paragraphCount();
-         ++i) {
+    visible_paragraphs_.clear();
+}
 
-        const auto* paragraph = document_.paragraph(i);
+void ParagraphLayoutView::drawContent(
+    GraphicContext& gc,
+    const Rectd& dirty_rect
+) {
+    if (!layout_) {
+        return;
+    }
+
+    // dirty_rect is expressed in this View's local coordinates.
+    // TextDocumentLayout uses coordinates relative to the document.
+    layout_->laidOutParagraphs(
+        std::max(0.0, dirty_rect.y - top_margin),
+        dirty_rect.height,
+        visible_paragraphs_
+    );
+
+    gc.save();
+    gc.setStrokeWidth(1.0);
+
+    for (const auto& data : visible_paragraphs_) {
+
+        if (data.layout == nullptr) {
+            continue;
+        }
+
+        const auto* paragraph = document_.paragraph(data.index);
 
         if (paragraph == nullptr) {
             continue;
@@ -97,68 +133,6 @@ void ParagraphLayoutView::rebuildLayout() {
             continue;
         }
 
-        const double line_height =
-            style != nullptr && style->line_height > 0.0
-                ? style->line_height
-                : font->lineHeight();
-
-        if (style != nullptr) {
-            y += style->space_before;
-        }
-
-        ParagraphData data;
-
-        data.y = y;
-        data.line_height = line_height;
-        data.paragraph = paragraph;
-        data.font = font;
-
-        paragraph->graphemeAdvances(
-            *font,
-            data.advances,
-            true
-        );
-
-        const ParagraphLayout layout(
-            *paragraph,
-            *font,
-            layout_width_
-        );
-
-        data.lines = layout.lines();
-
-        y +=
-            static_cast<double>(data.lines.size()) *
-            line_height;
-
-        if (style != nullptr) {
-            y += style->space_after;
-        }
-
-        paragraphs_.push_back(std::move(data));
-
-        y += paragraph_gap;
-    }
-
-    content_height_ = y;
-}
-
-
-void ParagraphLayoutView::drawContent(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
-    (void)dirty_rect;
-
-    gc.save();
-    gc.setStrokeWidth(1.0);
-
-    for (const auto& data : paragraphs_) {
-        const auto& paragraph = *data.paragraph;
-
-        const auto* style =
-            document_.paragraphStyle(paragraph.styleId());
-
         const Color foreground =
             style != nullptr
                 ? Color{
@@ -169,15 +143,42 @@ void ParagraphLayoutView::drawContent(
                 }
                 : text_color;
 
-        double line_y = data.y;
+        const double line_height =
+            style != nullptr && style->line_height > 0.0
+                ? style->line_height
+                : font->lineHeight();
 
-        const double glyph_box_height = data.font->cellHeight();
-        const double glyph_box_y_offset =
-            (data.line_height - glyph_box_height) * 0.5;
+        const double space_before =
+            style != nullptr
+                ? std::max(0.0, style->space_before)
+                : 0.0;
 
-        for (const auto& line : data.lines) {
+        const double indent_left =
+            style != nullptr
+                ? style->indent_left
+                : 0.0;
+
+        const double paragraph_x =
+            left_margin + indent_left;
+
+        // Calculate advances only for paragraphs that are visible.
+        std::vector<double> advances;
+
+        paragraph->graphemeAdvances(
+            *font,
+            advances,
+            true
+        );
+
+        double line_y =
+            top_margin +
+            data.geometry.top +
+            space_before;
+
+        for (const auto& line : data.layout->lines()) {
+
             const auto text = lineText(
-                paragraph,
+                *paragraph,
                 line.start,
                 line.length
             );
@@ -185,28 +186,32 @@ void ParagraphLayoutView::drawContent(
             // Draw the actual line.
             gc.drawText(
                 String{text},
-                {left_margin, line_y},
-                data.font,
+                {paragraph_x, line_y},
+                font,
                 foreground
             );
 
             // Red: complete visual line.
             gc.setStrokeColor(line_color);
             gc.strokeRect({
-                left_margin,
+                paragraph_x,
                 line_y,
                 line.width,
-                data.line_height
+                line_height
             });
 
             // Pink: font baseline.
             const double baseline_y =
-                line_y + data.font->ascent();
+                line_y + font->ascent();
 
-            const double glyph_top = baseline_y - data.font->ascent();
-            const double glyph_bottom = baseline_y + data.font->descent();
+            const double glyph_top =
+                baseline_y - font->ascent();
 
-            const double glyph_height = glyph_bottom - glyph_top;
+            const double glyph_bottom =
+                baseline_y + font->descent();
+
+            const double glyph_height =
+                glyph_bottom - glyph_top;
 
             gc.setStrokeColor(baseline_color);
             gc.beginPath();
@@ -214,16 +219,20 @@ void ParagraphLayoutView::drawContent(
             gc.lineTo({10000.0, baseline_y});
             gc.strokePath();
 
-            // Green: individual grapheme cells.
+            // Green: individual grapheme bounds.
             gc.setStrokeColor(grapheme_color);
 
-            double x = left_margin;
+            double x = paragraph_x;
 
             for (GraphemeIndex i = line.start;
                  i < line.end();
                  ++i) {
 
-                const double advance = data.advances[i];
+                if (i >= advances.size()) {
+                    break;
+                }
+
+                const double advance = advances[i];
 
                 gc.strokeRect({
                     x,
@@ -235,7 +244,7 @@ void ParagraphLayoutView::drawContent(
                 x += advance;
             }
 
-            line_y += data.line_height;
+            line_y += line_height;
         }
     }
 

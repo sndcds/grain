@@ -30,6 +30,7 @@ struct ParagraphGeometry {
 };
 
 struct LaidOutParagraph {
+    std::size_t index = 0;
     ParagraphGeometry geometry;
     const ParagraphLayout* layout = nullptr;
 };

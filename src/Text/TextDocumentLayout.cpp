@@ -353,6 +353,7 @@ auto TextDocumentLayout::laidOutParagraph(
     const auto geometry = paragraphGeometry(index);
 
     return {
+        .index = index,
         .geometry = geometry,
         .layout = paragraph_layout
     };

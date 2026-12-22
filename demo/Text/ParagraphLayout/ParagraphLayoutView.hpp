@@ -1,12 +1,11 @@
-
 #pragma once
 
 #include <grain/UI/View.hpp>
 #include <grain/Text/TextDocument.hpp>
-#include <grain/Text/ParagraphLayout.hpp>
+#include <grain/Text/TextDocumentLayout.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
-#include <string>
+#include <memory>
 #include <vector>
 
 namespace Grain {
@@ -30,21 +29,13 @@ public:
     ) override;
 
 private:
-    struct ParagraphData {
-        double y = 0.0;
-        double line_height = 0.0;
-        const Text::Paragraph* paragraph = nullptr;
-        const Font* font = nullptr;
-        std::vector<double> advances;
-        std::vector<Text::ParagraphLine> lines;
-    };
-
     Text::TextDocument document_;
 
     double layout_width_ = 600.0;
-    double content_height_ = 0.0;
 
-    std::vector<ParagraphData> paragraphs_;
+    std::unique_ptr<Text::TextDocumentLayout> layout_;
+
+    std::vector<Text::LaidOutParagraph> visible_paragraphs_;
 
     void rebuildLayout();
 };
