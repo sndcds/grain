@@ -596,7 +596,7 @@ auto main() -> int {
 
     {
         auto mesh = ObjLoaderd::load(
-            "./demo/test-data/obj/teapot.obj",
+            "./test-data/obj/teapot.obj",
             4
         );
 

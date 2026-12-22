@@ -300,12 +300,12 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     });
 
     obj_connection_ = obj_button.clicked.connect([this]() {
-        setMode(std::make_unique<ObjMode>("./demo/test-data/obj/sydney-opera.obj"));
+        setMode(std::make_unique<ObjMode>("./test-data/obj/sydney-opera.obj"));
     });
 
     tree_connection_ = tree_button.clicked.connect([this]() {
         setMode(std::make_unique<TreeMode>(
-            "./demo/test-data/tree-extended.json"
+            "./test-data/tree-extended.json"
         ));
     });
 

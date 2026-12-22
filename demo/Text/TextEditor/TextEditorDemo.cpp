@@ -2,7 +2,7 @@
 #include <Grain.hpp>
 
 #include <grain/Text/TextDocument.hpp>
-#include <grain/UI/TextEditorView.hpp>
+#include <grain/UI/TextEditor.hpp>
 
 using namespace Grain;
 
@@ -122,7 +122,7 @@ auto main() -> int {
     //  Text editor
     // -------------------------------------------------------------------------
 
-    auto& editor = root.addChild<TextEditorView>(820.0);
+    auto& editor = root.addChild<TextEditor>();
 
     editor.setDocument(std::move(document));
 
