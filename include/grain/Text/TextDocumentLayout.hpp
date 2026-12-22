@@ -29,6 +29,11 @@ struct ParagraphGeometry {
     double height = 0.0;
 };
 
+struct LaidOutParagraph {
+    ParagraphGeometry geometry;
+    const ParagraphLayout* layout = nullptr;
+};
+
 class TextDocumentLayout {
 public:
     using size_type = std::size_t;
@@ -76,6 +81,15 @@ public:
         double overscan = 200.0
     ) -> ParagraphRange;
 
+    [[nodiscard]]
+    auto laidOutParagraph(size_type index) -> LaidOutParagraph;
+
+    auto laidOutParagraphs(
+        double viewport_top,
+        double viewport_height,
+        std::vector<LaidOutParagraph>& paragraphs,
+        double overscan = 200.0
+    ) -> void;
 
 private:
     const TextDocument& document_;

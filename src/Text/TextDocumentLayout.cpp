@@ -327,4 +327,39 @@ auto TextDocumentLayout::layoutVisibleParagraphs(
     return range;
 }
 
+auto TextDocumentLayout::laidOutParagraph(
+    size_type index
+) -> LaidOutParagraph {
+
+    const auto* paragraph_layout = paragraphLayout(index);
+    const auto geometry = paragraphGeometry(index);
+
+    return {
+        .geometry = geometry,
+        .layout = paragraph_layout
+    };
+}
+
+auto TextDocumentLayout::laidOutParagraphs(
+    double viewport_top,
+    double viewport_height,
+    std::vector<LaidOutParagraph>& paragraphs,
+    double overscan
+) -> void {
+
+    paragraphs.clear();
+
+    const auto range = layoutVisibleParagraphs(
+        viewport_top,
+        viewport_height,
+        overscan
+    );
+
+    paragraphs.reserve(range.last - range.first);
+
+    for (auto index = range.first; index < range.last; ++index) {
+        paragraphs.push_back(laidOutParagraph(index));
+    }
+}
+
 } // namespace Grain::Text

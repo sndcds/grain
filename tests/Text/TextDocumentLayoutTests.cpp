@@ -432,3 +432,55 @@ TEST_CASE("TextDocumentLayout returns paragraph geometry",
     CHECK(second.bottom == 52.0);
     CHECK(second.height == 20.0);
 }
+
+TEST_CASE("TextDocumentLayout returns laid out paragraph",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    const auto paragraph = layout.laidOutParagraph(0);
+
+    REQUIRE(paragraph.layout != nullptr);
+    REQUIRE(paragraph.layout->lines().size() == 1);
+
+    CHECK(paragraph.geometry.top == 0.0);
+    CHECK(paragraph.geometry.height == 32.0);
+    CHECK(paragraph.geometry.bottom == 32.0);
+
+    const auto second = layout.paragraphGeometry(1);
+
+    CHECK(second.top == 32.0);
+    CHECK(second.height == 20.0);
+}
+
+TEST_CASE("TextDocumentLayout returns visible laid out paragraphs",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird\nFourth\nFifth");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    std::vector<LaidOutParagraph> paragraphs;
+
+    layout.laidOutParagraphs(
+        40.0,
+        20.0,
+        paragraphs,
+        20.0
+    );
+
+    REQUIRE(paragraphs.size() == 2);
+
+    REQUIRE(paragraphs[0].layout != nullptr);
+    REQUIRE(paragraphs[1].layout != nullptr);
+
+    CHECK(paragraphs[0].geometry.top == 20.0);
+    CHECK(paragraphs[0].geometry.height == 32.0);
+
+    CHECK(paragraphs[1].geometry.top == 52.0);
+    CHECK(paragraphs[1].geometry.height == 32.0);
+}
