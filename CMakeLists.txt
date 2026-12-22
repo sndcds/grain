@@ -286,7 +286,6 @@ target_sources(
         src/Text/TextDocument.cpp
         src/Text/TextDocumentLayout.cpp
         src/Text/TextWordLayout.cpp
-        src/Text/TextEditor.cpp
         src/Text/Paragraph.cpp
         src/Text/ParagraphLayout.cpp
         src/Text/ParagraphHeightIndex.cpp
@@ -490,7 +489,6 @@ target_sources(
         include/grain/Text/FontPath.hpp
         include/grain/Text/TextDocument.hpp
         include/grain/Text/TextWordLayout.hpp
-        include/grain/Text/TextEditor.hpp
         include/grain/Text/TextLayout.hpp
         include/grain/Text/Unicode/GraphemeSegmenter.hpp
         include/grain/Text/Unicode/detail/GraphemeUnicodeData.hpp
