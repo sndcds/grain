@@ -13,10 +13,10 @@ constexpr double left_margin = 24.0;
 constexpr double top_margin = 24.0;
 constexpr double estimated_paragraph_height = 32.0;
 
-const Color line_color{1.0f, 0.0f, 0.0f, 1.0f};
-const Color grapheme_color{0.0f, 0.75f, 0.0f, 1.0f};
+const Color line_color{1.0f, 0.0f, 0.0f, 0.1f};
+const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.1f};
 const Color text_color{0.1f, 0.1f, 0.1f, 1.0f};
-const Color baseline_color{1.0f, 0.0f, 0.7f, 1.0f};
+const Color baseline_color{1.0f, 0.0f, 0.7f, 0.1f};
 
 auto lineText(
     const Paragraph& paragraph,
@@ -186,7 +186,7 @@ void ParagraphLayoutView::drawContent(
             // Draw the actual line.
             gc.drawText(
                 String{text},
-                {paragraph_x, line_y},
+                {paragraph_x + line.indent + line.alignment_offset, line_y},
                 font,
                 foreground
             );
@@ -194,7 +194,7 @@ void ParagraphLayoutView::drawContent(
             // Red: complete visual line.
             gc.setStrokeColor(line_color);
             gc.strokeRect({
-                paragraph_x,
+                paragraph_x + line.indent + line.alignment_offset,
                 line_y,
                 line.width,
                 line_height
@@ -215,14 +215,14 @@ void ParagraphLayoutView::drawContent(
 
             gc.setStrokeColor(baseline_color);
             gc.beginPath();
-            gc.moveTo({0.0, baseline_y});
-            gc.lineTo({10000.0, baseline_y});
+            gc.moveTo({paragraph_x, baseline_y});
+            gc.lineTo({paragraph_x + line.width, baseline_y});
             gc.strokePath();
 
             // Green: individual grapheme bounds.
             gc.setStrokeColor(grapheme_color);
 
-            double x = paragraph_x;
+            double x = paragraph_x + line.indent + line.alignment_offset;
 
             for (GraphemeIndex i = line.start;
                  i < line.end();

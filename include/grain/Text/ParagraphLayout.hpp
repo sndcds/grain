@@ -15,6 +15,9 @@ struct ParagraphLine {
     GraphemeIndex start = 0;
     GraphemeIndex length = 0;
     double width = 0.0;
+    double indent = 0.0;
+    double alignment_offset = 0.0;
+    double justification_extra = 0.0;
 
     [[nodiscard]]
     auto end() const noexcept -> GraphemeIndex {
@@ -27,7 +30,9 @@ public:
     ParagraphLayout(
         const Paragraph& paragraph,
         const Font& font,
-        double max_width
+        double max_width,
+        double first_line_indent = 0.0,
+        TextAlignment alignment = TextAlignment::Left
     );
 
     [[nodiscard]]

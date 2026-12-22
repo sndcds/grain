@@ -101,18 +101,54 @@ auto measureLineWidth(
     return font.textDimension(line_text.c_str()).width;
 }
 
+auto calculateAlignmentOffset(
+    TextAlignment alignment,
+    double line_width,
+    double available_width
+) noexcept -> double {
+    const double remaining_width = std::max(
+        0.0,
+        available_width - line_width
+    );
+
+    switch (alignment) {
+    case TextAlignment::Center:
+        return remaining_width * 0.5;
+
+    case TextAlignment::Right:
+        return remaining_width;
+
+    default:
+        return 0.0;
+    }
+}
+
 } // namespace
 
 ParagraphLayout::ParagraphLayout(
     const Paragraph& paragraph,
     const Font& font,
-    double max_width
+    double max_width,
+    double first_line_indent,
+    TextAlignment alignment
 )
     : max_width_(max_width) {
 
     if (!std::isfinite(max_width_) || max_width_ <= 0.0) {
         throw std::invalid_argument(
             "ParagraphLayout max_width must be finite and greater than zero"
+        );
+    }
+
+    if (!std::isfinite(first_line_indent)) {
+        throw std::invalid_argument(
+            "ParagraphLayout first_line_indent must be finite"
+        );
+    }
+
+    if (max_width_ - first_line_indent <= 0.0) {
+        throw std::invalid_argument(
+            "ParagraphLayout first line width must be greater than zero"
         );
     }
 
@@ -124,7 +160,12 @@ ParagraphLayout::ParagraphLayout(
 
     if (grapheme_count == 0) {
         // An empty paragraph still occupies one visual line.
-        lines_.push_back({0, 0, 0.0});
+        lines_.push_back({
+            .start = 0,
+            .length = 0,
+            .width = 0.0,
+            .indent = first_line_indent
+        });
         return;
     }
 
@@ -141,8 +182,10 @@ ParagraphLayout::ParagraphLayout(
 
     GraphemeIndex line_start = 0;
     GraphemeIndex index = 0;
-
     double line_width = 0.0;
+
+    double line_indent = first_line_indent;
+    double line_max_width = max_width_ - line_indent;
 
     // Last valid break opportunity.
     GraphemeIndex break_end = 0;
@@ -165,36 +208,65 @@ ParagraphLayout::ParagraphLayout(
 
         // Check whether adding this grapheme would exceed the line width.
         if (index > line_start &&
-            line_width + advance > max_width_) {
+            line_width + advance > line_max_width) {
 
             if (break_end > line_start) {
                 // Prefer the most recent valid break opportunity.
+                const double measured_width = measureLineWidth(
+                    paragraph,
+                    font,
+                    segmenter,
+                    line_start,
+                    break_end
+                );
+
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(break_end - line_start),
-                    measureLineWidth(paragraph, font, segmenter, line_start, break_end)
+                    measured_width,
+                    line_indent,
+                    calculateAlignmentOffset(
+                        alignment,
+                        measured_width,
+                        line_max_width
+                    )
                 });
 
                 line_start = break_end;
             }
             else {
                 // No break opportunity: split at a grapheme boundary.
+                const double measured_width = measureLineWidth(
+                    paragraph,
+                    font,
+                    segmenter,
+                    line_start,
+                    index
+                );
+
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(index - line_start),
-                    measureLineWidth(paragraph, font, segmenter, line_start, index)
+                    measured_width,
+                    line_indent,
+                    calculateAlignmentOffset(
+                        alignment,
+                        measured_width,
+                        line_max_width
+                    )
                 });
 
                 line_start = index;
             }
 
             // Start measuring the next line.
+            line_indent = 0.0;
+            line_max_width = max_width_;
+
             index = line_start;
             line_width = 0.0;
-
             break_end = line_start;
             break_width = 0.0;
-
             inside_whitespace = false;
 
             continue;
@@ -231,10 +303,24 @@ ParagraphLayout::ParagraphLayout(
 
     // Add the final line.
     if (line_start < grapheme_count) {
+        const double measured_width = measureLineWidth(
+            paragraph,
+            font,
+            segmenter,
+            line_start,
+            grapheme_count
+        );
+
         lines_.push_back({
             line_start,
             static_cast<GraphemeIndex>(grapheme_count - line_start),
-            measureLineWidth(paragraph, font, segmenter, line_start, grapheme_count)
+            measured_width,
+            line_indent,
+            calculateAlignmentOffset(
+                alignment,
+                measured_width,
+                line_max_width
+            )
         });
     }
 }

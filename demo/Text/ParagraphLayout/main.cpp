@@ -42,7 +42,7 @@ auto main(int argc, char* argv[]) -> int {
     style.font_size = 14.0;
     style.line_height = style.font_size * 1.4;
 
-    style.alignment = Grain::Text::TextAlignment::Left;
+    style.alignment = Grain::Text::TextAlignment::Center;
 
     style.space_before = 0.0;
     style.space_after = 0.0;

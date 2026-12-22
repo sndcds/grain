@@ -265,3 +265,73 @@ TEST_CASE("ParagraphLayout line widths match CoreText", "[ParagraphLayout]") {
         CHECK(std::abs(line.width - expected_width) < 0.01);
     }
 }
+
+TEST_CASE("ParagraphLayout applies first-line indentation", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"WWWWWWW"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+    REQUIRE(advances.size() == 7);
+
+    const double max_width = advances[0] * 3.0;
+    const double first_line_indent = advances[0];
+
+    const ParagraphLayout normal_layout{
+        paragraph,
+        font,
+        max_width
+    };
+
+    const ParagraphLayout indented_layout{
+        paragraph,
+        font,
+        max_width,
+        first_line_indent
+    };
+
+    REQUIRE(indented_layout.lines().size() > 1);
+
+    CHECK(indented_layout.lines()[0].indent == first_line_indent);
+    CHECK(
+        indented_layout.lines()[0].length <
+        normal_layout.lines()[0].length
+    );
+
+    for (std::size_t i = 1; i < indented_layout.lines().size(); ++i) {
+        CHECK(indented_layout.lines()[i].indent == 0.0);
+    }
+}
+
+TEST_CASE("ParagraphLayout calculates horizontal alignment offsets", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"Hello Grain"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    double text_width = 0.0;
+    for (const auto advance : advances) {
+        text_width += advance;
+    }
+
+    const double max_width = text_width + 100.0;
+
+    const ParagraphLayout left_layout{
+        paragraph, font, max_width, 0.0, TextAlignment::Left
+    };
+
+    const ParagraphLayout center_layout{
+        paragraph, font, max_width, 0.0, TextAlignment::Center
+    };
+
+    const ParagraphLayout right_layout{
+        paragraph, font, max_width, 0.0, TextAlignment::Right
+    };
+
+    REQUIRE(left_layout.lines().size() == 1);
+    REQUIRE(center_layout.lines().size() == 1);
+    REQUIRE(right_layout.lines().size() == 1);
+
+    CHECK(left_layout.lines()[0].alignment_offset == 0.0);
+    CHECK(std::abs(center_layout.lines()[0].alignment_offset - 50.0) < 0.01);
+    CHECK(std::abs(right_layout.lines()[0].alignment_offset - 100.0) < 0.01);
+}

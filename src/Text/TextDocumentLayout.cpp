@@ -234,7 +234,9 @@ auto TextDocumentLayout::layoutParagraph(size_type index) -> bool {
     auto layout = std::make_unique<ParagraphLayout>(
         *paragraph,
         *font,
-        available_width
+        available_width,
+        style->first_line_indent,
+        style->alignment
     );
 
     const auto line_height =

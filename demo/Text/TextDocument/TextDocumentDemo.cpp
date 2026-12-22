@@ -278,7 +278,9 @@ auto main(int argc, char* argv[]) -> int {
         const ParagraphLayout layout(
             *paragraph,
             *font,
-            max_width
+            max_width,
+            20.0,
+            TextAlignment::Right
         );
 
         std::cout << "\nParagraph " << i << '\n';
