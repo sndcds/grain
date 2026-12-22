@@ -59,6 +59,48 @@ auto isTrailingWhitespace(std::string_view grapheme) -> bool {
     return isBreakableWhitespace(grapheme);
 }
 
+[[nodiscard]]
+auto measureLineWidth(
+    const Paragraph& paragraph,
+    const Font& font,
+    const GraphemeSegmenter& segmenter,
+    GraphemeIndex start,
+    GraphemeIndex end
+) -> double {
+    const auto utf8 = paragraph.text().utf8();
+
+    // Exclude trailing breakable whitespace.
+    while (end > start) {
+        const auto byte_start = segmenter.byteOffset(end - 1);
+        const auto byte_end = segmenter.byteOffset(end);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (!isTrailingWhitespace(grapheme)) {
+            break;
+        }
+
+        --end;
+    }
+
+    if (start == end) {
+        return 0.0;
+    }
+
+    const auto byte_start = segmenter.byteOffset(start);
+    const auto byte_end = segmenter.byteOffset(end);
+
+    const std::string line_text{
+        utf8.data() + byte_start,
+        byte_end - byte_start
+    };
+
+    return font.textDimension(line_text.c_str()).width;
+}
+
 } // namespace
 
 ParagraphLayout::ParagraphLayout(
@@ -130,7 +172,7 @@ ParagraphLayout::ParagraphLayout(
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(break_end - line_start),
-                    break_width
+                    measureLineWidth(paragraph, font, segmenter, line_start, break_end)
                 });
 
                 line_start = break_end;
@@ -140,7 +182,7 @@ ParagraphLayout::ParagraphLayout(
                 lines_.push_back({
                     line_start,
                     static_cast<GraphemeIndex>(index - line_start),
-                    line_width
+                    measureLineWidth(paragraph, font, segmenter, line_start, index)
                 });
 
                 line_start = index;
@@ -189,17 +231,10 @@ ParagraphLayout::ParagraphLayout(
 
     // Add the final line.
     if (line_start < grapheme_count) {
-        double final_width = line_width;
-
-        // Remove trailing whitespace from the visible width.
-        if (inside_whitespace) {
-            final_width = whitespace_start_width;
-        }
-
         lines_.push_back({
             line_start,
             static_cast<GraphemeIndex>(grapheme_count - line_start),
-            final_width
+            measureLineWidth(paragraph, font, segmenter, line_start, grapheme_count)
         });
     }
 }

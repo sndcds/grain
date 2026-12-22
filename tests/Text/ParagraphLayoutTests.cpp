@@ -256,6 +256,12 @@ TEST_CASE("ParagraphLayout line widths match CoreText", "[ParagraphLayout]") {
         const auto expected_width =
             font.textDimension(line_text.c_str()).width;
 
+        INFO("Line start: " << line.start);
+        INFO("Line length: " << line.length);
+        INFO("Calculated width: " << line.width);
+        INFO("CoreText width: " << expected_width);
+        INFO("Line text: " << line_text);
+
         CHECK(std::abs(line.width - expected_width) < 0.01);
     }
 }
