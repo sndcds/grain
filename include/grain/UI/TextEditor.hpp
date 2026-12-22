@@ -30,8 +30,15 @@ public:
     auto layoutPositioning(const Rectd& bounds)
         -> LayoutResult& override;
 
+    void drawContent(
+        GraphicContext& gc,
+        const Rectd& dirty_rect
+    ) override;
+
 private:
     TextEditorView* editor_view_ = nullptr;
+
+    bool document_layout_dirty_ = false;
 
     void updateDocumentLayout();
 };

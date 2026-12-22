@@ -8,6 +8,8 @@ namespace Grain {
 
 namespace {
 
+constexpr double editor_horizontal_margin = 48.0;
+
 auto editorViewStyle() -> const LayoutViewStyle& {
     static const LayoutViewStyle style = [] {
         LayoutViewStyle result;
@@ -31,10 +33,6 @@ TextEditor::TextEditor() {
 
     editor_view_->setStyle(editorViewStyle());
 
-    editor_view_->setLayoutChangedCallback([this] {
-        setContentSize(editor_view_->contentSize());
-    });
-
     updateDocumentLayout();
 }
 
@@ -47,26 +45,40 @@ void TextEditor::setDocument(Text::TextDocument document) {
 }
 
 void TextEditor::updateDocumentLayout() {
-    // Start with the viewport width before scrollbar allocation.
-    double layout_width =
+    const double logical_viewport_width =
         std::max(0.0, bounds().width / zoom());
 
-    for (int i = 0; i < 3; ++i) {
-        // Measure the document using the current available width.
-        const Sized viewport_size = contentViewportSize();
-
-        layout_width = std::max(
+    // First measure at the widest possible viewport width.
+    const double initial_layout_width =
+        std::max(
             0.0,
-            viewport_size.width / zoom()
+            logical_viewport_width - editor_horizontal_margin
         );
 
-        editor_view_->setLayoutWidth(
-            std::max(0.0, layout_width - 48.0)
+    editor_view_->setLayoutWidth(initial_layout_width);
+
+    auto document_size = editor_view_->contentSize();
+
+    // Publish the accurate height so the viewport can decide whether
+    // a vertical scrollbar is required.
+    setContentSize(document_size);
+
+    // A vertical scrollbar reduces the available width. Re-layout once
+    // at that final width; the narrower layout can only preserve or
+    // increase the measured document height.
+    const Sized viewport_size = contentViewportSize();
+
+    const double final_layout_width =
+        std::max(
+            0.0,
+            viewport_size.width / zoom() - editor_horizontal_margin
         );
 
-        const Sized document_size = editor_view_->contentSize();
+    if (final_layout_width != initial_layout_width) {
+        editor_view_->setLayoutWidth(final_layout_width);
 
-        // Include the paragraph view's horizontal margins.
+        document_size = editor_view_->contentSize();
+
         setContentSize(document_size);
     }
 }
@@ -82,6 +94,13 @@ auto TextEditor::layoutPositioning(const Rectd& bounds)
 
     // Apply the updated content dimensions and position its children.
     return Viewport::layoutPositioning(bounds);
+}
+
+void TextEditor::drawContent(
+    GraphicContext& gc,
+    const Rectd& dirty_rect
+) {
+    Viewport::drawContent(gc, dirty_rect);
 }
 
 } // namespace Grain
