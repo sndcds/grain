@@ -115,7 +115,8 @@ void ParagraphLayoutView::rebuildLayout() {
 
         paragraph->graphemeAdvances(
             *font,
-            data.advances
+            data.advances,
+            true
         );
 
         const ParagraphLayout layout(
