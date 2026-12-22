@@ -316,3 +316,90 @@ TEST_CASE("TextDocumentLayout rejects invalid dimensions",
         );
     }
 }
+
+TEST_CASE("TextDocumentLayout lays out visible paragraphs",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird\nFourth\nFifth");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    const auto range = layout.layoutVisibleParagraphs(
+        20.0,
+        40.0,
+        0.0
+    );
+
+    CHECK(range.first == 1);
+    CHECK(range.last == 3);
+
+    CHECK(layout.paragraphHeight(0) == 20.0);
+    CHECK(layout.paragraphHeight(1) == 32.0);
+    CHECK(layout.paragraphHeight(2) == 32.0);
+    CHECK(layout.paragraphHeight(3) == 20.0);
+    CHECK(layout.paragraphHeight(4) == 20.0);
+}
+
+TEST_CASE("TextDocumentLayout includes overscan paragraphs",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird\nFourth\nFifth");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    const auto range = layout.layoutVisibleParagraphs(
+        40.0,
+        20.0,
+        20.0
+    );
+
+    CHECK(range.first == 1);
+    CHECK(range.last == 3);
+
+    CHECK(layout.paragraphHeight(0) == 20.0);
+    CHECK(layout.paragraphHeight(1) == 32.0);
+    CHECK(layout.paragraphHeight(2) == 32.0);
+    CHECK(layout.paragraphHeight(3) == 32.0);
+    CHECK(layout.paragraphHeight(4) == 20.0);
+}
+
+TEST_CASE("TextDocumentLayout handles viewport outside document",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    const auto range = layout.layoutVisibleParagraphs(
+        1000.0,
+        400.0
+    );
+
+    CHECK(range.empty());
+}
+
+TEST_CASE("TextDocumentLayout returns paragraph bounds",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    CHECK(layout.paragraphTop(0) == 0.0);
+    CHECK(layout.paragraphBottom(0) == 20.0);
+
+    CHECK(layout.paragraphTop(1) == 20.0);
+    CHECK(layout.paragraphBottom(1) == 40.0);
+
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+
+    CHECK(layout.paragraphTop(0) == 0.0);
+    CHECK(layout.paragraphBottom(0) == 32.0);
+
+    CHECK(layout.paragraphTop(1) == 32.0);
+    CHECK(layout.paragraphBottom(1) == 52.0);
+}

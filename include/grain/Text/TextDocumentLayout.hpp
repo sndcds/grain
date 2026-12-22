@@ -13,6 +13,16 @@ namespace Grain::Text {
 
 class TextDocument;
 
+struct ParagraphRange {
+    std::size_t first = 0;
+    std::size_t last = 0; // Exclusive
+
+    [[nodiscard]]
+    auto empty() const noexcept -> bool {
+        return first >= last;
+    }
+};
+
 class TextDocumentLayout {
 public:
     using size_type = std::size_t;
@@ -42,10 +52,21 @@ public:
     auto paragraphAt(double y) const
         -> std::optional<size_type>;
 
+    [[nodiscard]]
+    auto paragraphBottom(size_type index) const -> double;
+
     // Creates or refreshes the layout when necessary.
     // Returns nullptr for an invalid paragraph index.
     auto paragraphLayout(size_type index)
         -> const ParagraphLayout*;
+
+    [[nodiscard]]
+    auto layoutVisibleParagraphs(
+        double viewport_top,
+        double viewport_height,
+        double overscan = 200.0
+    ) -> ParagraphRange;
+
 
 private:
     const TextDocument& document_;

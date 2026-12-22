@@ -1,10 +1,10 @@
-
 #include <grain/Text/TextDocumentLayout.hpp>
 
 #include <grain/Text/TextDocument.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -82,6 +82,12 @@ auto TextDocumentLayout::paragraphAt(double y) const
 
     synchronize();
     return height_index_.paragraphAt(y);
+}
+
+auto TextDocumentLayout::paragraphBottom(size_type index) const -> double {
+    synchronize();
+
+    return height_index_.paragraphTop(index + 1);
 }
 
 auto TextDocumentLayout::paragraphLayout(size_type index)
@@ -224,6 +230,85 @@ auto TextDocumentLayout::layoutParagraph(size_type index) -> bool {
     paragraph_layouts_[index] = std::move(layout);
 
     return true;
+}
+
+auto TextDocumentLayout::layoutVisibleParagraphs(
+    double viewport_top,
+    double viewport_height,
+    double overscan
+) -> ParagraphRange {
+
+    if (
+        !std::isfinite(viewport_top)
+        || !std::isfinite(viewport_height)
+        || !std::isfinite(overscan)
+        || viewport_height < 0.0
+        || overscan < 0.0
+    ) {
+        throw std::invalid_argument("Invalid viewport dimensions");
+    }
+
+    synchronize();
+
+    const auto paragraph_count = paragraphCount();
+
+    if (paragraph_count == 0 || viewport_height == 0.0) {
+        return {};
+    }
+
+    const auto range_for_viewport = [&]() -> ParagraphRange {
+        const auto top = std::max(0.0, viewport_top - overscan);
+        const auto bottom = viewport_top + viewport_height + overscan;
+
+        if (top >= height_index_.totalHeight() || bottom <= top) {
+            return {};
+        }
+
+        const auto first = height_index_.paragraphAt(top);
+
+        if (!first.has_value()) {
+            return {};
+        }
+
+        const auto last_y = std::min(
+            bottom,
+            height_index_.totalHeight()
+        );
+
+        const auto last = height_index_.paragraphAt(
+            std::nextafter(last_y, -std::numeric_limits<double>::infinity())
+        );
+
+        if (!last.has_value()) {
+            return {};
+        }
+
+        return {
+            *first,
+            *last + 1
+        };
+    };
+
+    auto range = range_for_viewport();
+
+    while (!range.empty()) {
+        for (auto index = range.first; index < range.last; ++index) {
+            paragraphLayout(index);
+        }
+
+        const auto updated_range = range_for_viewport();
+
+        if (
+            updated_range.first == range.first
+            && updated_range.last == range.last
+        ) {
+            break;
+        }
+
+        range = updated_range;
+    }
+
+    return range;
 }
 
 } // namespace Grain::Text
