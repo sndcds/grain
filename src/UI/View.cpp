@@ -191,6 +191,10 @@ void View::updateFocusedComponent(Component* component) {
 
 auto View::hitTest(const Vec2d& pos) -> UIElement* {
 
+    if (!visible_) {
+        return nullptr;
+    }
+
     for (auto& it : std::ranges::reverse_view(children_)) {
 
         UIElement* child = it.get();
@@ -255,6 +259,10 @@ void View::drawChildren(
         else if (child->type() == UIElementType::View) {
             auto* view = static_cast<View*>(child.get());
 
+            if (!view->visible()) {
+                continue;
+            }
+
             if (dirty_rect.intersects(view->bounds())) {
                 view->draw(gc, dirty_rect);
             }
@@ -276,6 +284,10 @@ void View::draw(
     GraphicContext& gc,
     const Rectd& dirty_rect
 ) {
+    if (!visible_) {
+        return;
+    }
+
     const Rectd view_bounds = bounds();
 
     // Only draw the part that is both dirty and inside this View.

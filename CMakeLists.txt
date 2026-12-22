@@ -349,6 +349,7 @@ target_sources(
         src/UI/Slider.cpp
         src/UI/TextField.cpp
         src/UI/TextEditorView.cpp
+        src/UI/ParagraphLayoutView.cpp
         src/UI/LayoutEngine.cpp
         src/UI/UIMenuItem.cpp
         src/UI/UIMenuSeparator.cpp

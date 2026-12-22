@@ -267,7 +267,6 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
 
     content_view_ = &viewport.contentView().addChild<DemoContentView>();
     content_view_->setStyle(styles_.viewStyle("content"));
-    content_view_->setViewport(&viewport);
 
     auto& palette = main.addChild<SurfaceView>(
         Color::fromRGBA32(0xECEEF2FF)

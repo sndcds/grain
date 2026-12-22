@@ -43,6 +43,20 @@ public:
 		return UIElementType::View;
 	}
 
+	void setVisible(bool visible) {
+		if (visible_ == visible) {
+			return;
+		}
+
+		visible_ = visible;
+		requestRedraw();
+	}
+
+	[[nodiscard]]
+	auto visible() const -> bool {
+		return visible_;
+	}
+
 	[[nodiscard]] auto bounds() const -> const Rectd& {
 	        return layout_result_.bounds;
 	}
@@ -149,6 +163,7 @@ private:
 	class Impl;
 	std::unique_ptr<Impl> impl_;
 
+	bool visible_ = true;
 
 	template <typename Visitor>
 	static auto traverseImpl(

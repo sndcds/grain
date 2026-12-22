@@ -1,53 +1,35 @@
-
 #include "DemoContentView.hpp"
 
 #include <grain/UI/LayoutStyle.hpp>
 
+#include <utility>
+
 namespace Grain {
 
-DemoContentView::DemoContentView() {
-    static LayoutComponentStyle editor_style = [] {
-        LayoutComponentStyle style;
-        style.element.sizing.width.type = LayoutSizingType::Grow;
-        style.element.sizing.height.type = LayoutSizingType::Grow;
-        return style;
+namespace {
+
+auto textEditorViewStyle() -> const LayoutViewStyle& {
+    static const LayoutViewStyle style = [] {
+        LayoutViewStyle result;
+
+        result.direction = LayoutDirection::TopToBottom;
+        result.element.padding = {32.0, 32.0, 28.0, 28.0};
+
+        result.element.sizing.width.type = LayoutSizingType::Grow;
+        result.element.sizing.height.type = LayoutSizingType::Grow;
+
+        return result;
     }();
 
-    text_editor_view_ = &addChild<TextEditorView>();
-    text_editor_view_->setStyle(editor_style);
-    text_editor_view_->setVisible(false);
-    text_editor_view_->setPadding(32.0, 28.0, 32.0, 28.0);
-    text_editor_view_->setBackgroundColor(Color::white());
+    return style;
+}
 
-    auto& editor = text_editor_view_->editor();
-    auto& document = editor.document();
+auto createDemoDocument() -> Text::TextDocument {
+    using namespace Text;
 
-    TextParagraphStyle headline_style;
-    headline_style.name = "Headline";
-    headline_style.font_name = "Helvetica";
-    headline_style.font_size = 24.0f;
-    headline_style.line_spacing = 1.15;
-    headline_style.space_after_different_style = 8.0;
-    const auto headline_id = document.addParagraphStyle(headline_style);
+    TextDocument document;
 
-    TextParagraphStyle subhead_style;
-    subhead_style.name = "Subhead";
-    subhead_style.font_name = "Helvetica";
-    subhead_style.font_size = 16.0f;
-    subhead_style.line_spacing = 1.25;
-    subhead_style.space_after_different_style = 18.0;
-    const auto subhead_id = document.addParagraphStyle(subhead_style);
-
-    TextParagraphStyle body_style;
-    body_style.name = "Body";
-    body_style.font_name = "Helvetica";
-    body_style.font_size = 11.0f;
-    body_style.line_spacing = 1.4;
-    body_style.space_after_same_style = 14.0;
-    body_style.space_after_different_style = 14.0;
-    const auto body_id = document.addParagraphStyle(body_style);
-
-    editor.insertText(
+    document.assign(
         "A closer look at typography\n"
         "One small document, several text features\n"
         "This first paragraph uses a compact 11-point body style. It introduces "
@@ -58,11 +40,35 @@ DemoContentView::DemoContentView() {
         "Ligatures are another useful typography detail. Try words such as "
         "office, affine, efficient, flower and first; the letter pairs fi, fl, "
         "ffi and ffl can be shaped as typographic ligatures when the font and "
-        "text renderer support them. Ligatures are another useful typography detail. Try words such as "
-        "office, affine, efficient, flower and first; the letter pairs fi, fl, "
-        "ffi and ffl can be shaped as typographic ligatures when the font and "
         "text renderer support them."
     );
+
+    ParagraphStyle headline_style;
+    headline_style.font_family = "Helvetica";
+    headline_style.font_size = 24.0;
+    headline_style.line_height = 27.6;
+    headline_style.space_after = 8.0;
+
+    const auto headline_id =
+        document.addParagraphStyle(headline_style);
+
+    ParagraphStyle subhead_style;
+    subhead_style.font_family = "Helvetica";
+    subhead_style.font_size = 16.0;
+    subhead_style.line_height = 20.0;
+    subhead_style.space_after = 18.0;
+
+    const auto subhead_id =
+        document.addParagraphStyle(subhead_style);
+
+    ParagraphStyle body_style;
+    body_style.font_family = "Helvetica";
+    body_style.font_size = 11.0;
+    body_style.line_height = 15.4;
+    body_style.space_after = 14.0;
+
+    const auto body_id =
+        document.addParagraphStyle(body_style);
 
     (void)document.setParagraphStyle(0, headline_id);
     (void)document.setParagraphStyle(1, subhead_id);
@@ -70,29 +76,29 @@ DemoContentView::DemoContentView() {
     (void)document.setParagraphStyle(3, body_id);
     (void)document.setParagraphStyle(4, body_id);
 
-    TextSectionStyle headline_emphasis;
-    headline_emphasis.bold = true;
-    (void)document.applySectionStyle(
-        {0, 0},
-        {0, document.graphemeCount(0)},
-        headline_emphasis
-    );
-
-    text_editor_view_->refresh();
+    return document;
 }
 
-void DemoContentView::setViewport(Viewport* viewport) {
-    viewport_ = viewport;
-    text_editor_view_->setViewport(viewport_);
+} // namespace
+
+DemoContentView::DemoContentView() {
+    text_editor_view_ =
+        &addChild<TextEditorView>(900.0);
+
+    text_editor_view_->setStyle(textEditorViewStyle());
+    text_editor_view_->setVisible(false);
+
+    text_editor_view_->setDocument(createDemoDocument());
 }
 
 void DemoContentView::setMode(std::unique_ptr<DemoMode> mode) {
     mode_ = std::move(mode);
-    const bool use_editor = mode_ && mode_->usesTextEditorView();
+
+    const bool use_editor =
+        mode_ && mode_->usesTextEditorView();
+
     text_editor_view_->setVisible(use_editor);
-    if (use_editor) {
-        text_editor_view_->setViewport(viewport_);
-    }
+
     requestRedraw();
 }
 
@@ -128,6 +134,7 @@ void DemoContentView::onMouseEvent(const Event& event) {
     } else {
         View::onMouseEvent(event);
     }
+
     requestRedraw();
 }
 
