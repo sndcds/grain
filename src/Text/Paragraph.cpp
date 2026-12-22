@@ -185,4 +185,32 @@ auto Paragraph::graphemeAdvances(const Font& font) const
     return advances;
 }
 
+void Paragraph::graphemeAdvances(
+    const Font& font,
+    std::vector<double>& advances
+) const {
+
+    advances.clear();
+
+    const auto utf8 = text_.utf8();
+    GraphemeSegmenter segmenter(utf8);
+
+    advances.reserve(segmenter.count());
+
+    for (std::size_t i = 0; i < segmenter.count(); ++i) {
+        const auto byte_start = segmenter.byteOffset(i);
+        const auto byte_end = segmenter.byteOffset(i + 1);
+        const auto byte_length = byte_end - byte_start;
+
+        const auto* grapheme = utf8.data() + byte_start;
+
+        const auto advance = font.glyphAdvanceWidth(
+            grapheme,
+            static_cast<std::int32_t>(byte_length)
+        );
+
+        advances.push_back(advance);
+    }
+}
+
 } // namespace Grain::Text

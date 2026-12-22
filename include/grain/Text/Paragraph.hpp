@@ -189,7 +189,14 @@ public:
 
     // Measurement.
     [[nodiscard]]
-    auto graphemeAdvances(const Font& font) const -> std::vector<double>;
+    auto graphemeAdvances(const Font& font) const
+        -> std::vector<double>;
+
+    void graphemeAdvances(
+        const Font& font,
+        std::vector<double>& advances
+    ) const;
+
 
 private:
     GraphemeText text_;
