@@ -187,27 +187,47 @@ auto Paragraph::graphemeAdvances(const Font& font) const
 
 void Paragraph::graphemeAdvances(
     const Font& font,
-    std::vector<double>& advances
+    std::vector<double>& advances,
+    bool use_pair_adjustments
 ) const {
-
     advances.clear();
 
     const auto utf8 = text_.utf8();
     GraphemeSegmenter segmenter(utf8);
 
-    advances.reserve(segmenter.count());
+    const auto count = segmenter.count();
 
-    for (std::size_t i = 0; i < segmenter.count(); ++i) {
+    advances.reserve(count);
+
+    for (std::size_t i = 0; i < count; ++i) {
         const auto byte_start = segmenter.byteOffset(i);
         const auto byte_end = segmenter.byteOffset(i + 1);
-        const auto byte_length = byte_end - byte_start;
 
-        const auto* grapheme = utf8.data() + byte_start;
+        const std::string left{
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        };
 
-        const auto advance = font.glyphAdvanceWidth(
-            grapheme,
-            static_cast<std::int32_t>(byte_length)
-        );
+        double advance = 0.0;
+
+        if (use_pair_adjustments && i + 1 < count) {
+            const auto next_byte_start = byte_end;
+            const auto next_byte_end =
+                segmenter.byteOffset(i + 2);
+
+            const std::string right{
+                utf8.data() + next_byte_start,
+                next_byte_end - next_byte_start
+            };
+
+            advance = font.glyphPairAdvanceWidth(
+                left.c_str(),
+                right.c_str()
+            );
+        }
+        else {
+            advance = font.glyphAdvanceWidth(left.c_str());
+        }
 
         advances.push_back(advance);
     }

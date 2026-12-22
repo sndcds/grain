@@ -88,7 +88,7 @@ ParagraphLayout::ParagraphLayout(
 
     // Measure each grapheme once.
     std::vector<double> advances;
-    paragraph.graphemeAdvances(font, advances);
+    paragraph.graphemeAdvances(font, advances, true);
 
     // Keep this consistent with the segmenter's grapheme count.
     if (advances.size() != grapheme_count) {

@@ -195,7 +195,8 @@ public:
 
     void graphemeAdvances(
         const Font& font,
-        std::vector<double>& advances
+        std::vector<double>& advances,
+        bool use_pair_adjustments = false
     ) const;
 
 
