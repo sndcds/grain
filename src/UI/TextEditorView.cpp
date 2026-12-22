@@ -30,6 +30,11 @@ TextEditorView::TextEditorView(double layout_width) {
 
     content_view_->setStyle(contentViewStyle());
     content_view_->setDocument(document_);
+    content_view_->setLayoutChangedCallback([this] {
+        if (layout_changed_callback_) {
+            layout_changed_callback_();
+        }
+    });
 }
 
 void TextEditorView::setDocument(Text::TextDocument document) {

@@ -173,11 +173,20 @@ void ParagraphLayoutView::drawContent(
         return;
     }
 
+    const auto previous_revision = layout_->layoutRevision();
+
     layout_->laidOutParagraphs(
         std::max(0.0, dirty_rect.y - top_margin),
         dirty_rect.height,
         visible_paragraphs_
     );
+
+    if (
+        layout_->layoutRevision() != previous_revision &&
+        layout_changed_callback_
+    ) {
+        layout_changed_callback_();
+    }
 
     gc.save();
     gc.setStrokeWidth(1.0);

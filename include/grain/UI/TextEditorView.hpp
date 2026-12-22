@@ -4,6 +4,9 @@
 #include <grain/UI/ParagraphLayoutView.hpp>
 #include <grain/Text/TextDocument.hpp>
 
+#include <functional>
+#include <utility>
+
 namespace Grain {
 
 class TextEditorView : public View {
@@ -24,8 +27,14 @@ public:
     [[nodiscard]]
     auto contentSize() const -> Sized;
 
+    void setLayoutChangedCallback(std::function<void()> callback) {
+        layout_changed_callback_ = std::move(callback);
+    }
+
 private:
     Text::TextDocument document_;
+
+    std::function<void()> layout_changed_callback_;
 
     ParagraphLayoutView* content_view_ = nullptr;
 };

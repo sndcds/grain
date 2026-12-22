@@ -1,10 +1,10 @@
-
 #pragma once
 
 #include <grain/UI/View.hpp>
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/TextDocumentLayout.hpp>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -23,6 +23,14 @@ public:
     [[nodiscard]]
     auto contentSize() const -> Sized;
 
+    void setLayoutChangedCallback(std::function<void()> callback) {
+        layout_changed_callback_ = std::move(callback);
+    }
+
+    void setContentSizeChangedCallback(
+      std::function<void()> callback
+    );
+
     void drawContent(
         GraphicContext& gc,
         const Rectd& dirty_rect
@@ -32,6 +40,9 @@ private:
     const Text::TextDocument* document_ = nullptr;
 
     double layout_width_ = 600.0;
+
+    std::function<void()> layout_changed_callback_;
+    std::function<void()> content_size_changed_callback_;
 
     std::unique_ptr<Text::TextDocumentLayout> layout_;
 

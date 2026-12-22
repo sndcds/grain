@@ -31,6 +31,10 @@ TextEditor::TextEditor() {
 
     editor_view_->setStyle(editorViewStyle());
 
+    editor_view_->setLayoutChangedCallback([this] {
+        setContentSize(editor_view_->contentSize());
+    });
+
     updateDocumentLayout();
 }
 
