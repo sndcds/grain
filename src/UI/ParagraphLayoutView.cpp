@@ -1,5 +1,4 @@
-
-#include <grain/UI/Text/ParagraphLayoutView.hpp>
+#include <grain/UI/ParagraphLayoutView.hpp>
 
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
