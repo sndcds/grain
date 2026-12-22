@@ -403,3 +403,32 @@ TEST_CASE("TextDocumentLayout returns paragraph bounds",
     CHECK(layout.paragraphTop(1) == 32.0);
     CHECK(layout.paragraphBottom(1) == 52.0);
 }
+
+TEST_CASE("TextDocumentLayout returns paragraph geometry",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    auto geometry = layout.paragraphGeometry(0);
+
+    CHECK(geometry.top == 0.0);
+    CHECK(geometry.bottom == 20.0);
+    CHECK(geometry.height == 20.0);
+
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+
+    geometry = layout.paragraphGeometry(0);
+
+    CHECK(geometry.top == 0.0);
+    CHECK(geometry.bottom == 32.0);
+    CHECK(geometry.height == 32.0);
+
+    const auto second = layout.paragraphGeometry(1);
+
+    CHECK(second.top == 32.0);
+    CHECK(second.bottom == 52.0);
+    CHECK(second.height == 20.0);
+}

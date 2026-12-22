@@ -23,6 +23,12 @@ struct ParagraphRange {
     }
 };
 
+struct ParagraphGeometry {
+    double top = 0.0;
+    double bottom = 0.0;
+    double height = 0.0;
+};
+
 class TextDocumentLayout {
 public:
     using size_type = std::size_t;
@@ -41,6 +47,9 @@ public:
 
     [[nodiscard]]
     auto totalHeight() const -> double;
+
+    [[nodiscard]]
+    auto paragraphGeometry(size_type index) const -> ParagraphGeometry;
 
     [[nodiscard]]
     auto paragraphTop(size_type index) const -> double;

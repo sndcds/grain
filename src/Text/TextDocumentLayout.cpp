@@ -67,6 +67,22 @@ auto TextDocumentLayout::totalHeight() const -> double {
     return height_index_.totalHeight();
 }
 
+auto TextDocumentLayout::paragraphGeometry(
+    size_type index
+) const -> ParagraphGeometry {
+
+    synchronize();
+
+    const auto top = height_index_.paragraphTop(index);
+    const auto bottom = height_index_.paragraphTop(index + 1);
+
+    return {
+        .top = top,
+        .bottom = bottom,
+        .height = bottom - top
+    };
+}
+
 auto TextDocumentLayout::paragraphTop(size_type index) const -> double {
     synchronize();
     return height_index_.paragraphTop(index);
