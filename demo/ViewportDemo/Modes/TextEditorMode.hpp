@@ -9,7 +9,7 @@ class TextEditorMode : public DemoMode {
 public:
     [[nodiscard]]
     auto contentSize() const -> Sized override {
-        return {900.0, 650.0};
+        return {1440.0, 650.0};
     }
 
     void draw(

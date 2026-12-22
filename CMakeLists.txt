@@ -347,6 +347,7 @@ target_sources(
         src/UI/Button.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
+        src/UI/TextEditor.cpp
         src/UI/TextEditorView.cpp
         src/UI/ParagraphLayoutView.cpp
         src/UI/LayoutEngine.cpp
@@ -525,7 +526,9 @@ target_sources(
         include/grain/UI/Button.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp
+        include/grain/UI/TextEditor.hpp
         include/grain/UI/TextEditorView.hpp
+        include/grain/UI/ParagraphLayoutView.hpp
         include/grain/UI/LayoutEngine.hpp
         include/grain/UI/LayoutResult.hpp
         include/grain/UI/LayoutStyle.hpp
