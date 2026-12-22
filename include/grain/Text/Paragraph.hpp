@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <sys/kauth.h>
 
 namespace Grain {
 class Font;

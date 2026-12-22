@@ -287,6 +287,7 @@ target_sources(
         src/Text/TextWordLayout.cpp
         src/Text/TextEditor.cpp
         src/Text/Paragraph.cpp
+        src/Text/ParagraphLayout.cpp
         src/Text/GlyphDictionary.cpp
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp

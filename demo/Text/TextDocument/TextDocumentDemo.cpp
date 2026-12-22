@@ -1,5 +1,6 @@
 
 #include <grain/Text/TextDocument.hpp>
+#include <grain/Text/ParagraphLayout.hpp>
 
 #include <fstream>
 #include <iostream>
@@ -247,6 +248,54 @@ auto main(int argc, char* argv[]) -> int {
         std::cout << "  Text:        \""
                   << paragraph_text << "\"\n\n";
     }
+
+
+    // --------------------------------------------------------
+    // Compute paragraph line layouts.
+    // --------------------------------------------------------
+
+    std::cout << "\nParagraph layouts\n";
+    std::cout << "=================\n";
+
+    constexpr double max_width = 400.0;
+
+    for (std::size_t i = 0;
+         i < document.paragraphCount();
+         ++i) {
+
+        const auto* paragraph = document.paragraph(i);
+
+        if (paragraph == nullptr) {
+            continue;
+        }
+
+        const auto* font = document.font(paragraph->styleId());
+
+        if (font == nullptr) {
+            continue;
+        }
+
+        const ParagraphLayout layout(
+            *paragraph,
+            *font,
+            max_width
+        );
+
+        std::cout << "\nParagraph " << i << '\n';
+        std::cout << "  Maximum width: " << max_width << '\n';
+        std::cout << "  Line count:    " << layout.lines().size() << '\n';
+
+        for (std::size_t j = 0; j < layout.lines().size(); ++j) {
+            const auto& line = layout.lines()[j];
+
+            std::cout << "  Line " << j
+                      << ": start = " << line.start
+                      << ", length = " << line.length
+                      << ", width = " << line.width
+                      << '\n';
+        }
+    }
+
 
     // --------------------------------------------------------
     // Verify round-trip reconstruction.

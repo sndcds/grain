@@ -1,0 +1,216 @@
+
+#include <grain/Text/ParagraphLayout.hpp>
+
+#include <grain/Text/Font.hpp>
+#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
+
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace Grain::Text {
+
+namespace {
+
+// Returns true for whitespace where a line break is allowed after it.
+// Non-breaking spaces are deliberately excluded.
+[[nodiscard]]
+auto isBreakableWhitespace(std::string_view grapheme) -> bool {
+    if (grapheme == " " || grapheme == "\t") {
+        return true;
+    }
+
+    // Unicode whitespace characters encoded as UTF-8.
+    return
+        grapheme == "\xE1\x9A\x80" || // U+1680 Ogham space mark
+        grapheme == "\xE2\x80\x80" || // U+2000 En quad
+        grapheme == "\xE2\x80\x81" || // U+2001 Em quad
+        grapheme == "\xE2\x80\x82" || // U+2002 En space
+        grapheme == "\xE2\x80\x83" || // U+2003 Em space
+        grapheme == "\xE2\x80\x84" || // U+2004 Three-per-em space
+        grapheme == "\xE2\x80\x85" || // U+2005 Four-per-em space
+        grapheme == "\xE2\x80\x86" || // U+2006 Six-per-em space
+        grapheme == "\xE2\x80\x88" || // U+2008 Punctuation space
+        grapheme == "\xE2\x80\x89" || // U+2009 Thin space
+        grapheme == "\xE2\x80\x8A" || // U+200A Hair space
+        grapheme == "\xE2\x81\x9F" || // U+205F Medium mathematical space
+        grapheme == "\xE3\x80\x80";   // U+3000 Ideographic space
+}
+
+// Returns true for common characters after which a line break is allowed.
+[[nodiscard]]
+auto isBreakablePunctuation(std::string_view grapheme) -> bool {
+    return
+        grapheme == "-" ||           // Hyphen-minus
+        grapheme == "\xE2\x80\x90" || // U+2010 Hyphen
+        grapheme == "\xE2\x80\x91" || // U+2011 Non-breaking hyphen?
+        grapheme == "\xE2\x80\x92" || // U+2012 Figure dash
+        grapheme == "\xE2\x80\x93" || // U+2013 En dash
+        grapheme == "\xE2\x80\x94" || // U+2014 Em dash
+        grapheme == "\xE2\x80\x95" || // U+2015 Horizontal bar
+        grapheme == "/";
+}
+
+// The visible width of a line excludes trailing breakable whitespace.
+[[nodiscard]]
+auto isTrailingWhitespace(std::string_view grapheme) -> bool {
+    return isBreakableWhitespace(grapheme);
+}
+
+} // namespace
+
+ParagraphLayout::ParagraphLayout(
+    const Paragraph& paragraph,
+    const Font& font,
+    double max_width
+)
+    : max_width_(max_width) {
+
+    if (!std::isfinite(max_width_) || max_width_ <= 0.0) {
+        throw std::invalid_argument(
+            "ParagraphLayout max_width must be finite and greater than zero"
+        );
+    }
+
+    const auto utf8 = paragraph.text().utf8();
+
+    GraphemeSegmenter segmenter(utf8);
+
+    const auto grapheme_count = segmenter.count();
+
+    if (grapheme_count == 0) {
+        // An empty paragraph still occupies one visual line.
+        lines_.push_back({0, 0, 0.0});
+        return;
+    }
+
+    // Measure each grapheme once.
+    std::vector<double> advances;
+    paragraph.graphemeAdvances(font, advances);
+
+    // Keep this consistent with the segmenter's grapheme count.
+    if (advances.size() != grapheme_count) {
+        throw std::logic_error(
+            "Grapheme measurement count does not match segmentation"
+        );
+    }
+
+    GraphemeIndex line_start = 0;
+    GraphemeIndex index = 0;
+
+    double line_width = 0.0;
+
+    // Last valid break opportunity.
+    GraphemeIndex break_end = 0;
+    double break_width = 0.0;
+
+    // Width before the first whitespace in a trailing whitespace sequence.
+    double whitespace_start_width = 0.0;
+    bool inside_whitespace = false;
+
+    while (index < grapheme_count) {
+        const auto byte_start = segmenter.byteOffset(index);
+        const auto byte_end = segmenter.byteOffset(index + 1);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        const auto advance = advances[index];
+
+        // Check whether adding this grapheme would exceed the line width.
+        if (index > line_start &&
+            line_width + advance > max_width_) {
+
+            if (break_end > line_start) {
+                // Prefer the most recent valid break opportunity.
+                lines_.push_back({
+                    line_start,
+                    static_cast<GraphemeIndex>(break_end - line_start),
+                    break_width
+                });
+
+                line_start = break_end;
+            }
+            else {
+                // No break opportunity: split at a grapheme boundary.
+                lines_.push_back({
+                    line_start,
+                    static_cast<GraphemeIndex>(index - line_start),
+                    line_width
+                });
+
+                line_start = index;
+            }
+
+            // Start measuring the next line.
+            index = line_start;
+            line_width = 0.0;
+
+            break_end = line_start;
+            break_width = 0.0;
+
+            inside_whitespace = false;
+
+            continue;
+        }
+
+        // Add the current grapheme.
+        if (isBreakableWhitespace(grapheme)) {
+            if (!inside_whitespace) {
+                whitespace_start_width = line_width;
+                inside_whitespace = true;
+            }
+
+            line_width += advance;
+
+            // Break after whitespace, but exclude trailing whitespace
+            // from the visible line width.
+            break_end = index + 1;
+            break_width = whitespace_start_width;
+        }
+        else {
+            inside_whitespace = false;
+
+            line_width += advance;
+
+            if (isBreakablePunctuation(grapheme)) {
+                // Hyphens and slashes remain part of the preceding line.
+                break_end = index + 1;
+                break_width = line_width;
+            }
+        }
+
+        ++index;
+    }
+
+    // Add the final line.
+    if (line_start < grapheme_count) {
+        double final_width = line_width;
+
+        // Remove trailing whitespace from the visible width.
+        if (inside_whitespace) {
+            final_width = whitespace_start_width;
+        }
+
+        lines_.push_back({
+            line_start,
+            static_cast<GraphemeIndex>(grapheme_count - line_start),
+            final_width
+        });
+    }
+}
+
+auto ParagraphLayout::maxWidth() const noexcept -> double {
+    return max_width_;
+}
+
+auto ParagraphLayout::lines() const noexcept
+    -> const std::vector<ParagraphLine>& {
+    return lines_;
+}
+
+} // namespace Grain::Text

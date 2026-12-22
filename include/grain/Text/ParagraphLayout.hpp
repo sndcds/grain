@@ -1,19 +1,44 @@
+
 #pragma once
 
-#include "ParagraphLayoutResult.hpp"
+#include <grain/Text/Paragraph.hpp>
+
+#include <vector>
+
+namespace Grain {
+class Font;
+}
 
 namespace Grain::Text {
 
-class ParagraphLayout {
-public:
-    virtual ~ParagraphLayout() = default;
+struct ParagraphLine {
+    GraphemeIndex start = 0;
+    GraphemeIndex length = 0;
+    double width = 0.0;
 
     [[nodiscard]]
-    virtual auto layout(
-        const ShapedParagraph& paragraph,
-        const ParagraphStyle& style,
-        double available_width
-    ) const -> ParagraphLayoutResult = 0;
+    auto end() const noexcept -> GraphemeIndex {
+        return start + length;
+    }
+};
+
+class ParagraphLayout {
+public:
+    ParagraphLayout(
+        const Paragraph& paragraph,
+        const Font& font,
+        double max_width
+    );
+
+    [[nodiscard]]
+    auto maxWidth() const noexcept -> double;
+
+    [[nodiscard]]
+    auto lines() const noexcept -> const std::vector<ParagraphLine>&;
+
+private:
+    double max_width_ = 0.0;
+    std::vector<ParagraphLine> lines_;
 };
 
 } // namespace Grain::Text

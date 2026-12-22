@@ -1,0 +1,213 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <grain/Text/Paragraph.hpp>
+#include <grain/Text/ParagraphLayout.hpp>
+#include <grain/Text/Font.hpp>
+
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
+using namespace Grain;
+using namespace Grain::Text;
+
+namespace {
+
+auto makeFont() -> Font {
+    return Font("Helvetica", 20.0f);
+}
+
+} // namespace
+
+
+TEST_CASE("ParagraphLayout handles empty paragraphs", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{};
+
+    const ParagraphLayout layout{paragraph, font, 400.0};
+
+    REQUIRE(layout.lines().size() == 1);
+
+    CHECK(layout.lines()[0].start == 0);
+    CHECK(layout.lines()[0].length == 0);
+    CHECK(layout.lines()[0].width == 0.0);
+}
+
+
+TEST_CASE("ParagraphLayout keeps short paragraphs on one line", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"Hello Grain"};
+
+    const ParagraphLayout layout{paragraph, font, 400.0};
+
+    REQUIRE(layout.lines().size() == 1);
+
+    CHECK(layout.lines()[0].start == 0);
+    CHECK(layout.lines()[0].length == paragraph.graphemeCount());
+    CHECK(layout.lines()[0].width > 0.0);
+    CHECK(layout.lines()[0].width <= 400.0);
+}
+
+
+TEST_CASE("ParagraphLayout hard breaks long words at grapheme boundaries", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"WWWWWWW"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    REQUIRE(advances.size() == 7);
+
+    const double max_width = advances[0] * 2.0;
+
+    const ParagraphLayout layout{paragraph, font, max_width};
+
+    REQUIRE(layout.lines().size() == 4);
+
+    CHECK(layout.lines()[0].start == 0);
+    CHECK(layout.lines()[0].length == 2);
+
+    CHECK(layout.lines()[1].start == 2);
+    CHECK(layout.lines()[1].length == 2);
+
+    CHECK(layout.lines()[2].start == 4);
+    CHECK(layout.lines()[2].length == 2);
+
+    CHECK(layout.lines()[3].start == 6);
+    CHECK(layout.lines()[3].length == 1);
+
+    for (const auto& line : layout.lines()) {
+        CHECK(line.width <= max_width);
+    }
+}
+
+
+TEST_CASE("ParagraphLayout preserves consecutive whitespace", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"AA  AA"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    REQUIRE(advances.size() == 6);
+
+    const double max_width =
+        advances[0] +
+        advances[1] +
+        advances[2];
+
+    const ParagraphLayout layout{paragraph, font, max_width};
+
+    REQUIRE(layout.lines().size() >= 2);
+
+    // Every grapheme must belong to exactly one line.
+    GraphemeIndex next_start = 0;
+
+    for (const auto& line : layout.lines()) {
+        CHECK(line.start == next_start);
+        next_start = line.end();
+    }
+
+    CHECK(next_start == paragraph.graphemeCount());
+}
+
+
+TEST_CASE("ParagraphLayout handles a grapheme wider than the line", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"W"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    REQUIRE(advances.size() == 1);
+
+    const double max_width = advances[0] * 0.5;
+
+    const ParagraphLayout layout{paragraph, font, max_width};
+
+    REQUIRE(layout.lines().size() == 1);
+
+    CHECK(layout.lines()[0].start == 0);
+    CHECK(layout.lines()[0].length == 1);
+
+    // An indivisible grapheme must not be discarded just because
+    // it is wider than the available line width.
+    CHECK(layout.lines()[0].width > max_width);
+}
+
+
+TEST_CASE("ParagraphLayout respects exact width boundaries", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"WW"};
+
+    const auto advances = paragraph.graphemeAdvances(font);
+
+    REQUIRE(advances.size() == 2);
+
+    const double max_width = advances[0] + advances[1];
+
+    const ParagraphLayout layout{paragraph, font, max_width};
+
+    REQUIRE(layout.lines().size() == 1);
+
+    CHECK(layout.lines()[0].start == 0);
+    CHECK(layout.lines()[0].length == 2);
+    CHECK(layout.lines()[0].width <= max_width);
+}
+
+
+TEST_CASE("ParagraphLayout preserves UTF-8 grapheme boundaries", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"A👨‍👩‍👧‍👦B"};
+
+    REQUIRE(paragraph.graphemeCount() == 3);
+
+    const ParagraphLayout layout{paragraph, font, 1.0};
+
+    REQUIRE(layout.lines().size() == 3);
+
+    for (std::size_t i = 0; i < layout.lines().size(); ++i) {
+        CHECK(layout.lines()[i].start == i);
+        CHECK(layout.lines()[i].length == 1);
+    }
+}
+
+
+TEST_CASE("ParagraphLayout rejects invalid maximum widths", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"Hello"};
+
+    SECTION("zero width") {
+        CHECK_THROWS_AS(
+            (ParagraphLayout{paragraph, font, 0.0}),
+            std::invalid_argument
+        );
+    }
+
+    SECTION("negative width") {
+        CHECK_THROWS_AS(
+            (ParagraphLayout{paragraph, font, -100.0}),
+            std::invalid_argument
+        );
+    }
+
+    SECTION("infinite width") {
+        CHECK_THROWS_AS(
+            (ParagraphLayout{
+                paragraph,
+                font,
+                std::numeric_limits<double>::infinity()
+            }),
+            std::invalid_argument
+        );
+    }
+
+    SECTION("NaN width") {
+        CHECK_THROWS_AS(
+            (ParagraphLayout{
+                paragraph,
+                font,
+                std::numeric_limits<double>::quiet_NaN()
+            }),
+            std::invalid_argument
+        );
+    }
+}
