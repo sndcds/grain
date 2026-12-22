@@ -1,10 +1,8 @@
-
 #include <grain/UI/Viewport.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <iostream>
-
 
 namespace Grain {
 
@@ -60,7 +58,6 @@ private:
     Viewport* viewport_;
 };
 
-
 class ViewportClipView : public View {
 public:
     void setContentView(View* view) {
@@ -88,7 +85,6 @@ private:
 
 } // namespace
 
-
 Viewport::Viewport() {
 
     auto& clip = addChild<ViewportClipView>();
@@ -101,7 +97,6 @@ Viewport::Viewport() {
 
     clip.setContentView(content_view_);
 }
-
 
 //------------------------------------------------------------------------------
 //  Content
@@ -118,7 +113,6 @@ void Viewport::setContentSize(const Sized& size) {
     requestRedraw();
 }
 
-
 void Viewport::clearContentSize() {
 
     explicit_content_size_.reset();
@@ -126,7 +120,6 @@ void Viewport::clearContentSize() {
     updateGeometry();
     requestRedraw();
 }
-
 
 //------------------------------------------------------------------------------
 //  Scrolling
@@ -136,10 +129,24 @@ void Viewport::setScrollPosition(const Vec2d& position) {
 
     const Vec2d maximum = maximumScrollPositionInternal();
 
-    const Vec2d new_position{
+    Vec2d new_position{
         std::clamp(position.x, 0.0, maximum.x),
         std::clamp(position.y, 0.0, maximum.y)
     };
+
+    if (integer_scroll_position_enabled_) {
+        new_position.x = std::clamp(
+            std::round(position.x),
+            0.0,
+            std::floor(maximum.x)
+        );
+
+        new_position.y = std::clamp(
+            std::round(position.y),
+            0.0,
+            std::floor(maximum.y)
+        );
+    }
 
     if (new_position == scroll_position_) {
         return;
@@ -151,21 +158,30 @@ void Viewport::setScrollPosition(const Vec2d& position) {
     requestRedraw();
 }
 
-
 void Viewport::setScrollPosition(double x, double y) {
     setScrollPosition({x, y});
 }
 
+void Viewport::setIntegerScrollPositionEnabled(bool enabled) {
+
+    if (integer_scroll_position_enabled_ == enabled) {
+        return;
+    }
+
+    integer_scroll_position_enabled_ = enabled;
+
+    updateScrollPosition();
+    updateContentBounds();
+    requestRedraw();
+}
 
 void Viewport::scrollBy(const Vec2d& offset) {
     setScrollPosition(scroll_position_ + offset);
 }
 
-
 void Viewport::scrollToTop() {
     setScrollPosition(scroll_position_.x, 0.0);
 }
-
 
 void Viewport::scrollToBottom() {
     const Vec2d maximum = maximumScrollPositionInternal();
@@ -176,11 +192,9 @@ void Viewport::scrollToBottom() {
     );
 }
 
-
 auto Viewport::maximumScrollPosition() const -> Vec2d {
     return maximumScrollPositionInternal();
 }
-
 
 auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
 
@@ -195,7 +209,6 @@ auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
     };
 }
 
-
 //------------------------------------------------------------------------------
 //  Scrollbar configuration
 //------------------------------------------------------------------------------
@@ -209,7 +222,6 @@ void Viewport::setHorizontalScrollBarVisibility(
     requestRedraw();
 }
 
-
 void Viewport::setVerticalScrollBarVisibility(
     ScrollBarVisibility visibility
 ) {
@@ -219,7 +231,6 @@ void Viewport::setVerticalScrollBarVisibility(
     requestRedraw();
 }
 
-
 void Viewport::setScrollBarThickness(double thickness) {
 
     scrollbar_thickness_ = std::max(0.0, thickness);
@@ -228,11 +239,9 @@ void Viewport::setScrollBarThickness(double thickness) {
     requestRedraw();
 }
 
-
 void Viewport::setScrollStep(double step) {
     scroll_step_ = std::max(1.0, step);
 }
-
 
 void Viewport::setMinimumThumbSize(double size) {
 
@@ -240,7 +249,6 @@ void Viewport::setMinimumThumbSize(double size) {
 
     requestRedraw();
 }
-
 
 //------------------------------------------------------------------------------
 //  Zoom
@@ -285,21 +293,17 @@ void Viewport::setZoom(double zoom) {
     requestRedraw();
 }
 
-
 void Viewport::zoomIn() {
     setZoom(zoom_ * 1.2);
 }
-
 
 void Viewport::zoomOut() {
     setZoom(zoom_ / 1.2);
 }
 
-
 void Viewport::resetZoom() {
     setZoom(1.0);
 }
-
 
 void Viewport::zoomAt(
     const Vec2d& position,
@@ -339,7 +343,6 @@ void Viewport::zoomAt(
     requestRedraw();
 }
 
-
 void Viewport::setMinZoom(double zoom) {
 
     if (!std::isfinite(zoom)) {
@@ -355,7 +358,6 @@ void Viewport::setMinZoom(double zoom) {
     setZoom(zoom_);
 }
 
-
 void Viewport::setMaxZoom(double zoom) {
 
     if (!std::isfinite(zoom)) {
@@ -366,7 +368,6 @@ void Viewport::setMaxZoom(double zoom) {
 
     setZoom(zoom_);
 }
-
 
 //------------------------------------------------------------------------------
 //  Layout
@@ -379,14 +380,12 @@ void Viewport::layoutSizing() {
     View::layoutSizing();
 }
 
-
 void Viewport::layoutGrow() {
 
     // The internal Views use Fit sizing. Their descendants still
     // receive the normal recursive grow pass.
     View::layoutGrow();
 }
-
 
 auto Viewport::layoutPositioning(const Rectd& bounds)
     -> LayoutResult&
@@ -418,7 +417,6 @@ auto Viewport::layoutPositioning(const Rectd& bounds)
     return layout_result_;
 }
 
-
 //------------------------------------------------------------------------------
 //  Geometry
 //------------------------------------------------------------------------------
@@ -445,7 +443,6 @@ auto Viewport::contentViewportSize() const -> Sized {
         )
     };
 }
-
 
 void Viewport::updateGeometry(
     const std::optional<Vec2d>& preserved_center
@@ -533,22 +530,38 @@ void Viewport::updateGeometry(
     updateContentBounds();
 }
 
-
 void Viewport::updateScrollPosition() {
 
     const Vec2d maximum = maximumScrollPositionInternal();
 
-    scroll_position_.x = std::clamp(
-        scroll_position_.x,
-        0.0,
-        maximum.x
-    );
+    if (integer_scroll_position_enabled_) {
 
-    scroll_position_.y = std::clamp(
-        scroll_position_.y,
-        0.0,
-        maximum.y
-    );
+        scroll_position_.x = std::clamp(
+            std::round(scroll_position_.x),
+            0.0,
+            std::floor(maximum.x)
+        );
+
+        scroll_position_.y = std::clamp(
+            std::round(scroll_position_.y),
+            0.0,
+            std::floor(maximum.y)
+        );
+    }
+    else {
+
+        scroll_position_.x = std::clamp(
+            scroll_position_.x,
+            0.0,
+            maximum.x
+        );
+
+        scroll_position_.y = std::clamp(
+            scroll_position_.y,
+            0.0,
+            maximum.y
+        );
+    }
 }
 
 void Viewport::updateContentBounds() {
@@ -581,8 +594,6 @@ void Viewport::updateContentBounds() {
     // Position the content and its descendants.
     content_view_->layoutPositioning(content_bounds);
 }
-
-
 
 //------------------------------------------------------------------------------
 //  Scrollbar geometry
@@ -647,7 +658,6 @@ auto Viewport::horizontalScrollBarGeometry() const
     return result;
 }
 
-
 auto Viewport::verticalScrollBarGeometry() const
     -> ScrollBarGeometry
 {
@@ -707,7 +717,6 @@ auto Viewport::verticalScrollBarGeometry() const
     return result;
 }
 
-
 //------------------------------------------------------------------------------
 //  Drawing
 //------------------------------------------------------------------------------
@@ -734,7 +743,6 @@ void Viewport::drawScrollBar(
     }
 }
 
-
 void Viewport::drawContent(
     GraphicContext& gc,
     const Rectd& dirty_rect
@@ -751,7 +759,6 @@ void Viewport::drawContent(
         verticalScrollBarGeometry()
     );
 }
-
 
 //------------------------------------------------------------------------------
 //  Scrollbar interaction
@@ -806,7 +813,6 @@ void Viewport::handleScrollBarMouseDown(const Event& event) {
         }
     }
 }
-
 
 void Viewport::handleScrollBarMouseMove(const Event& event) {
 
@@ -875,7 +881,6 @@ void Viewport::handleScrollBarMouseMove(const Event& event) {
     }
 }
 
-
 void Viewport::handleScrollBarMouseUp(const Event& event) {
     (void)event;
 
@@ -883,7 +888,6 @@ void Viewport::handleScrollBarMouseUp(const Event& event) {
 
     requestRedraw();
 }
-
 
 //------------------------------------------------------------------------------
 //  Events
@@ -936,7 +940,6 @@ void Viewport::onMouseEvent(const Event& event) {
     }
 }
 
-
 //------------------------------------------------------------------------------
 //  Utils
 //------------------------------------------------------------------------------
@@ -952,7 +955,6 @@ auto Viewport::screenToContentPosition(
         viewport_bounds.y + ((position.y - viewport_bounds.y) / zoom_)
     };
 }
-
 
 auto Viewport::contentToScreenPosition(
     const Vec2d& position

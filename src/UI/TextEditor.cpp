@@ -29,8 +29,9 @@ auto editorViewStyle() -> const LayoutViewStyle& {
 } // namespace
 
 TextEditor::TextEditor() {
-    editor_view_ = &contentView().addChild<TextEditorView>();
+    setIntegerScrollPositionEnabled(true);
 
+    editor_view_ = &contentView().addChild<TextEditorView>();
     editor_view_->setStyle(editorViewStyle());
 
     updateDocumentLayout();

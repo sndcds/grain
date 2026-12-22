@@ -1,12 +1,16 @@
-
 #include <Grain.hpp>
 
 #include <grain/Text/TextDocument.hpp>
 #include <grain/UI/TextEditor.hpp>
 
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
 using namespace Grain;
 
-auto main() -> int {
+auto main(int argc, char* argv[]) -> int {
     auto& app = App::instance();
 
     UIStyles styles;
@@ -40,8 +44,31 @@ auto main() -> int {
     //  Document
     // -------------------------------------------------------------------------
 
-    Text::TextDocument document;
+    if (argc < 2) {
+        std::cerr
+            << "Usage: TextEditorDemo <text-file>\n";
+        return 1;
+    }
 
+    const std::string text_file_path = argv[1];
+
+    std::ifstream text_file(text_file_path);
+
+    if (!text_file.is_open()) {
+        std::cerr
+            << "Could not open text file: "
+            << text_file_path
+            << '\n';
+
+        return 1;
+    }
+
+    std::stringstream text_stream;
+    text_stream << text_file.rdbuf();
+
+    Text::TextDocument document;
+    document.assign(text_stream.str());
+    /*
     document.assign(
         "Grain Text Editor\n"
         "\n"
@@ -67,6 +94,7 @@ auto main() -> int {
         "multiple lines. The text should flow naturally within the "
         "window while preserving paragraph spacing."
     );
+	*/
 
     // -------------------------------------------------------------------------
     //  Paragraph styles

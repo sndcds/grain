@@ -69,6 +69,13 @@ public:
     //  Scrolling
     //--------------------------------------------------------------------------
 
+    void setIntegerScrollPositionEnabled(bool enabled);
+
+    [[nodiscard]]
+    auto integerScrollPositionEnabled() const -> bool {
+        return integer_scroll_position_enabled_;
+    }
+
     void setScrollPosition(const Vec2d& position);
     void setScrollPosition(double x, double y);
 
@@ -227,8 +234,8 @@ private:
 
     // Scrolling
     Vec2d scroll_position_{};
-
     double scroll_step_ = 1.0;
+    bool integer_scroll_position_enabled_ = false;
 
     // Zoom
     double zoom_ = 1.0;
