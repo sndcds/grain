@@ -1,5 +1,7 @@
 #include <grain/UI/TextEditorView.hpp>
 
+#include <utility>
+
 namespace Grain {
 
 namespace {
