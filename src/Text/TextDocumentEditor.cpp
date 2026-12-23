@@ -205,10 +205,6 @@ auto TextDocumentEditor::replaceRange(
     std::string_view text
 ) -> TextPosition {
 
-    if (text.find_first_of("\r\n") != std::string_view::npos) {
-        return start;
-    }
-
     if (
         start.paragraph > end.paragraph ||
         (
@@ -228,8 +224,39 @@ auto TextDocumentEditor::replaceRange(
     const bool previous_suppress_history = suppress_history_;
     suppress_history_ = true;
 
-    const auto position = eraseRange(start, end);
-    const auto result = insertText(position, text);
+    auto position = eraseRange(start, end);
+
+    std::size_t offset = 0;
+
+    while (offset < text.size()) {
+        const auto line_break = text.find_first_of("\r\n", offset);
+
+        const auto segment_end =
+            line_break == std::string_view::npos
+                ? text.size()
+                : line_break;
+
+        position = insertText(
+            position,
+            text.substr(offset, segment_end - offset)
+        );
+
+        if (line_break == std::string_view::npos) {
+            break;
+        }
+
+        offset = line_break + 1;
+
+        if (
+            text[line_break] == '\r' &&
+            offset < text.size() &&
+            text[offset] == '\n'
+        ) {
+            ++offset;
+        }
+
+        position = splitParagraph(position);
+    }
 
     suppress_history_ = previous_suppress_history;
 
@@ -237,7 +264,7 @@ auto TextDocumentEditor::replaceRange(
         history_.record(before, document_);
     }
 
-    return result;
+    return position;
 }
 
 auto TextDocumentEditor::replaceRangeWithParagraphBreak(

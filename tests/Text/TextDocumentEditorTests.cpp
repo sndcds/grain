@@ -782,3 +782,90 @@ TEST_CASE(
 
     CHECK_FALSE(editor.canUndo());
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor pastes multiline text",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.replaceRange(
+        {0, 5},
+        {0, 5},
+        " beautiful\nnew\nworld"
+    );
+
+    CHECK(document.plainText() ==
+        "Hello beautiful\nnew\nworldWorld");
+
+    CHECK(cursor == TextPosition{2, 5});
+
+    REQUIRE(editor.canUndo());
+    CHECK(editor.undo());
+    CHECK(document.plainText() == "HelloWorld");
+
+    REQUIRE(editor.canRedo());
+    CHECK(editor.redo());
+
+    CHECK(document.plainText() ==
+        "Hello beautiful\nnew\nworldWorld");
+
+    // One undo reverses the complete multiline paste.
+    REQUIRE(editor.canUndo());
+    CHECK(editor.undo());
+
+    CHECK(document.plainText() == "HelloWorld");
+
+    // There must not be a separate undo step for each paragraph.
+    CHECK_FALSE(editor.canUndo());
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor replaces a selection with multiline text",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello old world");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.replaceRange(
+        {0, 6},
+        {0, 9},
+        "new\ntext"
+    );
+
+    CHECK(document.plainText() == "Hello new\ntext world");
+    CHECK(cursor == TextPosition{1, 4});
+
+    REQUIRE(editor.canUndo());
+    CHECK(editor.undo());
+    CHECK(document.plainText() == "Hello old world");
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor normalizes pasted line endings",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("");
+
+    TextDocumentEditor editor(document);
+
+    editor.replaceRange(
+        {0, 0},
+        {0, 0},
+        "First\r\nSecond\rThird\nFourth"
+    );
+
+    CHECK(document.plainText() ==
+        "First\nSecond\nThird\nFourth");
+
+    CHECK(document.paragraphCount() == 4);
+}
