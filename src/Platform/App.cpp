@@ -41,7 +41,6 @@ App::App()
     }
 }
 
-
 auto App::setIcon(const std::string& path) -> bool {
     if (impl_ == nullptr || impl_->platform_app_ == nullptr) {
         return false;
@@ -50,6 +49,22 @@ auto App::setIcon(const std::string& path) -> bool {
     return impl_->platform_app_->setIcon(path);
 }
 
+auto App::setClipboardText(std::string_view text) -> bool {
+    if (impl_ == nullptr || impl_->platform_app_ == nullptr) {
+        return false;
+    }
+
+    return impl_->platform_app_->setClipboardText(text);
+}
+
+
+auto App::clipboardText() const -> std::optional<std::string> {
+    if (impl_ == nullptr || impl_->platform_app_ == nullptr) {
+        return std::nullopt;
+    }
+
+    return impl_->platform_app_->clipboardText();
+}
 
 auto App::addWindow(
     std::string tag,

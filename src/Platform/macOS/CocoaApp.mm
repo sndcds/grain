@@ -83,8 +83,48 @@ void CocoaApp::quit() {
 }
 
 
-std::unique_ptr<App> createApp() {
+auto createApp() -> std::unique_ptr<App> {
     return std::make_unique<CocoaApp>();
+}
+
+    auto CocoaApp::setClipboardText(std::string_view text) -> bool {
+    NSString* value = [[NSString alloc]
+        initWithBytes:text.data()
+        length:text.size()
+        encoding:NSUTF8StringEncoding];
+
+    if (value == nil) {
+        return false;
+    }
+
+    NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+
+    [pasteboard clearContents];
+
+    return [pasteboard setString:value
+                         forType:NSPasteboardTypeString];
+}
+
+
+auto CocoaApp::clipboardText() const
+    -> std::optional<std::string> {
+
+    NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+
+    NSString* value =
+        [pasteboard stringForType:NSPasteboardTypeString];
+
+    if (value == nil) {
+        return std::nullopt;
+    }
+
+    const char* utf8 = [value UTF8String];
+
+    if (utf8 == nullptr) {
+        return std::nullopt;
+    }
+
+    return std::string(utf8);
 }
 
 } // namespace Grain::Platform

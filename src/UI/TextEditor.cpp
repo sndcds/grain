@@ -126,6 +126,9 @@ void TextEditor::onKeyEvent(const Event& event) {
         ) {
             controller_.selectAll();
         }
+        else if (event.key_ == KeyCode::Escape) {
+            controller_.clearSelection();
+        }
         else if (
             command_pressed &&
             (event.key_ == KeyCode::Left ||

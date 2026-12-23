@@ -7,8 +7,8 @@
 #include <grain/Events/Emitter.hpp>
 
 #include <sigslot/signal.hpp>
-
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -26,6 +26,14 @@ public:
 
     auto setIcon(const std::string& path) -> bool;
 
+    //--------------------------------------------------------------------------
+    //  Clipboard
+    //--------------------------------------------------------------------------
+
+    auto setClipboardText(std::string_view text) -> bool;
+
+    [[nodiscard]]
+    auto clipboardText() const -> std::optional<std::string>;
 
     //--------------------------------------------------------------------------
     //  Emitters

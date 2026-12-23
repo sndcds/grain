@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -105,6 +106,17 @@ public:
     virtual ~App() = default;
 
     virtual auto setIcon(const std::string& path) -> bool = 0;
+
+    virtual auto setClipboardText(std::string_view text) -> bool {
+        (void)text;
+        return false;
+    }
+
+    [[nodiscard]]
+    virtual auto clipboardText() const
+        -> std::optional<std::string> {
+        return std::nullopt;
+    }
 
     virtual auto addWindow(
         uint64_t id,

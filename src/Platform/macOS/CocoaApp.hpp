@@ -3,8 +3,8 @@
 #include <grain/Platform/Platform.hpp>
 
 #include <memory>
+#include <optional>
 #include <string_view>
-
 
 namespace Grain::Platform {
 
@@ -25,6 +25,11 @@ public:
     void run() override;
 
     void quit() override;
+
+    auto setClipboardText(std::string_view text) -> bool override;
+
+    [[nodiscard]]
+    auto clipboardText() const -> std::optional<std::string> override;
 
 private:
     class Impl;
