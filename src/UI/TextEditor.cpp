@@ -117,43 +117,77 @@ void TextEditor::onKeyEvent(const Event& event) {
         controller_.state().cursor
     );
 
+    editor_view_->setSelection(
+        controller_.state().selection
+    );
+
     requestRedraw();
 }
 
 void TextEditor::onMouseEvent(const Event& event) {
 
-    // Keep the normal Viewport behaviour, including scrollbar handling.
     Viewport::onMouseEvent(event);
-
-    if (event.type_ != EventType::MouseButtonDown ||
-        event.mouse_button_ != MouseButton::Left) {
-        return;
-        }
 
     const auto viewport_size = contentViewportSize();
 
-    // Ignore clicks on the scrollbar areas.
-    if (event.mouse_pos_.x < 0.0 ||
-        event.mouse_pos_.y < 0.0 ||
-        event.mouse_pos_.x >= viewport_size.width ||
-        event.mouse_pos_.y >= viewport_size.height) {
-        return;
+    const bool inside_viewport =
+        event.mouse_pos_.x >= 0.0 &&
+        event.mouse_pos_.y >= 0.0 &&
+        event.mouse_pos_.x < viewport_size.width &&
+        event.mouse_pos_.y < viewport_size.height;
+
+    if (
+        event.type_ == EventType::MouseButtonDown &&
+        event.mouse_button_ == MouseButton::Left
+    ) {
+        if (!inside_viewport) {
+            return;
         }
 
-    // Convert viewport-local screen coordinates into document coordinates.
-    const Vec2d document_position{
-        scrollPosition().x + event.mouse_pos_.x / zoom(),
-        scrollPosition().y + event.mouse_pos_.y / zoom()
-    };
+        const Vec2d document_position{
+            scrollPosition().x + event.mouse_pos_.x / zoom(),
+            scrollPosition().y + event.mouse_pos_.y / zoom()
+        };
 
-    const auto position =
-        editor_view_->textPositionAt(document_position);
+        controller_.beginMouseSelection(
+            editor_view_->textPositionAt(document_position)
+        );
+    }
+    else if (
+        event.type_ == EventType::MouseMove &&
+        controller_.mouseSelecting()
+    ) {
+        const Vec2d document_position{
+            scrollPosition().x + event.mouse_pos_.x / zoom(),
+            scrollPosition().y + event.mouse_pos_.y / zoom()
+        };
 
-    controller_.setCursor(position);
+        controller_.updateMouseSelection(
+            editor_view_->textPositionAt(document_position)
+        );
+    }
+    else if (
+        event.type_ == EventType::MouseButtonUp &&
+        event.mouse_button_ == MouseButton::Left &&
+        controller_.mouseSelecting()
+    ) {
+        const Vec2d document_position{
+            scrollPosition().x + event.mouse_pos_.x / zoom(),
+            scrollPosition().y + event.mouse_pos_.y / zoom()
+        };
 
-    editor_view_->setCursorPosition(
-        controller_.state().cursor
-    );
+        controller_.endMouseSelection(
+            editor_view_->textPositionAt(document_position)
+        );
+    }
+    else {
+        return;
+    }
+
+    const auto& state = controller_.state();
+
+    editor_view_->setCursorPosition(state.cursor);
+    editor_view_->setSelection(state.selection);
 
     requestRedraw();
 }

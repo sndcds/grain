@@ -19,10 +19,11 @@ constexpr double left_margin = 24.0;
 constexpr double top_margin = 24.0;
 constexpr double estimated_paragraph_height = 32.0;
 
-const Color line_color{1.0f, 0.0f, 0.0f, 0.0f};
-const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.0f};
+const Color line_color{1.0f, 0.0f, 0.0f, 0.1f};
+const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.1f};
 const Color text_color{0.1f, 0.1f, 0.1f, 1.0f};
-const Color baseline_color{1.0f, 0.0f, 0.7f, 0.0f};
+const Color baseline_color{1.0f, 0.0f, 0.7f, 0.1f};
+const Color selection_color{0.25f, 0.45f, 0.85f, 0.3f};
 
 auto lineText(
     const Paragraph& paragraph,
@@ -201,6 +202,27 @@ void ParagraphLayoutView::drawContent(
         layout_changed_callback_();
     }
 
+
+    // Normalize the selection endpoints
+
+    std::optional<Text::TextPosition> selection_start;
+    std::optional<Text::TextPosition> selection_end;
+
+    if (selection_.has_value() && !selection_->isEmpty()) {
+        selection_start = selection_->anchor;
+        selection_end = selection_->focus;
+
+        if (
+            selection_end->paragraph < selection_start->paragraph ||
+            (
+                selection_end->paragraph == selection_start->paragraph &&
+                selection_end->grapheme < selection_start->grapheme
+            )
+        ) {
+            std::swap(selection_start, selection_end);
+        }
+    }
+
     gc.save();
     gc.setStrokeWidth(1.0);
 
@@ -267,6 +289,25 @@ void ParagraphLayoutView::drawContent(
             data.geometry.top +
             space_before;
 
+        // Calculate the selection range for this paragraph
+
+        const bool paragraph_is_selected =
+            selection_start.has_value() &&
+            data.index >= selection_start->paragraph &&
+            data.index <= selection_end->paragraph;
+
+        const GraphemeIndex selected_start =
+            paragraph_is_selected &&
+            data.index == selection_start->paragraph
+                ? static_cast<GraphemeIndex>(selection_start->grapheme)
+                : 0;
+
+        const GraphemeIndex selected_end =
+            paragraph_is_selected &&
+            data.index == selection_end->paragraph
+                ? static_cast<GraphemeIndex>(selection_end->grapheme)
+                : paragraph->graphemeCount();
+
         for (const auto& line : data.layout->lines()) {
 
             const double line_x =
@@ -278,6 +319,59 @@ void ParagraphLayoutView::drawContent(
                 style != nullptr &&
                 style->alignment == TextAlignment::Justified &&
                 line.justification_extra > 0.0;
+
+            // Draw selection
+
+            if (paragraph_is_selected) {
+                const auto range_start = std::max(
+                    selected_start,
+                    line.start
+                );
+
+                const auto range_end = std::min(
+                    selected_end,
+                    line.end()
+                );
+
+                if (range_start < range_end) {
+                    const bool justified =
+                        style != nullptr &&
+                        style->alignment == TextAlignment::Justified &&
+                        line.justification_extra > 0.0;
+
+                    auto x_for_grapheme = [&](GraphemeIndex position) {
+                        double x = line.indent + line.alignment_offset;
+
+                        for (GraphemeIndex i = line.start; i < position; ++i) {
+                            if (i >= advances.size()) {
+                                break;
+                            }
+
+                            x += advances[i];
+
+                            if (justified &&
+                                isJustificationWhitespace(graphemeText(*paragraph, i))) {
+                                x += line.justification_extra;
+                                }
+                        }
+
+                        return x;
+                    };
+
+                    const double x1 = x_for_grapheme(range_start);
+                    const double x2 = x_for_grapheme(range_end);
+
+                    gc.setFillColor(selection_color);
+                    gc.fillRect({
+                        left_margin + indent_left + x1,
+                        line_y,
+                        std::max(1.0, x2 - x1),
+                        line_height
+                    });
+                }
+            }
+
+            // Draw text
 
             if (!justified) {
 
@@ -645,6 +739,16 @@ auto ParagraphLayoutView::cursorRect(
         (static_cast<double>(caret.line_index) * line_height);
 
     return {x, y, 1.0, line_height};
+}
+
+void ParagraphLayoutView::setSelection(
+    Text::TextSelection selection
+) {
+    selection_ = selection.isEmpty()
+        ? std::nullopt
+        : std::optional<Text::TextSelection>{selection};
+
+    requestRedraw();
 }
 
 } // namespace Grain

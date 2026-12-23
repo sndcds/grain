@@ -28,6 +28,8 @@ public:
         state_.cursor = position;
         state_.selection = {position, position};
         state_.has_preferred_x = false;
+
+		mouse_selecting_ = false;
     }
 
     void setSelection(Text::TextSelection selection) {
@@ -65,10 +67,48 @@ public:
         }
     }
 
+	void beginMouseSelection(Text::TextPosition position) {
+	    position = normalizePosition(position);
+
+	    state_.cursor = position;
+	    state_.selection = {position, position};
+    	state_.has_preferred_x = false;
+
+	    mouse_selecting_ = true;
+	}
+
+	void updateMouseSelection(Text::TextPosition position) {
+    	if (!mouse_selecting_) {
+        	return;
+	    }
+
+	    position = normalizePosition(position);
+
+	    state_.cursor = position;
+    	state_.selection.focus = position;
+    	state_.has_preferred_x = false;
+	}
+
+	void endMouseSelection(Text::TextPosition position) {
+    	if (!mouse_selecting_) {
+        	return;
+	    }
+
+    	updateMouseSelection(position);
+	    mouse_selecting_ = false;
+	}
+
+	[[nodiscard]]
+	auto mouseSelecting() const -> bool {
+    	return mouse_selecting_;
+	}
+
 private:
     const Text::TextDocument* document_ = nullptr;
 
     TextEditorState state_;
+
+	bool mouse_selecting_ = false;
 
     [[nodiscard]]
     auto normalizePosition(

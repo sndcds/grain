@@ -46,9 +46,12 @@ public:
     [[nodiscard]]
     auto cursorRect(Text::TextPosition position) const -> Rectd;
 
+    void setSelection(Text::TextSelection selection);
+
 private:
     const Text::TextDocument* document_ = nullptr;
     std::optional<Text::TextPosition> cursor_position_;
+    std::optional<Text::TextSelection> selection_;
 
     double layout_width_ = 600.0;
 

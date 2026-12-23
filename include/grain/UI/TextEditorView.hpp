@@ -36,6 +36,8 @@ public:
     [[nodiscard]]
     auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
 
+    void setSelection(Text::TextSelection selection);
+
 private:
     Text::TextDocument document_;
 

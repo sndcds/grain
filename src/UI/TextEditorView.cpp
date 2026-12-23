@@ -67,4 +67,10 @@ auto TextEditorView::textPositionAt(
     return content_view_->textPositionAt(position);
 }
 
+void TextEditorView::setSelection(
+    Text::TextSelection selection
+) {
+    content_view_->setSelection(selection);
+}
+
 } // namespace Grain
