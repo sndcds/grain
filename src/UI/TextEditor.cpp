@@ -73,23 +73,20 @@ auto isShortcutKey(
     char character
 ) -> bool {
 
-    // Prefer the physical key on layouts where it matches.
     if (event.key_ == key) {
         return true;
     }
 
-    // Fall back to the character produced by the active keyboard layout.
     const auto text = event.text_.view();
 
     if (text.size() != 1) {
         return false;
     }
 
-    const char uppercase = static_cast<char>(
-        character - ('a' - 'A')
-    );
+    const char value = text[0];
 
-    return text[0] == character || text[0] == uppercase;
+    return value == character ||
+           value == static_cast<char>(character - 'a' + 'A');
 }
 
 } // namespace
@@ -97,6 +94,7 @@ auto isShortcutKey(
 TextEditor::TextEditor() {
     setCanGetFocus(true);
     setIntegerScrollPositionEnabled(true);
+    setScrollStep(1.0);
 
     editor_view_ = &contentView().addChild<TextEditorView>();
     editor_view_->setStyle(editorViewStyle());
@@ -179,7 +177,7 @@ void TextEditor::drawContent(
 void TextEditor::onKeyEvent(const Event& event) {
 
     if (event.type_ == EventType::KeyDown) {
-        const bool extend_selection =
+        const bool shift_pressed =
             event.hasKeyModifier(KeyModifiers::Shift);
 
         const bool command_pressed =
@@ -192,7 +190,7 @@ void TextEditor::onKeyEvent(const Event& event) {
         else if (command_pressed && isShortcutKey(event, KeyCode::Z, 'z')
         ) {
             const bool changed =
-                extend_selection
+                shift_pressed
                     ? controller_.redo()
                     : controller_.undo();
 
@@ -259,7 +257,7 @@ void TextEditor::onKeyEvent(const Event& event) {
         ) {
             controller_.moveToParagraphBoundary(
                 event.key_ == KeyCode::Right,
-                extend_selection
+                shift_pressed
             );
         }
         else if (
@@ -267,7 +265,7 @@ void TextEditor::onKeyEvent(const Event& event) {
             event.key_ == KeyCode::Right
         ) {
             // Preserve the existing selection-collapse behaviour.
-            if (!extend_selection && controller_.state().hasSelection()) {
+            if (!shift_pressed && controller_.state().hasSelection()) {
                 controller_.handleKeyEvent(event);
             }
             else {
@@ -288,7 +286,7 @@ void TextEditor::onKeyEvent(const Event& event) {
 
                 controller_.moveCursorTo(
                     position,
-                    extend_selection
+                    shift_pressed
                 );
 
                 controller_.setCursorAffinity(result_affinity);
@@ -306,7 +304,7 @@ void TextEditor::onKeyEvent(const Event& event) {
 
             controller_.moveCursorTo(
                 position,
-                extend_selection
+                shift_pressed
             );
 
             controller_.setCursorAffinity(
@@ -383,7 +381,7 @@ void TextEditor::onKeyEvent(const Event& event) {
 
             controller_.moveCursorTo(
                 position,
-                extend_selection,
+                shift_pressed,
                 true
             );
 
