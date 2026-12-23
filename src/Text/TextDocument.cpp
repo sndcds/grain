@@ -408,4 +408,22 @@ void TextDocument::markStylesChanged() noexcept {
     markChanged();
 }
 
+void TextDocument::restoreFrom(const TextDocument& snapshot) {
+    if (this == &snapshot) {
+        return;
+    }
+
+    dictionary_ = snapshot.dictionary_;
+    paragraphs_ = snapshot.paragraphs_;
+    paragraph_styles_ = snapshot.paragraph_styles_;
+
+    // Fonts belong to the previous document contents.
+    fonts_.clear();
+
+    // Keep revisions monotonic so existing layouts detect the restore.
+    ++structure_revision_;
+    ++style_revision_;
+    ++revision_;
+}
+
 } // namespace Grain::Text

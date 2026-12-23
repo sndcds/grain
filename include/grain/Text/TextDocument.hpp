@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <grain/Text/Paragraph.hpp>
@@ -10,6 +9,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace Grain {
+class TextEditHistory;
+}
 
 namespace Grain::Text {
 
@@ -98,6 +101,8 @@ public:
     auto styleRevision() const noexcept -> std::uint64_t;
 
 private:
+    friend class ::Grain::TextEditHistory;
+
     std::uint64_t revision_ = 0;
     std::uint64_t structure_revision_ = 0;
     std::uint64_t style_revision_ = 0;
@@ -130,6 +135,8 @@ private:
     void markChanged() noexcept;
     void markStructureChanged() noexcept;
     void markStylesChanged() noexcept;
+
+    void restoreFrom(const TextDocument& snapshot);
 };
 
 } // namespace Grain::Text
