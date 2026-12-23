@@ -6,9 +6,13 @@
 
 namespace Grain {
 
+class Animation;
+
 class TextEditor : public Viewport {
 public:
     TextEditor();
+
+    ~TextEditor() override;
 
     void setDocument(Text::TextDocument document);
 
@@ -54,7 +58,14 @@ private:
 
     bool document_layout_dirty_ = false;
 
+    Animation* auto_scroll_animation_ = nullptr;
+    Vec2d drag_mouse_position_{};
+    double auto_scroll_last_time_ = 0.0;
+
     void updateDocumentLayout();
+    void updateDragSelection();
+    void updateAutoScroll();
+    void stopAutoScroll();
 };
 
 } // namespace Grain

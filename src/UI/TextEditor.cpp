@@ -1,6 +1,7 @@
 #include <grain/UI/TextEditor.hpp>
 #include <grain/Platform/App.hpp>
 #include <grain/Text/Unicode/WordSegmenter.hpp>
+#include <grain/Animation/AnimationDriver.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -91,6 +92,10 @@ auto isShortcutKey(
 }
 
 } // namespace
+
+TextEditor::~TextEditor() {
+    stopAutoScroll();
+}
 
 TextEditor::TextEditor() {
     setCanGetFocus(true);
@@ -447,19 +452,38 @@ void TextEditor::onMouseEvent(const Event& event) {
         event.mouse_pos_.x < viewport_size.width &&
         event.mouse_pos_.y < viewport_size.height;
 
-    if (!inside_viewport) {
+    const bool selecting = controller_.mouseSelecting();
+
+    // Ignore events outside the viewport unless a selection
+    // is currently being dragged.
+    if (!inside_viewport && !selecting) {
         return;
     }
 
+    // Keep hit testing at the nearest viewport edge.
+    const Vec2d mouse_position{
+        std::clamp(
+            event.mouse_pos_.x,
+            0.0,
+            std::max(0.0, viewport_size.width - 1.0)
+        ),
+        std::clamp(
+            event.mouse_pos_.y,
+            0.0,
+            std::max(0.0, viewport_size.height - 1.0)
+        )
+    };
+
     const Vec2d document_position{
-        scrollPosition().x + event.mouse_pos_.x / zoom(),
-        scrollPosition().y + event.mouse_pos_.y / zoom()
+        scrollPosition().x + (mouse_position.x / zoom()),
+        scrollPosition().y + (mouse_position.y / zoom())
     };
 
     const auto position =
         editor_view_->textPositionAt(document_position);
 
-    if (event.type_ == EventType::MouseButtonDown &&
+    if (
+        event.type_ == EventType::MouseButtonDown &&
         event.mouse_button_ == MouseButton::Left
     ) {
         if (event.mouse_click_count_ >= 3) {
@@ -503,20 +527,33 @@ void TextEditor::onMouseEvent(const Event& event) {
             }
         }
         else {
-            // Single-click: retain the existing caret and drag behaviour.
+            // Single-click: begin normal selection.
             controller_.beginMouseSelection(position);
+            drag_mouse_position_ = event.mouse_pos_;
         }
     }
     else if (
         event.type_ == EventType::MouseMove &&
-        controller_.mouseSelecting()
+        selecting
     ) {
-        controller_.updateMouseSelection(position);
+        drag_mouse_position_ = event.mouse_pos_;
+
+        if (inside_viewport) {
+            stopAutoScroll();
+            updateDragSelection();
+        }
+        else {
+            updateAutoScroll();
+            updateDragSelection();
+        }
+
+        return;
     }
     else if (
         event.type_ == EventType::MouseButtonUp &&
         event.mouse_button_ == MouseButton::Left
     ) {
+        stopAutoScroll();
         controller_.endMouseSelection(position);
     }
     else {
@@ -533,6 +570,137 @@ void TextEditor::onMouseEvent(const Event& event) {
     editor_view_->setSelection(state.selection);
 
     requestRedraw();
+}
+
+void TextEditor::stopAutoScroll() {
+    if (auto_scroll_animation_ == nullptr) {
+        return;
+    }
+
+    AnimationDriver::cancel(*auto_scroll_animation_);
+    auto_scroll_animation_ = nullptr;
+    auto_scroll_last_time_ = 0.0;
+}
+
+void TextEditor::updateDragSelection() {
+    const auto viewport_size = contentViewportSize();
+
+    const Vec2d mouse_position{
+        std::clamp(
+            drag_mouse_position_.x,
+            0.0,
+            std::max(0.0, viewport_size.width - 1.0)
+        ),
+        std::clamp(
+            drag_mouse_position_.y,
+            0.0,
+            std::max(0.0, viewport_size.height - 1.0)
+        )
+    };
+
+    const Vec2d document_position{
+        scrollPosition().x + mouse_position.x / zoom(),
+        scrollPosition().y + mouse_position.y / zoom()
+    };
+
+    const auto position =
+        editor_view_->textPositionAt(document_position);
+
+    controller_.updateMouseSelection(position);
+
+    const auto& state = controller_.state();
+
+    editor_view_->setCursorPosition(
+        state.cursor,
+        state.cursor_affinity
+    );
+
+    editor_view_->setSelection(state.selection);
+
+    requestRedraw();
+}
+
+void TextEditor::updateAutoScroll() {
+    if (auto_scroll_animation_ != nullptr) {
+        return;
+    }
+
+    auto_scroll_last_time_ = 0.0;
+
+    auto_scroll_animation_ =
+        AnimationDriver::instance().animateContinuous(
+            0.0,
+            [this](Animation& animation) {
+                if (!controller_.mouseSelecting()) {
+                    stopAutoScroll();
+                    return;
+                }
+
+                const double current_time = animation.progress();
+
+                const double delta_time =
+                    std::clamp(
+                        current_time - auto_scroll_last_time_,
+                        0.0,
+                        0.05
+                    );
+
+                auto_scroll_last_time_ = current_time;
+
+                const auto viewport_size = contentViewportSize();
+
+                double overflow_x = 0.0;
+                double overflow_y = 0.0;
+
+                if (drag_mouse_position_.x < 0.0) {
+                    overflow_x = -drag_mouse_position_.x;
+                }
+                else if (
+                    drag_mouse_position_.x >= viewport_size.width
+                ) {
+                    overflow_x =
+                        drag_mouse_position_.x - viewport_size.width;
+                }
+
+                if (drag_mouse_position_.y < 0.0) {
+                    overflow_y = -drag_mouse_position_.y;
+                }
+                else if (
+                    drag_mouse_position_.y >= viewport_size.height
+                ) {
+                    overflow_y =
+                        drag_mouse_position_.y - viewport_size.height;
+                }
+
+                if (overflow_x == 0.0 && overflow_y == 0.0) {
+                    stopAutoScroll();
+                    return;
+                }
+
+                // Maximum scrolling speed: 450 logical units per second.
+                const auto scroll_speed = [](double overflow) -> double {
+                    return std::min(450.0, overflow * 3.0);
+                };
+
+                const double speed_x = scroll_speed(overflow_x);
+                const double speed_y = scroll_speed(overflow_y);
+
+                scrollBy({
+                    std::copysign(
+                        speed_x * delta_time / zoom(),
+                        drag_mouse_position_.x < 0.0 ? -1.0 : 1.0
+                    ),
+                    std::copysign(
+                        speed_y * delta_time / zoom(),
+                        drag_mouse_position_.y < 0.0 ? -1.0 : 1.0
+                    )
+                });
+
+                updateDragSelection();
+            }
+        );
+
+    AnimationDriver::instance().start();
 }
 
 } // namespace Grain
