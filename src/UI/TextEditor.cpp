@@ -1,5 +1,6 @@
 #include <grain/UI/TextEditor.hpp>
 #include <grain/Platform/App.hpp>
+#include <grain/Text/Unicode/WordSegmenter.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -459,9 +460,53 @@ void TextEditor::onMouseEvent(const Event& event) {
         editor_view_->textPositionAt(document_position);
 
     if (event.type_ == EventType::MouseButtonDown &&
-        event.mouse_button_ == MouseButton::Left) {
-        controller_.beginMouseSelection(position);
+        event.mouse_button_ == MouseButton::Left
+    ) {
+        if (event.mouse_click_count_ >= 3) {
+            // Triple-click: select the entire paragraph.
+            const auto* paragraph =
+                document().paragraph(position.paragraph);
+
+            if (paragraph != nullptr) {
+                controller_.setSelection({
+                    {position.paragraph, 0},
+                    {
+                        position.paragraph,
+                        paragraph->graphemeCount()
+                    }
+                });
+            }
         }
+        else if (event.mouse_click_count_ == 2) {
+            // Double-click: select the word at the clicked position.
+            const auto* paragraph =
+                document().paragraph(position.paragraph);
+
+            if (paragraph != nullptr) {
+                const Text::WordSegmenter segmenter{
+                    paragraph->text().utf8()
+                };
+
+                const auto word_range =
+                    segmenter.wordRangeAt(position.grapheme);
+
+                controller_.setSelection({
+                    {
+                        position.paragraph,
+                        word_range.start
+                    },
+                    {
+                        position.paragraph,
+                        word_range.end
+                    }
+                });
+            }
+        }
+        else {
+            // Single-click: retain the existing caret and drag behaviour.
+            controller_.beginMouseSelection(position);
+        }
+    }
     else if (
         event.type_ == EventType::MouseMove &&
         controller_.mouseSelecting()
