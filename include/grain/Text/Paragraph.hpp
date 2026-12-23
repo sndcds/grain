@@ -161,6 +161,9 @@ public:
         GraphemeIndex count
     );
 
+    [[nodiscard]]
+    auto splitAt(GraphemeIndex position) -> Paragraph;
+
     // Paragraph style.
     [[nodiscard]]
     auto styleId() const noexcept -> ParagraphStyleId;

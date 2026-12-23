@@ -30,6 +30,11 @@ public:
         std::string_view text
     ) -> TextPosition;
 
+    [[nodiscard]]
+    auto splitParagraph(
+        TextPosition position
+    ) -> TextPosition;
+
 private:
     TextDocument& document_;
 

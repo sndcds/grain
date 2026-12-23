@@ -231,6 +231,33 @@ void Paragraph::eraseText(
     markChanged();
 }
 
+auto Paragraph::splitAt(
+    GraphemeIndex position
+) -> Paragraph {
+
+    position = std::min(position, graphemeCount());
+
+    // Copy the paragraph first. This preserves its style,
+    // formatting, inline objects, dictionary and line ending.
+    Paragraph tail = *this;
+
+    const auto tail_count = static_cast<GraphemeIndex>(
+        graphemeCount() - position
+    );
+
+    // Keep the text and metadata after the split in the new paragraph.
+    tail.eraseText(0, position);
+
+    // Keep the text and metadata before the split in this paragraph.
+    eraseText(position, tail_count);
+
+    // The new paragraph boundary is an LF. The tail retains
+    // the original paragraph's line ending.
+    setLineEndingAfter(LineEnding::LF);
+
+    return tail;
+}
+
 auto Paragraph::styleId() const noexcept -> ParagraphStyleId {
     return style_id_;
 }

@@ -54,6 +54,11 @@ public:
         std::string_view utf8 = {}
     ) -> bool;
 
+    auto splitParagraph(
+        size_type index,
+        GraphemeIndex position
+    ) -> bool;
+
     auto eraseParagraph(size_type index) -> bool;
 
     void clear();

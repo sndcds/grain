@@ -229,6 +229,28 @@ auto TextDocument::insertParagraph(
     return true;
 }
 
+auto TextDocument::splitParagraph(
+    size_type index,
+    GraphemeIndex position
+) -> bool {
+
+    if (index >= paragraphs_.size()) {
+        return false;
+    }
+
+    auto tail = paragraphs_[index].splitAt(position);
+
+    paragraphs_.insert(
+        paragraphs_.begin() +
+            static_cast<std::ptrdiff_t>(index + 1),
+        std::move(tail)
+    );
+
+    markStructureChanged();
+
+    return true;
+}
+
 auto TextDocument::eraseParagraph(size_type index) -> bool {
     if (index >= paragraphs_.size()) {
         return false;

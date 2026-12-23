@@ -9,7 +9,6 @@ TextDocumentEditor::TextDocumentEditor(TextDocument& document)
     : document_(document) {
 }
 
-
 auto TextDocumentEditor::normalizePosition(
     TextPosition position
 ) const -> TextPosition {
@@ -37,7 +36,6 @@ auto TextDocumentEditor::normalizePosition(
 
     return position;
 }
-
 
 auto TextDocumentEditor::insertText(
     TextPosition position,
@@ -67,7 +65,6 @@ auto TextDocumentEditor::insertText(
         static_cast<std::size_t>(cursor_position)
     };
 }
-
 
 auto TextDocumentEditor::eraseRange(
     TextPosition start,
@@ -106,7 +103,6 @@ auto TextDocumentEditor::eraseRange(
     return normalizePosition(start);
 }
 
-
 auto TextDocumentEditor::replaceRange(
     TextPosition start,
     TextPosition end,
@@ -124,6 +120,25 @@ auto TextDocumentEditor::replaceRange(
     const auto position = eraseRange(start, end);
 
     return insertText(position, text);
+}
+
+auto TextDocumentEditor::splitParagraph(
+    TextPosition position
+) -> TextPosition {
+
+    position = normalizePosition(position);
+
+    if (!document_.splitParagraph(
+        position.paragraph,
+        static_cast<GraphemeIndex>(position.grapheme)
+    )) {
+        return position;
+    }
+
+    return {
+        position.paragraph + 1,
+        0
+    };
 }
 
 } // namespace Grain::Text
