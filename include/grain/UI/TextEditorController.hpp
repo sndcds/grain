@@ -26,6 +26,8 @@ public:
         position = normalizePosition(position);
 
         state_.cursor = position;
+		state_.cursor_affinity =
+    		TextEditorState::CursorAffinity::Downstream;
         state_.selection = {position, position};
         state_.has_preferred_x = false;
 
@@ -38,6 +40,8 @@ public:
 
         state_.selection = selection;
         state_.cursor = selection.focus;
+		state_.cursor_affinity =
+			TextEditorState::CursorAffinity::Downstream;
         state_.has_preferred_x = false;
     }
 
@@ -71,6 +75,8 @@ public:
 	    position = normalizePosition(position);
 
 	    state_.cursor = position;
+		state_.cursor_affinity =
+    		TextEditorState::CursorAffinity::Downstream;
 	    state_.selection = {position, position};
     	state_.has_preferred_x = false;
 
@@ -85,6 +91,8 @@ public:
 	    position = normalizePosition(position);
 
 	    state_.cursor = position;
+		state_.cursor_affinity =
+    		TextEditorState::CursorAffinity::Downstream;
     	state_.selection.focus = position;
     	state_.has_preferred_x = false;
 	}
@@ -122,6 +130,8 @@ public:
 	    }
 
     	state_.cursor = position;
+		state_.cursor_affinity =
+    		TextEditorState::CursorAffinity::Downstream;
 
 	    if (!preserve_preferred_x) {
     	    state_.has_preferred_x = false;
@@ -159,6 +169,12 @@ public:
 	    };
 
     	moveCursorTo(position, extend_selection);
+	}
+
+	void setCursorAffinity(
+    	TextEditorState::CursorAffinity affinity
+	) {
+    	state_.cursor_affinity = affinity;
 	}
 
 private:
