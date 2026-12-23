@@ -85,10 +85,18 @@ auto TextEditorView::moveCursorVertically(
     );
 }
 
+void TextEditorView::setCursorPosition(
+    Text::TextPosition position,
+    TextEditorState::CursorAffinity affinity
+) {
+    content_view_->setCursorPosition(position, affinity);
+}
+
 auto TextEditorView::cursorRect(
-    Text::TextPosition position
+    Text::TextPosition position,
+    TextEditorState::CursorAffinity affinity
 ) const -> Rectd {
-    return content_view_->cursorRect(position);
+    return content_view_->cursorRect(position, affinity);
 }
 
 auto TextEditorView::positionAtVisualLineBoundary(

@@ -4,6 +4,7 @@
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/TextDocumentLayout.hpp>
 #include <grain/Text/TextPosition.hpp>
+#include <grain/UI/TextEditorState.hpp>
 
 #include <functional>
 #include <memory>
@@ -38,7 +39,11 @@ public:
         const Rectd& dirty_rect
     ) override;
 
-    void setCursorPosition(Text::TextPosition position);
+    void setCursorPosition(
+        Text::TextPosition position,
+        TextEditorState::CursorAffinity affinity =
+            TextEditorState::CursorAffinity::Downstream
+    );
 
     [[nodiscard]]
     auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
@@ -51,7 +56,11 @@ public:
     ) -> Text::TextPosition;
 
     [[nodiscard]]
-    auto cursorRect(Text::TextPosition position) const -> Rectd;
+    auto cursorRect(
+        Text::TextPosition position,
+        TextEditorState::CursorAffinity affinity =
+            TextEditorState::CursorAffinity::Downstream
+    ) const -> Rectd;
 
     void setSelection(Text::TextSelection selection);
 
@@ -63,12 +72,18 @@ public:
 
 private:
     const Text::TextDocument* document_ = nullptr;
+
     std::optional<Text::TextPosition> cursor_position_;
+
+    TextEditorState::CursorAffinity cursor_affinity_ =
+        TextEditorState::CursorAffinity::Downstream;
+
     std::optional<Text::TextSelection> selection_;
 
     double layout_width_ = 600.0;
 
     std::function<void()> layout_changed_callback_;
+
     std::function<void()> content_size_changed_callback_;
 
     std::unique_ptr<Text::TextDocumentLayout> layout_;

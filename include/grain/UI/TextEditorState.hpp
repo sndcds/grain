@@ -5,8 +5,15 @@
 namespace Grain {
 
 struct TextEditorState {
+	enum class CursorAffinity {
+    	Upstream,
+	    Downstream
+	};
+
     Text::TextPosition cursor;
     Text::TextSelection selection;
+
+	CursorAffinity cursor_affinity = CursorAffinity::Downstream;
 
     // Used to preserve the horizontal position when moving
     // vertically through lines of different lengths.
@@ -18,9 +25,10 @@ struct TextEditorState {
         return !selection.isEmpty();
     }
 
-    void clearSelection() {
-        selection = {cursor, cursor};
-    }
+	void clearSelection() {
+    	selection = {cursor, cursor};
+    	cursor_affinity = CursorAffinity::Downstream;
+	}
 };
 
 } // namespace Grain

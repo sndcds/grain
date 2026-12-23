@@ -494,7 +494,10 @@ void ParagraphLayoutView::drawContent(
     }
 
     if (cursor_position_.has_value()) {
-        const auto rect = cursorRect(*cursor_position_);
+        const auto rect = cursorRect(
+            *cursor_position_,
+            cursor_affinity_
+        );
 
         gc.setFillColor(text_color);
         gc.fillRect(rect);
@@ -504,9 +507,11 @@ void ParagraphLayoutView::drawContent(
 }
 
 void ParagraphLayoutView::setCursorPosition(
-    Text::TextPosition position
+    Text::TextPosition position,
+    TextEditorState::CursorAffinity affinity
 ) {
     cursor_position_ = position;
+    cursor_affinity_ = affinity;
     requestRedraw();
 }
 
@@ -815,10 +820,12 @@ auto ParagraphLayoutView::moveCursorVertically(
 }
 
 auto ParagraphLayoutView::cursorRect(
-    Text::TextPosition position
+    Text::TextPosition position,
+    TextEditorState::CursorAffinity affinity
 ) const -> Rectd {
 
-    if (document_ == nullptr || layout_ == nullptr ||
+    if (document_ == nullptr ||
+        layout_ == nullptr ||
         document_->paragraphCount() == 0) {
         return {};
     }
@@ -828,9 +835,8 @@ auto ParagraphLayoutView::cursorRect(
         document_->paragraphCount() - 1
     );
 
-    const auto* paragraph = document_->paragraph(
-        position.paragraph
-    );
+    const auto* paragraph =
+        document_->paragraph(position.paragraph);
 
     if (paragraph == nullptr) {
         return {};
@@ -862,8 +868,66 @@ auto ParagraphLayoutView::cursorRect(
     const auto caret = paragraph_layout->caretPosition(
         *paragraph,
         *font,
-        static_cast<Text::GraphemeIndex>(position.grapheme)
+        static_cast<GraphemeIndex>(position.grapheme)
     );
+
+    std::size_t line_index = caret.line_index;
+
+    // At a wrapped line boundary, Upstream affinity belongs
+    // to the end of the preceding visual line.
+    if (affinity == TextEditorState::CursorAffinity::Upstream) {
+        const auto& lines = paragraph_layout->lines();
+
+        for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
+            if (
+                lines[index].end() == position.grapheme &&
+                lines[index + 1].start == position.grapheme
+            ) {
+                line_index = index;
+                break;
+            }
+        }
+    }
+
+    const auto& line =
+        paragraph_layout->lines()[line_index];
+
+    std::vector<double> advances;
+
+    paragraph->graphemeAdvances(
+        *font,
+        advances,
+        true
+    );
+
+    double caret_x =
+        line.indent +
+        line.alignment_offset;
+
+    const auto end = std::min(
+        static_cast<std::size_t>(line.end()),
+        position.grapheme
+    );
+
+    for (
+        auto index = static_cast<std::size_t>(line.start);
+        index < end && index < advances.size();
+        ++index
+    ) {
+        caret_x += advances[index];
+
+        if (
+            line.justification_extra > 0.0 &&
+            isJustificationWhitespace(
+                graphemeText(
+                    *paragraph,
+                    static_cast<GraphemeIndex>(index)
+                )
+            )
+        ) {
+            caret_x += line.justification_extra;
+        }
+    }
 
     const auto geometry =
         layout_->paragraphGeometry(position.paragraph);
@@ -883,19 +947,16 @@ auto ParagraphLayoutView::cursorRect(
             ? style->indent_left
             : 0.0;
 
-    const auto& line =
-        paragraph_layout->lines()[caret.line_index];
-
     const double x =
         left_margin +
         indent_left +
-        caret.x;
+        caret_x;
 
     const double y =
         top_margin +
         geometry.top +
         space_before +
-        (static_cast<double>(caret.line_index) * line_height);
+        static_cast<double>(line_index) * line_height;
 
     return {x, y, 1.0, line_height};
 }

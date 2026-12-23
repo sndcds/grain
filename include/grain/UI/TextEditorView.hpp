@@ -2,7 +2,9 @@
 
 #include <grain/UI/View.hpp>
 #include <grain/UI/ParagraphLayoutView.hpp>
+#include <grain/UI/TextEditorState.hpp>
 #include <grain/Text/TextDocument.hpp>
+#include <grain/Text/TextPosition.hpp>
 
 #include <functional>
 #include <utility>
@@ -31,7 +33,11 @@ public:
         layout_changed_callback_ = std::move(callback);
     }
 
-    void setCursorPosition(Text::TextPosition position);
+    void setCursorPosition(
+        Text::TextPosition position,
+        TextEditorState::CursorAffinity affinity =
+            TextEditorState::CursorAffinity::Downstream
+    );
 
     [[nodiscard]]
     auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
@@ -46,7 +52,11 @@ public:
     ) -> Text::TextPosition;
 
     [[nodiscard]]
-    auto cursorRect(Text::TextPosition position) const -> Rectd;
+    auto cursorRect(
+        Text::TextPosition position,
+        TextEditorState::CursorAffinity affinity =
+            TextEditorState::CursorAffinity::Downstream
+    ) const -> Rectd;
 
     [[nodiscard]]
     auto positionAtVisualLineBoundary(
