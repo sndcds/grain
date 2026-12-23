@@ -46,6 +46,7 @@ public:
     ) override;
 
     void onKeyEvent(const Event& event) override;
+    void onMouseEvent(const Event& event) override;
 
 private:
     TextEditorView* editor_view_ = nullptr;

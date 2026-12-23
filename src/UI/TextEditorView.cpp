@@ -61,4 +61,10 @@ void TextEditorView::setCursorPosition(
     content_view_->setCursorPosition(position);
 }
 
+auto TextEditorView::textPositionAt(
+    const Vec2d& position
+) -> Text::TextPosition {
+    return content_view_->textPositionAt(position);
+}
+
 } // namespace Grain

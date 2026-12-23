@@ -120,4 +120,42 @@ void TextEditor::onKeyEvent(const Event& event) {
     requestRedraw();
 }
 
+void TextEditor::onMouseEvent(const Event& event) {
+
+    // Keep the normal Viewport behaviour, including scrollbar handling.
+    Viewport::onMouseEvent(event);
+
+    if (event.type_ != EventType::MouseButtonDown ||
+        event.mouse_button_ != MouseButton::Left) {
+        return;
+        }
+
+    const auto viewport_size = contentViewportSize();
+
+    // Ignore clicks on the scrollbar areas.
+    if (event.mouse_pos_.x < 0.0 ||
+        event.mouse_pos_.y < 0.0 ||
+        event.mouse_pos_.x >= viewport_size.width ||
+        event.mouse_pos_.y >= viewport_size.height) {
+        return;
+        }
+
+    // Convert viewport-local screen coordinates into document coordinates.
+    const Vec2d document_position{
+        scrollPosition().x + event.mouse_pos_.x / zoom(),
+        scrollPosition().y + event.mouse_pos_.y / zoom()
+    };
+
+    const auto position =
+        editor_view_->textPositionAt(document_position);
+
+    controller_.setCursor(position);
+
+    editor_view_->setCursorPosition(
+        controller_.state().cursor
+    );
+
+    requestRedraw();
+}
+
 } // namespace Grain

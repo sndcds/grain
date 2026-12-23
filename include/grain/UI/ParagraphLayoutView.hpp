@@ -41,6 +41,9 @@ public:
     void setCursorPosition(Text::TextPosition position);
 
     [[nodiscard]]
+    auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
+
+    [[nodiscard]]
     auto cursorRect(Text::TextPosition position) const -> Rectd;
 
 private:

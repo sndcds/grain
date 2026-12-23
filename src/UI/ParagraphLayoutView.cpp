@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -415,6 +416,150 @@ void ParagraphLayoutView::setCursorPosition(
     requestRedraw();
 }
 
+auto ParagraphLayoutView::textPositionAt(
+    const Vec2d& position
+) -> Text::TextPosition {
+
+    if (document_ == nullptr ||
+        layout_ == nullptr ||
+        document_->paragraphCount() == 0) {
+        return {};
+    }
+
+    const auto paragraph_count = document_->paragraphCount();
+    const double document_height = layout_->totalHeight();
+
+    const double document_y = position.y - top_margin;
+
+    std::size_t paragraph_index = 0;
+
+    if (document_y >= document_height) {
+        paragraph_index = paragraph_count - 1;
+    }
+    else if (document_y > 0.0) {
+        const auto index = layout_->paragraphAt(document_y);
+
+        if (index.has_value()) {
+            paragraph_index = *index;
+        }
+    }
+
+    const auto* paragraph =
+        document_->paragraph(paragraph_index);
+
+    if (paragraph == nullptr) {
+        return {};
+    }
+
+    const auto* style =
+        document_->paragraphStyle(paragraph->styleId());
+
+    const auto* font =
+        document_->font(paragraph->styleId());
+
+    const auto* paragraph_layout =
+        layout_->paragraphLayout(paragraph_index);
+
+    if (font == nullptr ||
+        paragraph_layout == nullptr ||
+        paragraph_layout->lines().empty()) {
+        return {paragraph_index, 0};
+    }
+
+    const auto& lines = paragraph_layout->lines();
+
+    const double line_height =
+        style != nullptr && style->line_height > 0.0
+            ? style->line_height
+            : font->lineHeight();
+
+    const double space_before =
+        style != nullptr
+            ? std::max(0.0, style->space_before)
+            : 0.0;
+
+    const double indent_left =
+        style != nullptr
+            ? style->indent_left
+            : 0.0;
+
+    const auto geometry =
+        layout_->paragraphGeometry(paragraph_index);
+
+    // Determine the visual line from the vertical click position.
+    const double text_y =
+        position.y -
+        top_margin -
+        geometry.top -
+        space_before;
+
+    const auto raw_line_index = static_cast<long long>(
+        std::floor(text_y / line_height)
+    );
+
+    const auto line_index = static_cast<std::size_t>(
+        std::clamp(
+            raw_line_index,
+            0LL,
+            static_cast<long long>(lines.size() - 1)
+        )
+    );
+
+    const auto& line = lines[line_index];
+
+    // Measure grapheme advances using the same data as cursor layout.
+    std::vector<double> advances;
+
+    paragraph->graphemeAdvances(
+        *font,
+        advances,
+        true
+    );
+
+    const double line_x =
+        left_margin +
+        indent_left +
+        line.indent +
+        line.alignment_offset;
+
+    const double target_x = position.x - line_x;
+
+    double current_x = 0.0;
+    double best_distance = std::abs(target_x);
+
+    auto best_grapheme = line.start;
+
+    const bool justified =
+        style != nullptr &&
+        style->alignment == TextAlignment::Justified &&
+        line.justification_extra > 0.0;
+
+    // Find the closest grapheme boundary on this visual line.
+    for (GraphemeIndex index = line.start;
+         index < line.end() && index < advances.size();
+         ++index) {
+
+        current_x += advances[index];
+
+        if (justified &&
+            isJustificationWhitespace(graphemeText(*paragraph, index))) {
+            current_x += line.justification_extra;
+        }
+
+        const double distance =
+            std::abs(target_x - current_x);
+
+        if (distance < best_distance) {
+            best_distance = distance;
+            best_grapheme = index + 1;
+        }
+    }
+
+    return {
+        paragraph_index,
+        best_grapheme
+    };
+}
 
 auto ParagraphLayoutView::cursorRect(
     Text::TextPosition position

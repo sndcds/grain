@@ -33,6 +33,9 @@ public:
 
     void setCursorPosition(Text::TextPosition position);
 
+    [[nodiscard]]
+    auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
+
 private:
     Text::TextDocument document_;
 
