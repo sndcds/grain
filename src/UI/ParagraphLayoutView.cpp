@@ -1020,9 +1020,28 @@ auto ParagraphLayoutView::positionAtVisualLineBoundary(
     const auto& line =
         paragraph_layout->lines()[caret.line_index];
 
-    position.grapheme = end
-        ? line.end()
-        : line.start;
+    if (end) {
+        auto grapheme = line.end();
+
+        while (grapheme > line.start) {
+            const auto previous = static_cast<GraphemeIndex>(
+                grapheme - 1
+            );
+
+            if (!isJustificationWhitespace(
+                graphemeText(*paragraph, previous)
+            )) {
+                break;
+            }
+
+            --grapheme;
+        }
+
+        position.grapheme = grapheme;
+    }
+    else {
+        position.grapheme = line.start;
+    }
 
     return position;
 }
