@@ -218,11 +218,24 @@ void TextEditor::onKeyEvent(const Event& event) {
                 updateDocumentLayout();
             }
         }
-        else if (command_pressed && event.key_ == KeyCode::C) {
+        else if (
+            command_pressed &&
+            isShortcutKey(event, KeyCode::C, 'c')
+        ) {
             const auto text = controller_.selectedText();
 
             if (!text.empty()) {
                 App::instance().setClipboardText(text);
+            }
+        }
+        else if (
+            command_pressed &&
+            isShortcutKey(event, KeyCode::V, 'v')
+        ) {
+            const auto text = App::instance().clipboardText();
+
+            if (text.has_value() && controller_.insertText(*text)) {
+                updateDocumentLayout();
             }
         }
         else if (
