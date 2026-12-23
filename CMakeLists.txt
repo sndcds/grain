@@ -348,6 +348,7 @@ target_sources(
         src/UI/Slider.cpp
         src/UI/TextField.cpp
         src/UI/TextEditor.cpp
+        src/UI/TextEditorController.cpp
         src/UI/TextEditorView.cpp
         src/UI/ParagraphLayoutView.cpp
         src/UI/LayoutEngine.cpp
