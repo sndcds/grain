@@ -35,14 +35,17 @@ TextEditor::TextEditor() {
     editor_view_ = &contentView().addChild<TextEditorView>();
     editor_view_->setStyle(editorViewStyle());
 
+    controller_.setDocument(editor_view_->document());
+
     updateDocumentLayout();
 }
 
 void TextEditor::setDocument(Text::TextDocument document) {
     editor_view_->setDocument(std::move(document));
 
-    updateDocumentLayout();
+    controller_.setDocument(editor_view_->document());
 
+    updateDocumentLayout();
     requestRedraw();
 }
 

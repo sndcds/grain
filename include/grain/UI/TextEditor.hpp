@@ -2,7 +2,7 @@
 
 #include <grain/UI/TextEditorView.hpp>
 #include <grain/UI/Viewport.hpp>
-
+#include <grain/UI/TextEditorController.hpp>
 
 namespace Grain {
 
@@ -27,6 +27,16 @@ public:
         return *editor_view_;
     }
 
+    [[nodiscard]]
+    auto controller() -> TextEditorController& {
+        return controller_;
+    }
+
+    [[nodiscard]]
+    auto controller() const -> const TextEditorController& {
+        return controller_;
+    }
+
     auto layoutPositioning(const Rectd& bounds)
         -> LayoutResult& override;
 
@@ -35,8 +45,10 @@ public:
         const Rectd& dirty_rect
     ) override;
 
+
 private:
     TextEditorView* editor_view_ = nullptr;
+    TextEditorController controller_;
 
     bool document_layout_dirty_ = false;
 
