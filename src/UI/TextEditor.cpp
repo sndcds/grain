@@ -4,6 +4,7 @@
 #include <grain/Animation/AnimationDriver.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace Grain {
@@ -11,6 +12,7 @@ namespace Grain {
 namespace {
 
 constexpr double editor_horizontal_margin = 48.0;
+constexpr double editor_auto_scroll_edge_size = 32.0;
 
 auto editorViewStyle() -> const LayoutViewStyle& {
     static const LayoutViewStyle style = [] {
@@ -538,14 +540,22 @@ void TextEditor::onMouseEvent(const Event& event) {
     ) {
         drag_mouse_position_ = event.mouse_pos_;
 
-        if (inside_viewport) {
-            stopAutoScroll();
-            updateDragSelection();
+        const bool near_edge =
+            event.mouse_pos_.x < editor_auto_scroll_edge_size ||
+            event.mouse_pos_.y < editor_auto_scroll_edge_size ||
+            event.mouse_pos_.x >=
+                viewport_size.width - editor_auto_scroll_edge_size ||
+            event.mouse_pos_.y >=
+                viewport_size.height - editor_auto_scroll_edge_size;
+
+        if (near_edge) {
+            updateAutoScroll();
         }
         else {
-            updateAutoScroll();
-            updateDragSelection();
+            stopAutoScroll();
         }
+
+        updateDragSelection();
 
         return;
     }
@@ -652,34 +662,72 @@ void TextEditor::updateAutoScroll() {
                 double overflow_x = 0.0;
                 double overflow_y = 0.0;
 
-                if (drag_mouse_position_.x < 0.0) {
-                    overflow_x = -drag_mouse_position_.x;
-                }
-                else if (
-                    drag_mouse_position_.x >= viewport_size.width
+                // Left edge.
+                if (
+                    drag_mouse_position_.x <
+                    editor_auto_scroll_edge_size
                 ) {
                     overflow_x =
-                        drag_mouse_position_.x - viewport_size.width;
+                        drag_mouse_position_.x -
+                        editor_auto_scroll_edge_size;
+                }
+                // Right edge.
+                else if (
+                    drag_mouse_position_.x >
+                    viewport_size.width -
+                    editor_auto_scroll_edge_size
+                ) {
+                    overflow_x =
+                        drag_mouse_position_.x -
+                        (
+                            viewport_size.width -
+                            editor_auto_scroll_edge_size
+                        );
                 }
 
-                if (drag_mouse_position_.y < 0.0) {
-                    overflow_y = -drag_mouse_position_.y;
-                }
-                else if (
-                    drag_mouse_position_.y >= viewport_size.height
+                // Top edge.
+                if (
+                    drag_mouse_position_.y <
+                    editor_auto_scroll_edge_size
                 ) {
                     overflow_y =
-                        drag_mouse_position_.y - viewport_size.height;
+                        drag_mouse_position_.y -
+                        editor_auto_scroll_edge_size;
+                }
+                // Bottom edge.
+                else if (
+                    drag_mouse_position_.y >
+                    viewport_size.height -
+                    editor_auto_scroll_edge_size
+                ) {
+                    overflow_y =
+                        drag_mouse_position_.y -
+                        (
+                            viewport_size.height -
+                            editor_auto_scroll_edge_size
+                        );
                 }
 
+                // Stop when the pointer leaves all edge zones.
                 if (overflow_x == 0.0 && overflow_y == 0.0) {
                     stopAutoScroll();
                     return;
                 }
 
-                // Maximum scrolling speed: 450 logical units per second.
-                const auto scroll_speed = [](double overflow) -> double {
-                    return std::min(450.0, overflow * 3.0);
+                const auto scroll_speed = [](
+                    double overflow
+                ) -> double {
+                    constexpr double max_speed = 450.0;
+
+                    const double factor =
+                        std::clamp(
+                            std::abs(overflow) /
+                                editor_auto_scroll_edge_size,
+                            0.0,
+                            1.0
+                        );
+
+                    return max_speed * factor * factor;
                 };
 
                 const double speed_x = scroll_speed(overflow_x);
@@ -688,11 +736,11 @@ void TextEditor::updateAutoScroll() {
                 scrollBy({
                     std::copysign(
                         speed_x * delta_time / zoom(),
-                        drag_mouse_position_.x < 0.0 ? -1.0 : 1.0
+                        overflow_x
                     ),
                     std::copysign(
                         speed_y * delta_time / zoom(),
-                        drag_mouse_position_.y < 0.0 ? -1.0 : 1.0
+                        overflow_y
                     )
                 });
 
