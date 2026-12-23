@@ -235,3 +235,76 @@ TEST_CASE(
     CHECK(document.paragraph(1)->lineEndingAfter() == LineEnding::CRLF);
     CHECK(document.plainText() == "He\nllo\r\nWorld");
 }
+
+TEST_CASE(
+    "TextDocumentEditor joins two paragraphs",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.joinParagraphs(0);
+
+    REQUIRE(document.paragraphCount() == 1);
+    CHECK(document.plainText() == "HelloWorld");
+    CHECK(cursor == TextPosition{0, 5});
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves the second paragraph line ending when joining",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\r\nWorld\r\nAgain");
+
+    TextDocumentEditor editor(document);
+
+    editor.joinParagraphs(0);
+
+    REQUIRE(document.paragraphCount() == 2);
+    CHECK(document.plainText() == "HelloWorld\r\nAgain");
+    CHECK(
+        document.paragraph(0)->lineEndingAfter() ==
+        LineEnding::CRLF
+    );
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor keeps the first paragraph style when joining",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nWorld");
+
+    ParagraphStyle style;
+    const auto style_id = document.addParagraphStyle(style);
+
+    document.setParagraphStyle(0, style_id);
+
+    TextDocumentEditor editor(document);
+    editor.joinParagraphs(0);
+
+    REQUIRE(document.paragraphCount() == 1);
+    CHECK(document.paragraph(0)->styleId() == style_id);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor cannot join after the last paragraph",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.joinParagraphs(0);
+
+    CHECK(document.paragraphCount() == 1);
+    CHECK(document.plainText() == "Hello");
+    CHECK(cursor == TextPosition{0, 5});
+}

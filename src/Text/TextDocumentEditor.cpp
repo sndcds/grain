@@ -145,10 +145,6 @@ auto TextDocumentEditor::joinParagraphs(
     std::size_t first_paragraph
 ) -> TextPosition {
 
-    if (!document_.joinParagraphs(first_paragraph)) {
-        return {};
-    }
-
     const auto* paragraph =
         document_.paragraph(first_paragraph);
 
@@ -156,10 +152,20 @@ auto TextDocumentEditor::joinParagraphs(
         return {};
     }
 
-    return {
+    const TextPosition cursor_position{
         first_paragraph,
         static_cast<std::size_t>(paragraph->graphemeCount())
     };
+
+    if (first_paragraph + 1 >= document_.paragraphCount()) {
+        return cursor_position;
+    }
+
+    if (!document_.joinParagraphs(first_paragraph)) {
+        return cursor_position;
+    }
+
+    return cursor_position;
 }
 
 } // namespace Grain::Text
