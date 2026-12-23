@@ -91,4 +91,14 @@ auto TextEditorView::cursorRect(
     return content_view_->cursorRect(position);
 }
 
+auto TextEditorView::positionAtVisualLineBoundary(
+    Text::TextPosition position,
+    bool end
+) -> Text::TextPosition {
+    return content_view_->positionAtVisualLineBoundary(
+        position,
+        end
+    );
+}
+
 } // namespace Grain

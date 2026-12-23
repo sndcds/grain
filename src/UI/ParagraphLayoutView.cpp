@@ -910,4 +910,60 @@ void ParagraphLayoutView::setSelection(
     requestRedraw();
 }
 
+auto ParagraphLayoutView::positionAtVisualLineBoundary(
+    Text::TextPosition position,
+    bool end
+) -> Text::TextPosition {
+
+    if (document_ == nullptr ||
+        layout_ == nullptr ||
+        document_->paragraphCount() == 0) {
+        return position;
+        }
+
+    position.paragraph = std::min(
+        position.paragraph,
+        document_->paragraphCount() - 1
+    );
+
+    const auto* paragraph =
+        document_->paragraph(position.paragraph);
+
+    if (paragraph == nullptr) {
+        return position;
+    }
+
+    const auto* font =
+        document_->font(paragraph->styleId());
+
+    const auto* paragraph_layout =
+        layout_->paragraphLayout(position.paragraph);
+
+    if (font == nullptr ||
+        paragraph_layout == nullptr ||
+        paragraph_layout->lines().empty()) {
+        return position;
+        }
+
+    position.grapheme = std::min(
+        position.grapheme,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    );
+
+    const auto caret = paragraph_layout->caretPosition(
+        *paragraph,
+        *font,
+        static_cast<GraphemeIndex>(position.grapheme)
+    );
+
+    const auto& line =
+        paragraph_layout->lines()[caret.line_index];
+
+    position.grapheme = end
+        ? line.end()
+        : line.start;
+
+    return position;
+}
+
 } // namespace Grain

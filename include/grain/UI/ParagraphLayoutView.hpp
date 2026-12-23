@@ -55,6 +55,12 @@ public:
 
     void setSelection(Text::TextSelection selection);
 
+    [[nodiscard]]
+    auto positionAtVisualLineBoundary(
+        Text::TextPosition position,
+        bool end
+    ) -> Text::TextPosition;
+
 private:
     const Text::TextDocument* document_ = nullptr;
     std::optional<Text::TextPosition> cursor_position_;

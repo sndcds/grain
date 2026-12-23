@@ -135,6 +135,32 @@ public:
 	    state_.has_preferred_x = true;
 	}
 
+	void moveToParagraphBoundary(
+	    bool end,
+    	bool extend_selection
+	) {
+    	if (document_ == nullptr ||
+        	document_->paragraphCount() == 0) {
+	        return;
+    	}
+
+	    const auto* paragraph =
+    	    document_->paragraph(state_.cursor.paragraph);
+
+	    if (paragraph == nullptr) {
+    	    return;
+	    }
+
+    	const Text::TextPosition position{
+        	state_.cursor.paragraph,
+	        end
+    	        ? static_cast<std::size_t>(paragraph->graphemeCount())
+        	    : 0
+	    };
+
+    	moveCursorTo(position, extend_selection);
+	}
+
 private:
     const Text::TextDocument* document_ = nullptr;
 

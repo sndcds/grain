@@ -48,6 +48,12 @@ public:
     [[nodiscard]]
     auto cursorRect(Text::TextPosition position) const -> Rectd;
 
+    [[nodiscard]]
+    auto positionAtVisualLineBoundary(
+        Text::TextPosition position,
+        bool end
+    ) -> Text::TextPosition;
+
 private:
     Text::TextDocument document_;
 
