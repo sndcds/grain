@@ -55,12 +55,6 @@ auto TextEditorView::contentSize() const -> Sized {
     return content_view_->contentSize();
 }
 
-void TextEditorView::setCursorPosition(
-    Text::TextPosition position
-) {
-    content_view_->setCursorPosition(position);
-}
-
 auto TextEditorView::textPositionAt(
     const Vec2d& position
 ) -> Text::TextPosition {
