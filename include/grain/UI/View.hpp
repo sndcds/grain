@@ -57,6 +57,30 @@ public:
 		return visible_;
 	}
 
+	//--------------------------------------------------------------------------
+	//	Focus
+	//--------------------------------------------------------------------------
+
+	[[nodiscard]]
+	auto canGetFocus() const -> bool override {
+		return can_get_focus_ && visible_;
+	}
+
+	void setCanGetFocus(bool can_get_focus) {
+		can_get_focus_ = can_get_focus;
+	}
+
+	[[nodiscard]]
+	auto focused() const -> bool override {
+		return focused_;
+	}
+
+	void setFocused(bool focused) override;
+
+	virtual void onFocusChanged(bool focused) {}
+
+	//--------------------------------------------------------------------------
+
 	[[nodiscard]] auto bounds() const -> const Rectd& {
 	        return layout_result_.bounds;
 	}
@@ -136,6 +160,7 @@ public:
 
 	void dispatchMouseEvent(const Event& event);
 	virtual void onMouseEvent(const Event& event);
+	virtual void onKeyEvent(const Event& event);
 
 	virtual void handleKeyEvent(const Event& event);
 	virtual void handleEvent(const Event& event);
@@ -164,6 +189,8 @@ private:
 	std::unique_ptr<Impl> impl_;
 
 	bool visible_ = true;
+	bool can_get_focus_ = false;
+	bool focused_ = false;
 
 	template <typename Visitor>
 	static auto traverseImpl(
@@ -230,19 +257,12 @@ private:
     [[nodiscard]]
     auto platformView() -> Platform::View*;
 
-	[[nodiscard]]
-	auto focusedComponent() const -> Component* {
-		return rootView()->focused_component_;
-	}
 
-	void setFocusedComponent(Component* component) {
-		rootView()->updateFocusedComponent(component);
-	}
+	void focusNextElement(bool reverse = false);
 
-	void focusNextComponent(bool reverse = false);
+	void updateFocusedElement(UIElement* element);
 
     void updateHoveredComponent(Component* component);
-    void updateFocusedComponent(Component* component);
 
 	auto hitTest(const Vec2d& pos) -> UIElement*;
 
@@ -255,7 +275,7 @@ private:
 
     // Interaction states
     Component* hovered_component_ = nullptr;
-    Component* focused_component_ = nullptr;
+	UIElement* focused_element_ = nullptr;
 
 	UIElement* mouse_capture_target_ = nullptr;
 	MouseButton mouse_capture_button_ = MouseButton::None;

@@ -34,6 +34,20 @@ public:
     virtual auto type() const -> UIElementType = 0;
 
     [[nodiscard]]
+    virtual auto canGetFocus() const -> bool {
+        return false;
+    }
+
+    [[nodiscard]]
+    virtual auto focused() const -> bool {
+        return false;
+    }
+
+    virtual void setFocused(bool focused) {
+        (void)focused;
+    }
+
+    [[nodiscard]]
     auto parent() const -> UIElement* {
         return parent_;
     }

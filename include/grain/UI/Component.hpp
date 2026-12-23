@@ -11,7 +11,7 @@
 namespace Grain {
 
 class View;
-class LayoutComponentStyle;
+struct LayoutComponentStyle;
 
 class Component : public UIElement {
 public:
@@ -19,7 +19,7 @@ public:
         : view_(view) {
     }
 
-    virtual ~Component() = default;
+    ~Component() override = default;
 
     Component(const Component&) = delete;
 
@@ -61,7 +61,7 @@ public:
     void setHovered(bool hovered);
 
     [[nodiscard]]
-    auto canGetFocus() const -> bool {
+    auto canGetFocus() const -> bool override {
         return can_get_focus_ && enabled_ && visible_;
     }
     void setCanGetFocus(bool can_get_focus) {
@@ -71,20 +71,35 @@ public:
     virtual void onFocusChanged(bool focused) {}
 
     [[nodiscard]]
-    auto focused() const -> bool { return focused_; }
-    void setFocused(bool focused);
+    auto focused() const -> bool override {
+        return focused_;
+    }
+
+    void setFocused(bool focused) override;
 
     [[nodiscard]]
-    auto pressed() const -> bool { return pressed_; }
+    auto pressed() const -> bool {
+        return pressed_;
+    }
+
     void setPressed(bool pressed);
 
-    [[nodiscard]] auto visible() const -> bool { return visible_; }
+    [[nodiscard]] auto visible() const -> bool {
+        return visible_;
+    }
+
     void setVisible(bool visible);
 
-    [[nodiscard]] auto editable() const -> bool { return editable_; }
+    [[nodiscard]] auto editable() const -> bool {
+        return editable_;
+    }
+
     virtual void setEditable(bool editable);
 
-     [[nodiscard]] auto numberMode() const -> bool { return number_mode_; }
+    [[nodiscard]] auto numberMode() const -> bool {
+        return number_mode_;
+    }
+
     virtual void setNumberMode(bool number_mode);
 
 

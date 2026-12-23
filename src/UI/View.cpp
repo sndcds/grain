@@ -44,7 +44,6 @@ auto View::rootView() -> View* {
     return view;
 }
 
-
 auto View::rootView() const -> const View* {
 
     const View* view = this;
@@ -56,6 +55,22 @@ auto View::rootView() const -> const View* {
     return view;
 }
 
+//------------------------------------------------------------------------------
+//  Focus
+//------------------------------------------------------------------------------
+
+void View::setFocused(bool focused) {
+
+    if (focused_ == focused) {
+        return;
+    }
+
+    focused_ = focused;
+
+    onFocusChanged(focused);
+
+    requestRedraw();
+}
 
 void View::attach() {
     if (impl_->platform_view_ != nullptr) {
@@ -76,49 +91,39 @@ auto View::platformView() -> Platform::View* {
 }
 
 
-void View::focusNextComponent(bool reverse) {
+void View::focusNextElement(bool reverse) {
 
     auto* root = rootView();
 
     if (root != this) {
-        root->focusNextComponent(reverse);
+        root->focusNextElement(reverse);
         return;
     }
 
-    std::vector<Component*> candidates;
+    std::vector<UIElement*> candidates;
 
-    // Collect all focusable components in hierarchy order.
     root->traverse([&](UIElement& element) {
-
-        if (element.type() != UIElementType::Component) {
-            return true;
-        }
-
-        auto* component =
-            static_cast<Component*>(&element);
-
-        if (component->canGetFocus()) {
-            candidates.push_back(component);
+        if (element.canGetFocus()) {
+            candidates.push_back(&element);
         }
 
         return true;
     });
 
     if (candidates.empty()) {
-        root->updateFocusedComponent(nullptr);
+        root->updateFocusedElement(nullptr);
         return;
     }
 
     auto it = std::find(
         candidates.begin(),
         candidates.end(),
-        root->focused_component_
+        root->focused_element_
     );
 
     std::size_t next_index = 0;
 
     if (it == candidates.end()) {
-        // No current focus: start at the appropriate end.
         next_index = reverse
             ? candidates.size() - 1
             : 0;
@@ -140,11 +145,8 @@ void View::focusNextComponent(bool reverse) {
         }
     }
 
-    root->updateFocusedComponent(
-        candidates[next_index]
-    );
+    root->updateFocusedElement(candidates[next_index]);
 }
-
 
 void View::updateHoveredComponent(Component* component) {
     if (hovered_component_ == component) {
@@ -163,28 +165,28 @@ void View::updateHoveredComponent(Component* component) {
 }
 
 
-void View::updateFocusedComponent(Component* component) {
+void View::updateFocusedElement(UIElement* element) {
 
     auto* root = rootView();
 
     // Only the root View owns focus.
     if (root != this) {
-        root->updateFocusedComponent(component);
+        root->updateFocusedElement(element);
         return;
     }
 
-    if (focused_component_ == component) {
+    if (focused_element_ == element) {
         return;
     }
 
-    if (focused_component_ != nullptr) {
-        focused_component_->setFocused(false);
+    if (focused_element_ != nullptr) {
+        focused_element_->setFocused(false);
     }
 
-    focused_component_ = component;
+    focused_element_ = element;
 
-    if (focused_component_ != nullptr) {
-        focused_component_->setFocused(true);
+    if (focused_element_ != nullptr) {
+        focused_element_->setFocused(true);
     }
 }
 
@@ -675,21 +677,15 @@ void View::dispatchMouseEvent(const Event& event) {
 
             UIElement* target = update_hover(event.mouse_pos_);
 
-            Component* focus_target = nullptr;
+            UIElement* focus_target = nullptr;
 
-            if (target != nullptr &&
-                target->type() == UIElementType::Component
-            ) {
-                auto* component = static_cast<Component*>(target);
-
-                if (component->canGetFocus()) {
-                    focus_target = component;
-                }
+            if (target != nullptr && target->canGetFocus()) {
+                focus_target = target;
             }
 
-            // Change focus only if a focusable component was found.
+            // Change focus only if a focusable element was found.
             if (focus_target != nullptr) {
-                updateFocusedComponent(focus_target);
+                updateFocusedElement(focus_target);
             }
 
             if (target == nullptr) {
@@ -761,6 +757,31 @@ void View::onMouseEvent(const Event& event) {
     (void)event;
 }
 
+static void dispatchToFocusedElement(
+    UIElement* element,
+    const Event& event
+) {
+    if (element == nullptr) {
+        return;
+    }
+
+    switch (element->type()) {
+        case UIElementType::Component: {
+            auto* component =
+                static_cast<Component*>(element);
+
+            component->handleEvent(event);
+            break;
+        }
+
+        case UIElementType::View: {
+            auto* view = static_cast<View*>(element);
+
+            view->onKeyEvent(event);
+            break;
+        }
+    }
+}
 
 void View::handleKeyEvent(const Event& event) {
 
@@ -779,7 +800,7 @@ void View::handleKeyEvent(const Event& event) {
             !event.hasKeyModifier(KeyModifiers::Super) &&
             !event.hasKeyModifier(KeyModifiers::Command)
         ) {
-            focusNextComponent(
+            focusNextElement(
                 event.hasKeyModifier(KeyModifiers::Shift)
             );
 
@@ -787,36 +808,47 @@ void View::handleKeyEvent(const Event& event) {
         }
     }
 
-    auto* component = focused_component_;
+    auto* element = focused_element_;
 
-    if (component == nullptr) {
+    if (element == nullptr) {
         return;
     }
 
-    if (!component->canGetFocus()) {
-        updateFocusedComponent(nullptr);
+    if (!element->canGetFocus()) {
+        updateFocusedElement(nullptr);
         return;
     }
 
-    component->handleEvent(event);
+    dispatchToFocusedElement(element, event);
 }
 
 
 void View::handleEvent(const Event& event) {
 
     auto* root = rootView();
+
     if (root != this) {
         root->handleEvent(event);
         return;
     }
 
-    if (focused_component_ != nullptr &&
-        focused_component_->canGetFocus()
-    ) {
-        focused_component_->handleEvent(event);
+    auto* element = focused_element_;
+
+    if (element == nullptr) {
+        return;
     }
+
+    if (!element->canGetFocus()) {
+        updateFocusedElement(nullptr);
+        return;
+    }
+
+    dispatchToFocusedElement(element, event);
 }
 
+void View::onKeyEvent(const Event& event) {
+    (void)event;
+}
 
 auto View::mousePos() -> Vec2d {
 
