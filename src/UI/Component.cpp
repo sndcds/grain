@@ -49,6 +49,13 @@ void Component::setFocused(bool focused) {
 
     focused_ = focused;
 
+    if (focused) {
+        focusGained.emit();
+    }
+    else {
+        focusLost.emit();
+    }
+
     onFocusChanged(focused);
 
     invalidate();

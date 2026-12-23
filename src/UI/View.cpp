@@ -67,6 +67,13 @@ void View::setFocused(bool focused) {
 
     focused_ = focused;
 
+    if (focused) {
+        focusGained.emit();
+    }
+    else {
+        focusLost.emit();
+    }
+
     onFocusChanged(focused);
 
     requestRedraw();
