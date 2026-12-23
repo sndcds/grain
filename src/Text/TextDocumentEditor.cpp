@@ -57,19 +57,14 @@ auto TextDocumentEditor::insertText(
         return position;
     }
 
-    paragraph->insertText(
+    const auto cursor_position = paragraph->insertText(
         static_cast<GraphemeIndex>(position.grapheme),
         text
     );
 
-    // The cursor moves behind the inserted text.
-    // Recalculate this from the resulting paragraph because
-    // Unicode grapheme boundaries can change after insertion.
     return {
         position.paragraph,
-        static_cast<std::size_t>(
-            paragraph->graphemeCount()
-        )
+        static_cast<std::size_t>(cursor_position)
     };
 }
 

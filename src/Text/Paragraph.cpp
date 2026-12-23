@@ -76,12 +76,12 @@ void Paragraph::setText(std::string_view utf8) {
     );
 }
 
-void Paragraph::insertText(
+auto Paragraph::insertText(
     GraphemeIndex position,
     std::string_view utf8
-) {
+) -> GraphemeIndex {
     if (utf8.empty()) {
-        return;
+        return position;
     }
 
     const auto current_count = graphemeCount();
@@ -94,7 +94,7 @@ void Paragraph::insertText(
         static_cast<GraphemeIndex>(segmenter.count());
 
     if (inserted_count == 0) {
-        return;
+        return position;
     }
 
     // Shift existing formatting ranges.
@@ -119,6 +119,11 @@ void Paragraph::insertText(
     text_.insert(position, utf8);
 
     markChanged();
+
+    return std::min(
+        static_cast<GraphemeIndex>(position + inserted_count),
+        graphemeCount()
+    );
 }
 
 void Paragraph::eraseText(

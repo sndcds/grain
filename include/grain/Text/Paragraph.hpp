@@ -150,10 +150,11 @@ public:
 
     void setText(std::string_view utf8);
 
-    void insertText(
+    [[nodiscard]]
+    auto insertText(
         GraphemeIndex position,
         std::string_view utf8
-    );
+    ) -> GraphemeIndex;
 
     void eraseText(
         GraphemeIndex position,
