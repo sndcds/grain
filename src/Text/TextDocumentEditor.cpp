@@ -1,5 +1,6 @@
 #include <grain/Text/TextDocumentEditor.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
+#include <grain/Text/TextEditHistory.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -56,10 +57,16 @@ auto TextDocumentEditor::insertText(
         return position;
     }
 
+    const TextDocument before = document_;
+
     const auto cursor_position = paragraph->insertText(
         static_cast<GraphemeIndex>(position.grapheme),
         text
     );
+
+    if (!suppress_history_) {
+        history_.record(before, document_);
+    }
 
     return {
         position.paragraph,
@@ -102,10 +109,16 @@ auto TextDocumentEditor::eraseRange(
             end.grapheme - start.grapheme
         );
 
+        const TextDocument before = document_;
+
         first_paragraph->eraseText(
             static_cast<GraphemeIndex>(start.grapheme),
             count
         );
+
+        if (!suppress_history_) {
+            history_.record(before, document_);
+        }
 
         return normalizePosition(start);
     }
@@ -116,6 +129,8 @@ auto TextDocumentEditor::eraseRange(
     if (last_paragraph == nullptr) {
         return start;
     }
+
+    const TextDocument before = document_;
 
     // Remember the byte position where the remaining text
     // will be joined.
@@ -161,23 +176,27 @@ auto TextDocumentEditor::eraseRange(
     const auto joined_count =
         static_cast<GraphemeIndex>(joined_segmenter.count());
 
+    TextPosition result{
+        start.paragraph,
+        static_cast<std::size_t>(joined_count)
+    };
+
     for (
         GraphemeIndex i = 0;
         i <= joined_count;
         ++i
     ) {
         if (joined_segmenter.byteOffset(i) >= cursor_byte) {
-            return {
-                start.paragraph,
-                static_cast<std::size_t>(i)
-            };
+            result.grapheme = i;
+            break;
         }
     }
 
-    return {
-        start.paragraph,
-        static_cast<std::size_t>(joined_count)
-    };
+    if (!suppress_history_) {
+        history_.record(before, document_);
+    }
+
+    return result;
 }
 
 auto TextDocumentEditor::replaceRange(
@@ -194,9 +213,23 @@ auto TextDocumentEditor::replaceRange(
         std::swap(start, end);
     }
 
-    const auto position = eraseRange(start, end);
+    if (start == end && text.empty()) {
+        return start;
+    }
 
-    return insertText(position, text);
+    const TextDocument before = document_;
+
+    const bool previous_suppress_history = suppress_history_;
+    suppress_history_ = true;
+
+    const auto position = eraseRange(start, end);
+    const auto result = insertText(position, text);
+
+    suppress_history_ = previous_suppress_history;
+
+    history_.record(before, document_);
+
+    return result;
 }
 
 auto TextDocumentEditor::splitParagraph(
@@ -205,11 +238,17 @@ auto TextDocumentEditor::splitParagraph(
 
     position = normalizePosition(position);
 
+    const TextDocument before = document_;
+
     if (!document_.splitParagraph(
         position.paragraph,
         static_cast<GraphemeIndex>(position.grapheme)
     )) {
         return position;
+    }
+
+    if (!suppress_history_) {
+        history_.record(before, document_);
     }
 
     return {
@@ -238,11 +277,33 @@ auto TextDocumentEditor::joinParagraphs(
         return cursor_position;
     }
 
+    const TextDocument before = document_;
+
     if (!document_.joinParagraphs(first_paragraph)) {
         return cursor_position;
     }
 
+    if (!suppress_history_) {
+        history_.record(before, document_);
+    }
+
     return cursor_position;
+}
+
+auto TextDocumentEditor::canUndo() const -> bool {
+    return history_.canUndo();
+}
+
+auto TextDocumentEditor::canRedo() const -> bool {
+    return history_.canRedo();
+}
+
+auto TextDocumentEditor::undo() -> bool {
+    return history_.undo(document_);
+}
+
+auto TextDocumentEditor::redo() -> bool {
+    return history_.redo(document_);
 }
 
 } // namespace Grain::Text

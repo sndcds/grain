@@ -438,3 +438,152 @@ TEST_CASE(
     REQUIRE(document.paragraphCount() == 2);
     CHECK(document.plainText() == "Fird\r\nFourth");
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves formatting around a multi-paragraph deletion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nWorld");
+
+    TextFormatting bold;
+    bold.bold = true;
+
+    TextFormatting italic;
+    italic.italic = true;
+
+    document.paragraph(0)->addFormatting({
+        .range = {0, 2},
+        .formatting = bold
+    });
+
+    document.paragraph(1)->addFormatting({
+        .range = {2, 3},
+        .formatting = italic
+    });
+
+    TextDocumentEditor editor(document);
+
+    editor.eraseRange({0, 2}, {1, 2});
+
+    REQUIRE(document.paragraphCount() == 1);
+
+    const auto* paragraph = document.paragraph(0);
+
+    CHECK(paragraph->text().utf8() == "Herld");
+    REQUIRE(paragraph->formatting().size() == 2);
+
+    CHECK(paragraph->formatting()[0].range.start == 0);
+    CHECK(paragraph->formatting()[0].range.length == 2);
+    CHECK(paragraph->formatting()[0].formatting.bold);
+
+    CHECK(paragraph->formatting()[1].range.start == 2);
+    CHECK(paragraph->formatting()[1].range.length == 3);
+    CHECK(paragraph->formatting()[1].formatting.italic);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor removes and repositions inline objects after multi-paragraph deletion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nWorld");
+
+    document.paragraph(0)->addInlineObject({
+        .position = 1,
+        .object_id = 10
+    });
+
+    document.paragraph(0)->addInlineObject({
+        .position = 3,
+        .object_id = 20
+    });
+
+    document.paragraph(1)->addInlineObject({
+        .position = 1,
+        .object_id = 30
+    });
+
+    document.paragraph(1)->addInlineObject({
+        .position = 3,
+        .object_id = 40
+    });
+
+    TextDocumentEditor editor(document);
+
+    editor.eraseRange({0, 2}, {1, 2});
+
+    REQUIRE(document.paragraphCount() == 1);
+
+    const auto& objects = document.paragraph(0)->inlineObjects();
+
+    REQUIRE(objects.size() == 2);
+
+    CHECK(objects[0].position == 1);
+    CHECK(objects[0].object_id == 10);
+
+    CHECK(objects[1].position == 3);
+    CHECK(objects[1].object_id == 40);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves formatting across a combining character deletion boundary",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("A\n\xCC\x81" "B");
+
+    TextFormatting bold;
+    bold.bold = true;
+
+    document.paragraph(1)->addFormatting({
+        .range = {0, 1},
+        .formatting = bold
+    });
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.eraseRange({0, 1}, {1, 0});
+
+    REQUIRE(document.paragraphCount() == 1);
+
+    const auto* paragraph = document.paragraph(0);
+
+    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(paragraph->graphemeCount() == 2);
+    CHECK(cursor == TextPosition{0, 1});
+
+    REQUIRE(paragraph->formatting().size() == 1);
+    CHECK(paragraph->formatting()[0].range.start == 0);
+    CHECK(paragraph->formatting()[0].range.length == 1);
+    CHECK(paragraph->formatting()[0].formatting.bold);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves inline objects across a combining character deletion boundary",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("A\n\xCC\x81" "B");
+
+    document.paragraph(1)->addInlineObject({
+        .position = 0,
+        .object_id = 42
+    });
+
+    TextDocumentEditor editor(document);
+
+    editor.eraseRange({0, 1}, {1, 0});
+
+    REQUIRE(document.paragraphCount() == 1);
+
+    const auto& objects = document.paragraph(0)->inlineObjects();
+
+    REQUIRE(objects.size() == 1);
+    CHECK(objects[0].position == 0);
+    CHECK(objects[0].object_id == 42);
+}

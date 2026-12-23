@@ -2,6 +2,7 @@
 
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/TextPosition.hpp>
+#include <grain/Text/TextEditHistory.hpp>
 
 #include <string_view>
 
@@ -40,8 +41,20 @@ public:
         std::size_t first_paragraph
     ) -> TextPosition;
 
+    [[nodiscard]]
+    auto canUndo() const -> bool;
+
+    [[nodiscard]]
+    auto canRedo() const -> bool;
+
+    auto undo() -> bool;
+    auto redo() -> bool;
+
 private:
     TextDocument& document_;
+
+    TextEditHistory history_;
+    bool suppress_history_ = false;
 
     [[nodiscard]]
     auto normalizePosition(
