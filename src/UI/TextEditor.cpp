@@ -185,7 +185,9 @@ void TextEditor::onKeyEvent(const Event& event) {
         }
         else if (
             event.key_ == KeyCode::Up ||
-            event.key_ == KeyCode::Down
+            event.key_ == KeyCode::Down ||
+            event.key_ == KeyCode::PageUp ||
+            event.key_ == KeyCode::PageDown
         ) {
             const auto& state = controller_.state();
 
@@ -197,20 +199,55 @@ void TextEditor::onKeyEvent(const Event& event) {
                         state.cursor_affinity
                     ).x;
 
+            const bool page_movement =
+                event.key_ == KeyCode::PageUp ||
+                event.key_ == KeyCode::PageDown;
+
             const int direction =
-                event.key_ == KeyCode::Up ? -1 : 1;
+                event.key_ == KeyCode::Up ||
+                event.key_ == KeyCode::PageUp
+                    ? -1
+                    : 1;
 
-            auto result_affinity =
-                TextEditorState::CursorAffinity::Downstream;
+            int steps = 1;
 
-            const auto position =
-                editor_view_->moveCursorVertically(
-                    state.cursor,
+            if (page_movement) {
+                const auto viewport_size = contentViewportSize();
+
+                const auto cursor_rect =
+                    editor_view_->cursorRect(
+                        state.cursor,
+                        state.cursor_affinity
+                    );
+
+                const double logical_page_height =
+                    viewport_size.height / zoom();
+
+                const double line_height =
+                    std::max(1.0, cursor_rect.height);
+
+                // Move approximately one page, keeping one line of overlap.
+                steps = std::max(
+                    1,
+                    static_cast<int>(
+                        logical_page_height / line_height
+                    ) - 1
+                );
+            }
+
+            auto position = state.cursor;
+
+            auto result_affinity = state.cursor_affinity;
+
+            for (int i = 0; i < steps; ++i) {
+                position = editor_view_->moveCursorVertically(
+                    position,
                     direction,
                     preferred_x,
-                    state.cursor_affinity,
+                    result_affinity,
                     result_affinity
                 );
+            }
 
             controller_.moveCursorTo(
                 position,
@@ -220,7 +257,32 @@ void TextEditor::onKeyEvent(const Event& event) {
 
             controller_.setCursorAffinity(result_affinity);
             controller_.setPreferredX(preferred_x);
-}
+
+            // Keep the resulting cursor inside the visible viewport.
+            const auto cursor_rect =
+                editor_view_->cursorRect(
+                    position,
+                    result_affinity
+                );
+
+            const auto viewport_size = contentViewportSize();
+            const double visible_height = viewport_size.height / zoom();
+
+            double scroll_y = scrollPosition().y;
+
+            if (cursor_rect.y < scroll_y) {
+                scroll_y = cursor_rect.y;
+            }
+            else if (
+                cursor_rect.y + cursor_rect.height >
+                scroll_y + visible_height
+            ) {
+                scroll_y =
+                    cursor_rect.y + cursor_rect.height - visible_height;
+            }
+
+            setScrollPosition(scrollPosition().x, scroll_y);
+        }
         else {
             controller_.handleKeyEvent(event);
         }
