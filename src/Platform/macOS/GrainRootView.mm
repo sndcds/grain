@@ -334,19 +334,10 @@ static auto mouseButtonFromEvent(NSEvent* event) -> MouseButton {
                   fromView:nil];
 
     grain_event.type_ = Grain::EventType::MouseWheel;
-
-    grain_event.mouse_pos_ = {
-        point.x,
-        point.y
-    };
-
-    grain_event.mouse_wheel_ = {
-        event.scrollingDeltaX,
-        event.scrollingDeltaY
-    };
-
-    grain_event.modifiers_ =
-        Grain::keyModifiersFromEvent(event);
+    grain_event.mouse_pos_ = {point.x, point.y};
+    grain_event.mouse_wheel_ = {event.scrollingDeltaX, event.scrollingDeltaY};
+    grain_event.mouse_wheel_is_precise_ = event.hasPreciseScrollingDeltas;
+    grain_event.modifiers_ = Grain::keyModifiersFromEvent(event);
 
     event_handler_(grain_event);
 }

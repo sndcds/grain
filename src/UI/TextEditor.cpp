@@ -94,7 +94,7 @@ auto isShortcutKey(
 TextEditor::TextEditor() {
     setCanGetFocus(true);
     setIntegerScrollPositionEnabled(true);
-    setScrollStep(1.0);
+    setScrollStep(8.0);
 
     editor_view_ = &contentView().addChild<TextEditorView>();
     editor_view_->setStyle(editorViewStyle());

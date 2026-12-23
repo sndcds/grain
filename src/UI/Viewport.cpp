@@ -902,44 +902,38 @@ void Viewport::handleScrollBarMouseUp(const Event& event) {
 void Viewport::onMouseEvent(const Event& event) {
 
     switch (event.type_) {
-
         case EventType::MouseButtonDown:
-
             if (event.mouse_button_ == MouseButton::Left) {
                 handleScrollBarMouseDown(event);
             }
-
             break;
 
-
         case EventType::MouseMove:
-
             if (drag_axis_ != DragAxis::None) {
                 handleScrollBarMouseMove(event);
             }
-
             break;
 
-
         case EventType::MouseButtonUp:
-
             if (event.mouse_button_ == MouseButton::Left &&
                 drag_axis_ != DragAxis::None) {
                 handleScrollBarMouseUp(event);
             }
-
             break;
 
-
-        case EventType::MouseWheel:
+        case EventType::MouseWheel: {
+            const double multiplier =
+                event.mouse_wheel_is_precise_
+                    ? 1.0
+                    : scroll_step_;
 
             scrollBy({
-                -event.mouse_wheel_.x * scroll_step_,
-                -event.mouse_wheel_.y * scroll_step_
+                -event.mouse_wheel_.x * multiplier,
+                -event.mouse_wheel_.y * multiplier
             });
 
             break;
-
+        }
 
         default:
             break;

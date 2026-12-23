@@ -166,6 +166,7 @@ struct Event {
     Vec2d mouse_pos_;
     Vec2d mouse_delta_;
     Vec2d mouse_wheel_;
+    bool mouse_wheel_is_precise_ = false;
     MouseButton mouse_button_ = MouseButton::None;
     int32_t mouse_click_count_ = 0;
 
