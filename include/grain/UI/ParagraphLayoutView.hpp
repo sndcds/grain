@@ -3,9 +3,11 @@
 #include <grain/UI/View.hpp>
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/TextDocumentLayout.hpp>
+#include <grain/Text/TextPosition.hpp>
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace Grain {
@@ -36,8 +38,14 @@ public:
         const Rectd& dirty_rect
     ) override;
 
+    void setCursorPosition(Text::TextPosition position);
+
+    [[nodiscard]]
+    auto cursorRect(Text::TextPosition position) const -> Rectd;
+
 private:
     const Text::TextDocument* document_ = nullptr;
+    std::optional<Text::TextPosition> cursor_position_;
 
     double layout_width_ = 600.0;
 

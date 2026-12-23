@@ -325,81 +325,181 @@ void ParagraphLayoutView::drawContent(
                 }
             }
 
+			if (false) {
 
-if (false) {
+                // Red: complete visual line.
+			    gc.setStrokeColor(line_color);
+                gc.strokeRect({
+                    line_x,
+                    line_y,
+                    line.width + (
+                        justified
+                            ? line.justification_extra
+                            : 0.0
+                    ),
+                    line_height
+                });
 
-            // Red: complete visual line.
-gc.setStrokeColor(line_color);
-gc.strokeRect({
-    line_x,
-    line_y,
-    line.width + (
-        justified
-            ? line.justification_extra
-            : 0.0
-    ),
-    line_height
-});
+                // Pink: font baseline.
+                const double baseline_y =
+                    line_y + font->ascent();
 
-    // Pink: font baseline.
-    const double baseline_y =
-        line_y + font->ascent();
+                const double glyph_top =
+                    baseline_y - font->ascent();
 
-    const double glyph_top =
-        baseline_y - font->ascent();
+                const double glyph_bottom =
+                    baseline_y + font->descent();
 
-    const double glyph_bottom =
-        baseline_y + font->descent();
+                const double glyph_height =
+                    glyph_bottom - glyph_top;
 
-    const double glyph_height =
-        glyph_bottom - glyph_top;
+                gc.setStrokeColor(baseline_color);
+                gc.beginPath();
+                gc.moveTo({line_x, baseline_y});
+                gc.lineTo({line_x + line.width, baseline_y});
+                gc.strokePath();
 
-    gc.setStrokeColor(baseline_color);
-    gc.beginPath();
-    gc.moveTo({line_x, baseline_y});
-    gc.lineTo({line_x + line.width, baseline_y});
-    gc.strokePath();
+                // Green: individual grapheme bounds.
+                gc.setStrokeColor(grapheme_color);
 
-    // Green: individual grapheme bounds.
-    gc.setStrokeColor(grapheme_color);
+                double x = line_x;
 
-    double x = line_x;
+                for (GraphemeIndex i = line.start;
+                     i < line.end();
+                     ++i) {
 
-    for (GraphemeIndex i = line.start;
-         i < line.end();
-         ++i) {
+                    if (i >= advances.size()) {
+                        break;
+                    }
 
-        if (i >= advances.size()) {
-            break;
-        }
+                    const double advance = advances[i];
 
-        const double advance = advances[i];
+                    gc.strokeRect({
+                        x,
+                        glyph_top,
+                        advance,
+                        glyph_height
+                    });
 
-        gc.strokeRect({
-            x,
-            glyph_top,
-            advance,
-            glyph_height
-        });
+                    x += advance;
 
-        x += advance;
+                    if (justified) {
+                        const auto text = graphemeText(*paragraph, i);
 
-        if (justified) {
-            const auto text = graphemeText(*paragraph, i);
-
-            if (isJustificationWhitespace(text)) {
-                x += line.justification_extra;
+                        if (isJustificationWhitespace(text)) {
+                            x += line.justification_extra;
+                        }
+                    }
+                }
             }
+
+            // Always advance to the next visual line.
+            line_y += line_height;
         }
     }
-}
 
-// Always advance to the next visual line.
-line_y += line_height;
-        }
+    if (cursor_position_.has_value()) {
+        const auto rect = cursorRect(*cursor_position_);
+
+        gc.setFillColor(text_color);
+        gc.fillRect(rect);
     }
 
     gc.restore();
+}
+
+void ParagraphLayoutView::setCursorPosition(
+    Text::TextPosition position
+) {
+    cursor_position_ = position;
+    requestRedraw();
+}
+
+
+auto ParagraphLayoutView::cursorRect(
+    Text::TextPosition position
+) const -> Rectd {
+
+    if (document_ == nullptr || layout_ == nullptr ||
+        document_->paragraphCount() == 0) {
+        return {};
+    }
+
+    position.paragraph = std::min(
+        position.paragraph,
+        document_->paragraphCount() - 1
+    );
+
+    const auto* paragraph = document_->paragraph(
+        position.paragraph
+    );
+
+    if (paragraph == nullptr) {
+        return {};
+    }
+
+    const auto* style =
+        document_->paragraphStyle(paragraph->styleId());
+
+    const auto* font =
+        document_->font(paragraph->styleId());
+
+    if (font == nullptr) {
+        return {};
+    }
+
+    const auto* paragraph_layout =
+        layout_->paragraphLayout(position.paragraph);
+
+    if (paragraph_layout == nullptr ||
+        paragraph_layout->lines().empty()) {
+        return {};
+    }
+
+    position.grapheme = std::min(
+        position.grapheme,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    );
+
+    const auto caret = paragraph_layout->caretPosition(
+        *paragraph,
+        *font,
+        static_cast<Text::GraphemeIndex>(position.grapheme)
+    );
+
+    const auto geometry =
+        layout_->paragraphGeometry(position.paragraph);
+
+    const double line_height =
+        style != nullptr && style->line_height > 0.0
+            ? style->line_height
+            : font->lineHeight();
+
+    const double space_before =
+        style != nullptr
+            ? std::max(0.0, style->space_before)
+            : 0.0;
+
+    const double indent_left =
+        style != nullptr
+            ? style->indent_left
+            : 0.0;
+
+    const auto& line =
+        paragraph_layout->lines()[caret.line_index];
+
+    const double x =
+        left_margin +
+        indent_left +
+        caret.x;
+
+    const double y =
+        top_margin +
+        geometry.top +
+        space_before +
+        (static_cast<double>(caret.line_index) * line_height);
+
+    return {x, y, 1.0, line_height};
 }
 
 } // namespace Grain
