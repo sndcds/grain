@@ -1,10 +1,11 @@
-
 #include <grain/Text/ParagraphLayout.hpp>
 
 #include <grain/Text/Font.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -428,6 +429,90 @@ auto ParagraphLayout::maxWidth() const noexcept -> double {
 auto ParagraphLayout::lines() const noexcept
     -> const std::vector<ParagraphLine>& {
     return lines_;
+}
+
+auto ParagraphLayout::caretPosition(
+    const Paragraph& paragraph,
+    const Font& font,
+    GraphemeIndex grapheme
+) const -> ParagraphCaretPosition {
+
+    if (lines_.empty()) {
+        return {};
+    }
+
+    std::vector<double> advances;
+
+    paragraph.graphemeAdvances(
+        font,
+        advances,
+        true
+    );
+
+    const auto utf8 = paragraph.text().utf8();
+    const GraphemeSegmenter segmenter{utf8};
+
+    const auto grapheme_count =
+        static_cast<GraphemeIndex>(advances.size());
+
+    grapheme = std::min(grapheme, grapheme_count);
+
+    // Find the line containing the caret position.
+    // At a line boundary, prefer the following line.
+    std::size_t line_index = lines_.size() - 1;
+
+    for (std::size_t index = 0; index < lines_.size(); ++index) {
+        const auto& line = lines_[index];
+
+        if (grapheme >= line.start && grapheme < line.end()) {
+            line_index = index;
+            break;
+        }
+
+        // Empty paragraphs have a line with zero graphemes.
+        if (line.length == 0 && grapheme == line.start) {
+            line_index = index;
+            break;
+        }
+    }
+
+    const auto& line = lines_[line_index];
+
+    const auto end = std::min(
+        grapheme,
+        line.end()
+    );
+
+    double x =
+        line.indent +
+        line.alignment_offset;
+
+    for (auto index = line.start; index < end; ++index) {
+        if (index >= advances.size()) {
+            break;
+        }
+
+        x += advances[index];
+
+        if (line.justification_extra > 0.0) {
+            const auto byte_start = segmenter.byteOffset(index);
+            const auto byte_end = segmenter.byteOffset(index + 1);
+
+            const std::string_view current_grapheme(
+                utf8.data() + byte_start,
+                byte_end - byte_start
+            );
+
+            if (isBreakableWhitespace(current_grapheme)) {
+                x += line.justification_extra;
+            }
+        }
+    }
+
+    return {
+        .line_index = line_index,
+        .x = x
+    };
 }
 
 } // namespace Grain::Text

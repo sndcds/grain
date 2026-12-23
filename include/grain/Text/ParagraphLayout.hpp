@@ -25,6 +25,11 @@ struct ParagraphLine {
     }
 };
 
+struct ParagraphCaretPosition {
+    std::size_t line_index = 0;
+    double x = 0.0;
+};
+
 class ParagraphLayout {
 public:
     ParagraphLayout(
@@ -40,6 +45,13 @@ public:
 
     [[nodiscard]]
     auto lines() const noexcept -> const std::vector<ParagraphLine>&;
+
+    [[nodiscard]]
+    auto caretPosition(
+        const Paragraph& paragraph,
+        const Font& font,
+        GraphemeIndex grapheme
+    ) const -> ParagraphCaretPosition;
 
 private:
     double max_width_ = 0.0;
