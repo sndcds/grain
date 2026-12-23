@@ -161,6 +161,8 @@ public:
         GraphemeIndex count
     );
 
+    void appendParagraph(const Paragraph& paragraph);
+
     [[nodiscard]]
     auto splitAt(GraphemeIndex position) -> Paragraph;
 

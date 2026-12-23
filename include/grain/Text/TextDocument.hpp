@@ -59,6 +59,8 @@ public:
         GraphemeIndex position
     ) -> bool;
 
+    auto joinParagraphs(size_type index) -> bool;
+
     auto eraseParagraph(size_type index) -> bool;
 
     void clear();

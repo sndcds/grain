@@ -251,6 +251,23 @@ auto TextDocument::splitParagraph(
     return true;
 }
 
+auto TextDocument::joinParagraphs(size_type index) -> bool {
+    if (index + 1 >= paragraphs_.size()) {
+        return false;
+    }
+
+    paragraphs_[index].appendParagraph(paragraphs_[index + 1]);
+
+    paragraphs_.erase(
+        paragraphs_.begin() +
+            static_cast<std::ptrdiff_t>(index + 1)
+    );
+
+    markStructureChanged();
+
+    return true;
+}
+
 auto TextDocument::eraseParagraph(size_type index) -> bool {
     if (index >= paragraphs_.size()) {
         return false;

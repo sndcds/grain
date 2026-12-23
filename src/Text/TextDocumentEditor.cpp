@@ -141,4 +141,25 @@ auto TextDocumentEditor::splitParagraph(
     };
 }
 
+auto TextDocumentEditor::joinParagraphs(
+    std::size_t first_paragraph
+) -> TextPosition {
+
+    if (!document_.joinParagraphs(first_paragraph)) {
+        return {};
+    }
+
+    const auto* paragraph =
+        document_.paragraph(first_paragraph);
+
+    if (paragraph == nullptr) {
+        return {};
+    }
+
+    return {
+        first_paragraph,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    };
+}
+
 } // namespace Grain::Text

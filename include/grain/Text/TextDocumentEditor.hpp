@@ -35,6 +35,11 @@ public:
         TextPosition position
     ) -> TextPosition;
 
+    [[nodiscard]]
+    auto joinParagraphs(
+        std::size_t first_paragraph
+    ) -> TextPosition;
+
 private:
     TextDocument& document_;
 

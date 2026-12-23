@@ -231,6 +231,43 @@ void Paragraph::eraseText(
     markChanged();
 }
 
+void Paragraph::appendParagraph(const Paragraph& paragraph) {
+    if (this == &paragraph) {
+        return;
+    }
+
+    const auto offset = graphemeCount();
+
+    const auto appended_text = paragraph.text().utf8();
+
+    if (!appended_text.empty()) {
+        insertText(offset, appended_text);
+    }
+
+    // Preserve character formatting from the appended paragraph.
+    for (const auto& range : paragraph.formatting()) {
+        auto appended_range = range;
+
+        appended_range.range.start += offset;
+
+        addFormatting(appended_range);
+    }
+
+    // Preserve inline objects from the appended paragraph.
+    for (const auto& object : paragraph.inlineObjects()) {
+        auto appended_object = object;
+
+        appended_object.position += offset;
+
+        addInlineObject(appended_object);
+    }
+
+    // The joined paragraph inherits the ending of the second one.
+    setLineEndingAfter(paragraph.lineEndingAfter());
+
+    markChanged();
+}
+
 auto Paragraph::splitAt(
     GraphemeIndex position
 ) -> Paragraph {
