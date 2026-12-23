@@ -463,4 +463,33 @@ auto TextEditorController::redo() -> bool {
     return true;
 }
 
+auto TextEditorController::insertText(
+    std::string_view text
+) -> bool {
+
+    if (document_editor_ == nullptr || text.empty()) {
+        return false;
+    }
+
+    Text::TextPosition start = state_.cursor;
+    Text::TextPosition end = state_.cursor;
+
+    if (state_.hasSelection()) {
+        start = state_.selection.anchor;
+        end = state_.selection.focus;
+    }
+
+    const auto new_position =
+        document_editor_->replaceRange(start, end, text);
+
+    state_.cursor = new_position;
+    state_.selection = {new_position, new_position};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
+}
+
 } // namespace Grain

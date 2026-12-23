@@ -31,7 +31,7 @@ public:
 
     void selectAll();
 
-	auto selectedText() const -> std::string;
+	[[nodiscard]] auto selectedText() const -> std::string;
 
     void handleKeyEvent(const Event& event);
 
@@ -69,6 +69,8 @@ public:
 
     auto undo() -> bool;
     auto redo() -> bool;
+
+    auto insertText(std::string_view text) -> bool;
 
 private:
     const Text::TextDocument* document_ = nullptr;
