@@ -663,7 +663,8 @@ auto ParagraphLayoutView::textPositionAt(
 auto ParagraphLayoutView::moveCursorVertically(
     Text::TextPosition position,
     int direction,
-    double preferred_x
+    double preferred_x,
+    TextEditorState::CursorAffinity affinity
 ) -> Text::TextPosition {
 
     if (document_ == nullptr ||
@@ -711,8 +712,24 @@ auto ParagraphLayoutView::moveCursorVertically(
         static_cast<GraphemeIndex>(position.grapheme)
     );
 
+    std::size_t current_line = caret.line_index;
+
+    if (affinity == TextEditorState::CursorAffinity::Upstream) {
+        const auto& lines = current_layout->lines();
+
+        for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
+            if (
+                lines[index].end() == position.grapheme &&
+                lines[index + 1].start == position.grapheme
+            ) {
+                current_line = index;
+                break;
+            }
+        }
+    }
+
     std::size_t target_paragraph = position.paragraph;
-    std::size_t target_line = caret.line_index;
+    std::size_t target_line = current_line;
 
     if (direction < 0 && target_line > 0) {
         --target_line;

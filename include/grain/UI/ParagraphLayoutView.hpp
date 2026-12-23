@@ -52,7 +52,8 @@ public:
     auto moveCursorVertically(
         Text::TextPosition position,
         int direction,
-        double preferred_x
+        double preferred_x,
+        TextEditorState::CursorAffinity affinity
     ) -> Text::TextPosition;
 
     [[nodiscard]]

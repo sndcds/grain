@@ -171,7 +171,8 @@ void TextEditor::onKeyEvent(const Event& event) {
                 editor_view_->moveCursorVertically(
                     state.cursor,
                     direction,
-                    preferred_x
+                    preferred_x,
+                    state.cursor_affinity
                 );
 
             controller_.moveCursorTo(

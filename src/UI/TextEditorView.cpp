@@ -70,12 +70,14 @@ void TextEditorView::setSelection(
 auto TextEditorView::moveCursorVertically(
     Text::TextPosition position,
     int direction,
-    double preferred_x
+    double preferred_x,
+    TextEditorState::CursorAffinity affinity
 ) -> Text::TextPosition {
     return content_view_->moveCursorVertically(
         position,
         direction,
-        preferred_x
+        preferred_x,
+        affinity
     );
 }
 
