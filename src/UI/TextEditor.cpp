@@ -108,4 +108,9 @@ void TextEditor::drawContent(
     Viewport::drawContent(gc, dirty_rect);
 }
 
+void TextEditor::onKeyEvent(const Event& event) {
+    controller_.handleKeyEvent(event);
+    requestRedraw();
+}
+
 } // namespace Grain

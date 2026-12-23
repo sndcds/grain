@@ -1,9 +1,12 @@
+
 #pragma once
 
 #include <grain/UI/TextEditorState.hpp>
 #include <grain/Text/TextDocument.hpp>
+#include <grain/Input/Event.hpp>
 
 #include <algorithm>
+#include <utility>
 
 namespace Grain {
 
@@ -40,6 +43,28 @@ public:
         state_.clearSelection();
     }
 
+    void handleKeyEvent(const Event& event) {
+        if (event.type_ != EventType::KeyDown) {
+            return;
+        }
+
+        const bool extend_selection =
+            event.hasKeyModifier(KeyModifiers::Shift);
+
+        switch (event.key_) {
+        case KeyCode::Left:
+            moveHorizontal(-1, extend_selection);
+            break;
+
+        case KeyCode::Right:
+            moveHorizontal(1, extend_selection);
+            break;
+
+        default:
+            break;
+        }
+    }
+
 private:
     const Text::TextDocument* document_ = nullptr;
 
@@ -53,7 +78,7 @@ private:
         if (document_ == nullptr ||
             document_->paragraphCount() == 0) {
             return {};
-            }
+        }
 
         if (position.paragraph >= document_->paragraphCount()) {
             position.paragraph = document_->paragraphCount() - 1;
@@ -72,6 +97,107 @@ private:
         );
 
         return position;
+    }
+
+    [[nodiscard]]
+    static auto isBefore(
+        Text::TextPosition lhs,
+        Text::TextPosition rhs
+    ) -> bool {
+        if (lhs.paragraph != rhs.paragraph) {
+            return lhs.paragraph < rhs.paragraph;
+        }
+
+        return lhs.grapheme < rhs.grapheme;
+    }
+
+    [[nodiscard]]
+    auto moveOneGrapheme(
+        Text::TextPosition position,
+        int direction
+    ) const -> Text::TextPosition {
+
+        if (document_ == nullptr ||
+            document_->paragraphCount() == 0) {
+            return {};
+        }
+
+        position = normalizePosition(position);
+
+        const auto* paragraph =
+            document_->paragraph(position.paragraph);
+
+        if (paragraph == nullptr) {
+            return {};
+        }
+
+        const auto grapheme_count =
+            static_cast<std::size_t>(paragraph->graphemeCount());
+
+        if (direction < 0) {
+            if (position.grapheme > 0) {
+                --position.grapheme;
+                return position;
+            }
+
+            if (position.paragraph > 0) {
+                --position.paragraph;
+
+                const auto* previous =
+                    document_->paragraph(position.paragraph);
+
+                position.grapheme =
+                    previous != nullptr
+                        ? previous->graphemeCount()
+                        : 0;
+            }
+
+            return position;
+        }
+
+        if (position.grapheme < grapheme_count) {
+            ++position.grapheme;
+            return position;
+        }
+
+        if (position.paragraph + 1 < document_->paragraphCount()) {
+            ++position.paragraph;
+            position.grapheme = 0;
+        }
+
+        return position;
+    }
+
+    void moveHorizontal(int direction, bool extend_selection) {
+        if (document_ == nullptr) {
+            return;
+        }
+
+        if (extend_selection) {
+            const auto anchor = state_.hasSelection()
+                ? state_.selection.anchor
+                : state_.cursor;
+
+            const auto focus =
+                moveOneGrapheme(state_.cursor, direction);
+
+            setSelection({anchor, focus});
+            return;
+        }
+
+        if (state_.hasSelection()) {
+            auto start = state_.selection.anchor;
+            auto end = state_.selection.focus;
+
+            if (isBefore(end, start)) {
+                std::swap(start, end);
+            }
+
+            setCursor(direction < 0 ? start : end);
+            return;
+        }
+
+        setCursor(moveOneGrapheme(state_.cursor, direction));
     }
 };
 

@@ -45,6 +45,7 @@ public:
         const Rectd& dirty_rect
     ) override;
 
+    void onKeyEvent(const Event& event) override;
 
 private:
     TextEditorView* editor_view_ = nullptr;
