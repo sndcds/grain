@@ -103,3 +103,135 @@ TEST_CASE(
     CHECK(document.paragraph(0)->graphemeCount() == 2);
     CHECK(cursor == TextPosition{0, 1});
 }
+
+TEST_CASE(
+    "TextDocumentEditor splits a paragraph",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.splitParagraph({0, 5});
+
+    REQUIRE(document.paragraphCount() == 2);
+
+    CHECK(document.paragraph(0)->text().utf8() == "Hello");
+    CHECK(document.paragraph(1)->text().utf8() == "World");
+
+    CHECK(document.paragraph(0)->lineEndingAfter() == LineEnding::LF);
+    CHECK(document.paragraph(1)->lineEndingAfter() == LineEnding::None);
+
+    CHECK(cursor == TextPosition{1, 0});
+    CHECK(document.plainText() == "Hello\nWorld");
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves paragraph style when splitting",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    ParagraphStyle style;
+    style.font_family = "Arial";
+    style.font_size = 24.0;
+
+    const auto style_id = document.addParagraphStyle(style);
+    REQUIRE(document.setParagraphStyle(0, style_id));
+
+    TextDocumentEditor editor(document);
+    editor.splitParagraph({0, 5});
+
+    REQUIRE(document.paragraphCount() == 2);
+
+    CHECK(document.paragraph(0)->styleId() == style_id);
+    CHECK(document.paragraph(1)->styleId() == style_id);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor splits character formatting",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    TextFormatting formatting;
+    formatting.bold = true;
+
+    document.paragraph(0)->addFormatting({
+        .range = {2, 6},
+        .formatting = formatting
+    });
+
+    TextDocumentEditor editor(document);
+    editor.splitParagraph({0, 5});
+
+    REQUIRE(document.paragraph(0)->formatting().size() == 1);
+    REQUIRE(document.paragraph(1)->formatting().size() == 1);
+
+    CHECK(document.paragraph(0)->formatting()[0].range.start == 2);
+    CHECK(document.paragraph(0)->formatting()[0].range.length == 3);
+
+    CHECK(document.paragraph(1)->formatting()[0].range.start == 0);
+    CHECK(document.paragraph(1)->formatting()[0].range.length == 3);
+
+    CHECK(document.paragraph(0)->formatting()[0].formatting.bold);
+    CHECK(document.paragraph(1)->formatting()[0].formatting.bold);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor splits inline objects",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    document.paragraph(0)->addInlineObject({
+        .position = 2,
+        .object_id = 10
+    });
+
+    document.paragraph(0)->addInlineObject({
+        .position = 7,
+        .object_id = 20
+    });
+
+    TextDocumentEditor editor(document);
+    editor.splitParagraph({0, 5});
+
+    REQUIRE(document.paragraph(0)->inlineObjects().size() == 1);
+    REQUIRE(document.paragraph(1)->inlineObjects().size() == 1);
+
+    CHECK(document.paragraph(0)->inlineObjects()[0].position == 2);
+    CHECK(document.paragraph(0)->inlineObjects()[0].object_id == 10);
+
+    CHECK(document.paragraph(1)->inlineObjects()[0].position == 2);
+    CHECK(document.paragraph(1)->inlineObjects()[0].object_id == 20);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves original line ending when splitting",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\r\nWorld");
+
+    TextDocumentEditor editor(document);
+    editor.splitParagraph({0, 2});
+
+    REQUIRE(document.paragraphCount() == 3);
+
+    CHECK(document.paragraph(0)->text().utf8() == "He");
+    CHECK(document.paragraph(1)->text().utf8() == "llo");
+    CHECK(document.paragraph(2)->text().utf8() == "World");
+
+    CHECK(document.paragraph(0)->lineEndingAfter() == LineEnding::LF);
+    CHECK(document.paragraph(1)->lineEndingAfter() == LineEnding::CRLF);
+    CHECK(document.plainText() == "He\nllo\r\nWorld");
+}
