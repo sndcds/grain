@@ -144,6 +144,12 @@ void TextEditor::onKeyEvent(const Event& event) {
                 position,
                 extend_selection
             );
+
+            controller_.setCursorAffinity(
+                event.key_ == KeyCode::End
+                    ? TextEditorState::CursorAffinity::Upstream
+                    : TextEditorState::CursorAffinity::Downstream
+            );
         }
         else if (
             event.key_ == KeyCode::Up ||
@@ -154,7 +160,9 @@ void TextEditor::onKeyEvent(const Event& event) {
             const double preferred_x =
                 state.has_preferred_x
                     ? state.preferred_x
-                    : editor_view_->cursorRect(state.cursor).x;
+                    : editor_view_->cursorRect(
+                        state.cursor,
+                        state.cursor_affinity).x;
 
             const int direction =
                 event.key_ == KeyCode::Up ? -1 : 1;
@@ -181,14 +189,17 @@ void TextEditor::onKeyEvent(const Event& event) {
 
     const auto& state = controller_.state();
 
-    editor_view_->setCursorPosition(state.cursor);
+    editor_view_->setCursorPosition(
+        state.cursor,
+        state.cursor_affinity
+    );
+
     editor_view_->setSelection(state.selection);
 
     requestRedraw();
 }
 
 void TextEditor::onMouseEvent(const Event& event) {
-
     Viewport::onMouseEvent(event);
 
     const auto viewport_size = contentViewportSize();
@@ -199,49 +210,33 @@ void TextEditor::onMouseEvent(const Event& event) {
         event.mouse_pos_.x < viewport_size.width &&
         event.mouse_pos_.y < viewport_size.height;
 
-    if (
-        event.type_ == EventType::MouseButtonDown &&
-        event.mouse_button_ == MouseButton::Left
-    ) {
-        if (!inside_viewport) {
-            return;
-        }
-
-        const Vec2d document_position{
-            scrollPosition().x + event.mouse_pos_.x / zoom(),
-            scrollPosition().y + event.mouse_pos_.y / zoom()
-        };
-
-        controller_.beginMouseSelection(
-            editor_view_->textPositionAt(document_position)
-        );
+    if (!inside_viewport) {
+        return;
     }
+
+    const Vec2d document_position{
+        scrollPosition().x + event.mouse_pos_.x / zoom(),
+        scrollPosition().y + event.mouse_pos_.y / zoom()
+    };
+
+    const auto position =
+        editor_view_->textPositionAt(document_position);
+
+    if (event.type_ == EventType::MouseButtonDown &&
+        event.mouse_button_ == MouseButton::Left) {
+        controller_.beginMouseSelection(position);
+        }
     else if (
         event.type_ == EventType::MouseMove &&
         controller_.mouseSelecting()
     ) {
-        const Vec2d document_position{
-            scrollPosition().x + event.mouse_pos_.x / zoom(),
-            scrollPosition().y + event.mouse_pos_.y / zoom()
-        };
-
-        controller_.updateMouseSelection(
-            editor_view_->textPositionAt(document_position)
-        );
+        controller_.updateMouseSelection(position);
     }
     else if (
         event.type_ == EventType::MouseButtonUp &&
-        event.mouse_button_ == MouseButton::Left &&
-        controller_.mouseSelecting()
+        event.mouse_button_ == MouseButton::Left
     ) {
-        const Vec2d document_position{
-            scrollPosition().x + event.mouse_pos_.x / zoom(),
-            scrollPosition().y + event.mouse_pos_.y / zoom()
-        };
-
-        controller_.endMouseSelection(
-            editor_view_->textPositionAt(document_position)
-        );
+        controller_.endMouseSelection(position);
     }
     else {
         return;
@@ -249,7 +244,11 @@ void TextEditor::onMouseEvent(const Event& event) {
 
     const auto& state = controller_.state();
 
-    editor_view_->setCursorPosition(state.cursor);
+    editor_view_->setCursorPosition(
+        state.cursor,
+        state.cursor_affinity
+    );
+
     editor_view_->setSelection(state.selection);
 
     requestRedraw();
