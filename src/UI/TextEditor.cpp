@@ -67,6 +67,31 @@ auto isPrintableTextEvent(const Event& event) -> bool {
     return true;
 }
 
+auto isShortcutKey(
+    const Event& event,
+    KeyCode key,
+    char character
+) -> bool {
+
+    // Prefer the physical key on layouts where it matches.
+    if (event.key_ == key) {
+        return true;
+    }
+
+    // Fall back to the character produced by the active keyboard layout.
+    const auto text = event.text_.view();
+
+    if (text.size() != 1) {
+        return false;
+    }
+
+    const char uppercase = static_cast<char>(
+        character - ('a' - 'A')
+    );
+
+    return text[0] == character || text[0] == uppercase;
+}
+
 } // namespace
 
 TextEditor::TextEditor() {
@@ -164,7 +189,8 @@ void TextEditor::onKeyEvent(const Event& event) {
         if (command_pressed && event.key_ == KeyCode::A) {
             controller_.selectAll();
         }
-        else if (command_pressed && event.key_ == KeyCode::Z) {
+        else if (command_pressed && isShortcutKey(event, KeyCode::Z, 'z')
+        ) {
             const bool changed =
                 extend_selection
                     ? controller_.redo()
@@ -179,6 +205,16 @@ void TextEditor::onKeyEvent(const Event& event) {
         }
         else if (event.key_ == KeyCode::Enter) {
             if (controller_.insertParagraphBreak()) {
+                updateDocumentLayout();
+            }
+        }
+        else if (event.key_ == KeyCode::Backspace) {
+            if (controller_.deleteBackward()) {
+                updateDocumentLayout();
+            }
+        }
+        else if (event.key_ == KeyCode::Delete) {
+            if (controller_.deleteForward()) {
                 updateDocumentLayout();
             }
         }

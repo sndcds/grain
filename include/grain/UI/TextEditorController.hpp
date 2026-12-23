@@ -72,6 +72,8 @@ public:
 
     auto insertText(std::string_view text) -> bool;
     auto insertParagraphBreak() -> bool;
+    auto deleteBackward() -> bool;
+    auto deleteForward() -> bool;
 
 private:
     const Text::TextDocument* document_ = nullptr;

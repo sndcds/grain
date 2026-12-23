@@ -521,4 +521,71 @@ auto TextEditorController::insertParagraphBreak() -> bool {
     return true;
 }
 
+auto TextEditorController::deleteBackward() -> bool {
+    if (document_editor_ == nullptr || document_ == nullptr) {
+        return false;
+    }
+
+    auto start = state_.cursor;
+    auto end = state_.cursor;
+
+    if (state_.hasSelection()) {
+        start = state_.selection.anchor;
+        end = state_.selection.focus;
+    }
+    else {
+        start = moveOneGrapheme(state_.cursor, -1);
+
+        if (start == state_.cursor) {
+            return false;
+        }
+    }
+
+    const auto new_position =
+        document_editor_->eraseRange(start, end);
+
+    state_.cursor = new_position;
+    state_.selection = {new_position, new_position};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
+}
+
+
+auto TextEditorController::deleteForward() -> bool {
+    if (document_editor_ == nullptr || document_ == nullptr) {
+        return false;
+    }
+
+    auto start = state_.cursor;
+    auto end = state_.cursor;
+
+    if (state_.hasSelection()) {
+        start = state_.selection.anchor;
+        end = state_.selection.focus;
+    }
+    else {
+        end = moveOneGrapheme(state_.cursor, 1);
+
+        if (end == state_.cursor) {
+            return false;
+        }
+    }
+
+    const auto new_position =
+        document_editor_->eraseRange(start, end);
+
+    state_.cursor = new_position;
+    state_.selection = {new_position, new_position};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
+}
+
 } // namespace Grain
