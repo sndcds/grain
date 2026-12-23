@@ -103,7 +103,27 @@ void View::focusNextElement(bool reverse) {
     std::vector<UIElement*> candidates;
 
     root->traverse([&](UIElement& element) {
-        if (element.canGetFocus()) {
+
+        bool is_visible = true;
+
+        // An element is eligible only if all its parent Views
+        // are visible as well.
+        auto* ancestor = &element;
+
+        while (ancestor != nullptr) {
+            if (ancestor->type() == UIElementType::View) {
+                auto* view = static_cast<View*>(ancestor);
+
+                if (!view->visible()) {
+                    is_visible = false;
+                    break;
+                }
+            }
+
+            ancestor = ancestor->parent();
+        }
+
+        if (is_visible && element.canGetFocus()) {
             candidates.push_back(&element);
         }
 
