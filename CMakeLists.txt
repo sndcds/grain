@@ -286,6 +286,7 @@ target_sources(
         src/Text/TextDocument.cpp
         src/Text/TextDocumentLayout.cpp
         src/Text/TextWordLayout.cpp
+        src/Text/TextDocumentEditor.cpp
         src/Text/TextEditHistory.cpp
         src/Text/Paragraph.cpp
         src/Text/ParagraphLayout.cpp

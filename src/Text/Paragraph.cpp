@@ -143,31 +143,42 @@ void Paragraph::eraseText(
     const auto erased_count = end - position;
 
     // Adjust formatting ranges around the deleted text.
-    for (auto& range : formatting_) {
-        const auto old_start = range.range.start;
-        const auto old_end = static_cast<GraphemeIndex>(
-            range.range.end()
-        );
+    auto map_position = [position, end, erased_count](
+        std::uint64_t value
+    ) -> GraphemeIndex {
+        if (value <= position) {
+            return static_cast<GraphemeIndex>(value);
+        }
 
+        if (value >= end) {
+            return static_cast<GraphemeIndex>(
+                value - erased_count
+            );
+        }
+
+        return position;
+    };
+
+    for (auto& range : formatting_) {
         const auto new_start =
-            old_start >= end
-                ? old_start - erased_count
-                : std::max(old_start, position);
+            map_position(range.range.start);
 
         const auto new_end =
-            old_end >= end
-                ? old_end - erased_count
-                : std::max(old_end, position);
+            map_position(range.range.end());
 
         range.range.start = new_start;
-        range.range.length = new_end > new_start
-            ? new_end - new_start
-            : 0;
+        range.range.length =
+            new_end > new_start
+                ? new_end - new_start
+                : 0;
     }
 
-    std::erase_if(formatting_, [](const FormattedRange& range) {
-        return range.range.length == 0;
-    });
+    std::erase_if(
+        formatting_,
+        [](const FormattedRange& range) {
+            return range.range.length == 0;
+        }
+    );
 
     // Remove inline objects inside the deleted range and shift
     // objects that followed it.

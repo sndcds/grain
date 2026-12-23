@@ -1,0 +1,134 @@
+#include <grain/Text/TextDocumentEditor.hpp>
+
+#include <algorithm>
+#include <utility>
+
+namespace Grain::Text {
+
+TextDocumentEditor::TextDocumentEditor(TextDocument& document)
+    : document_(document) {
+}
+
+
+auto TextDocumentEditor::normalizePosition(
+    TextPosition position
+) const -> TextPosition {
+
+    if (document_.paragraphCount() == 0) {
+        return {};
+    }
+
+    position.paragraph = std::min(
+        position.paragraph,
+        document_.paragraphCount() - 1
+    );
+
+    const auto* paragraph =
+        document_.paragraph(position.paragraph);
+
+    if (paragraph == nullptr) {
+        return {};
+    }
+
+    position.grapheme = std::min(
+        position.grapheme,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    );
+
+    return position;
+}
+
+
+auto TextDocumentEditor::insertText(
+    TextPosition position,
+    std::string_view text
+) -> TextPosition {
+
+    position = normalizePosition(position);
+
+    if (text.empty() ||
+        text.find_first_of("\r\n") != std::string_view::npos) {
+        return position;
+    }
+
+    auto* paragraph = document_.paragraph(position.paragraph);
+
+    if (paragraph == nullptr) {
+        return position;
+    }
+
+    paragraph->insertText(
+        static_cast<GraphemeIndex>(position.grapheme),
+        text
+    );
+
+    // The cursor moves behind the inserted text.
+    // Recalculate this from the resulting paragraph because
+    // Unicode grapheme boundaries can change after insertion.
+    return {
+        position.paragraph,
+        static_cast<std::size_t>(
+            paragraph->graphemeCount()
+        )
+    };
+}
+
+
+auto TextDocumentEditor::eraseRange(
+    TextPosition start,
+    TextPosition end
+) -> TextPosition {
+
+    start = normalizePosition(start);
+    end = normalizePosition(end);
+
+    if (
+        start.paragraph != end.paragraph ||
+        start == end
+    ) {
+        return start;
+    }
+
+    if (start.grapheme > end.grapheme) {
+        std::swap(start, end);
+    }
+
+    auto* paragraph = document_.paragraph(start.paragraph);
+
+    if (paragraph == nullptr) {
+        return start;
+    }
+
+    const auto count = static_cast<GraphemeIndex>(
+        end.grapheme - start.grapheme
+    );
+
+    paragraph->eraseText(
+        static_cast<GraphemeIndex>(start.grapheme),
+        count
+    );
+
+    return normalizePosition(start);
+}
+
+
+auto TextDocumentEditor::replaceRange(
+    TextPosition start,
+    TextPosition end,
+    std::string_view text
+) -> TextPosition {
+
+    if (start.paragraph != end.paragraph) {
+        return start;
+    }
+
+    if (start.grapheme > end.grapheme) {
+        std::swap(start, end);
+    }
+
+    const auto position = eraseRange(start, end);
+
+    return insertText(position, text);
+}
+
+} // namespace Grain::Text
