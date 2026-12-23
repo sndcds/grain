@@ -26,6 +26,47 @@ auto editorViewStyle() -> const LayoutViewStyle& {
     return style;
 }
 
+auto isPrintableTextEvent(const Event& event) -> bool {
+    if (
+        event.type_ != EventType::KeyDown ||
+        event.text_.empty() ||
+        event.hasKeyModifier(KeyModifiers::Command) ||
+        event.hasKeyModifier(KeyModifiers::Super) ||
+        event.hasKeyModifier(KeyModifiers::Control)
+    ) {
+        return false;
+    }
+
+    for (
+        std::size_t i = 0;
+        i < event.text_.length();
+        ++i
+    ) {
+        const char32_t character =
+            event.text_.codePointAt(i);
+
+        // Ignore control characters.
+        if (
+            character < 0x20 ||
+            (character >= 0x7F && character <= 0x9F)
+        ) {
+            return false;
+        }
+
+        // Ignore private-use characters used by some
+        // platforms for special keys such as arrow keys.
+        if (
+            (character >= 0xE000 && character <= 0xF8FF) ||
+            (character >= 0xF0000 && character <= 0xFFFFD) ||
+            (character >= 0x100000 && character <= 0x10FFFD)
+        ) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 } // namespace
 
 TextEditor::TextEditor() {
@@ -305,6 +346,11 @@ void TextEditor::onKeyEvent(const Event& event) {
             }
 
             setScrollPosition(scrollPosition().x, scroll_y);
+        }
+        else if (isPrintableTextEvent(event)) {
+            if (controller_.insertText(event.text_.view())) {
+                updateDocumentLayout();
+            }
         }
         else {
             controller_.handleKeyEvent(event);
