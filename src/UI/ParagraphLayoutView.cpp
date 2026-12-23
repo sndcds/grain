@@ -660,6 +660,152 @@ auto ParagraphLayoutView::textPositionAt(
     };
 }
 
+auto ParagraphLayoutView::moveCursorHorizontally(
+    Text::TextPosition position,
+    int direction,
+    TextEditorState::CursorAffinity affinity,
+    TextEditorState::CursorAffinity& result_affinity
+) -> Text::TextPosition {
+
+    result_affinity = affinity;
+
+    if (document_ == nullptr ||
+        layout_ == nullptr ||
+        document_->paragraphCount() == 0 ||
+        direction == 0) {
+        return position;
+    }
+
+    position.paragraph = std::min(
+        position.paragraph,
+        document_->paragraphCount() - 1
+    );
+
+    const auto* paragraph =
+        document_->paragraph(position.paragraph);
+
+    if (paragraph == nullptr) {
+        return position;
+    }
+
+    position.grapheme = std::min(
+        position.grapheme,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    );
+
+    const auto* paragraph_layout =
+        layout_->paragraphLayout(position.paragraph);
+
+    if (paragraph_layout == nullptr) {
+        return position;
+    }
+
+    const auto& lines = paragraph_layout->lines();
+
+    // Find whether the current position is shared by two
+    // consecutive visual lines.
+    for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
+        if (
+            lines[index].end() != position.grapheme ||
+            lines[index + 1].start != position.grapheme
+        ) {
+            continue;
+        }
+
+        // Right: move from the end of the preceding line
+        // to the beginning of the following line.
+        if (
+            direction > 0 &&
+            affinity == TextEditorState::CursorAffinity::Upstream
+        ) {
+            result_affinity =
+                TextEditorState::CursorAffinity::Downstream;
+
+            return position;
+        }
+
+        // Left: move from the beginning of the following line
+        // to the end of the preceding line.
+        if (
+            direction < 0 &&
+            affinity == TextEditorState::CursorAffinity::Downstream
+        ) {
+            result_affinity =
+                TextEditorState::CursorAffinity::Upstream;
+
+            return position;
+        }
+
+        break;
+    }
+
+    // Move to the adjacent grapheme.
+    if (direction < 0) {
+        if (position.grapheme > 0) {
+            --position.grapheme;
+        }
+        else if (position.paragraph > 0) {
+            --position.paragraph;
+
+            const auto* previous =
+                document_->paragraph(position.paragraph);
+
+            if (previous != nullptr) {
+                position.grapheme = previous->graphemeCount();
+            }
+        }
+    }
+    else {
+        if (
+            position.grapheme <
+            static_cast<std::size_t>(paragraph->graphemeCount())
+        ) {
+            ++position.grapheme;
+        }
+        else if (
+            position.paragraph + 1 <
+            document_->paragraphCount()
+        ) {
+            ++position.paragraph;
+            position.grapheme = 0;
+        }
+    }
+
+    // When entering a wrapped-line boundary, remember which
+    // visual side the cursor arrived from.
+    result_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+
+    if (position.paragraph < document_->paragraphCount()) {
+        const auto* target_layout =
+            layout_->paragraphLayout(position.paragraph);
+
+        if (target_layout != nullptr) {
+            const auto& target_lines = target_layout->lines();
+
+            for (
+                std::size_t index = 0;
+                index + 1 < target_lines.size();
+                ++index
+            ) {
+                if (
+                    target_lines[index].end() == position.grapheme &&
+                    target_lines[index + 1].start == position.grapheme
+                ) {
+                    result_affinity =
+                        direction > 0
+                            ? TextEditorState::CursorAffinity::Upstream
+                            : TextEditorState::CursorAffinity::Downstream;
+
+                    break;
+                }
+            }
+        }
+    }
+
+    return position;
+}
+
 auto ParagraphLayoutView::moveCursorVertically(
     Text::TextPosition position,
     int direction,

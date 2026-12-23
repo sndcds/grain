@@ -49,6 +49,14 @@ public:
     auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
 
     [[nodiscard]]
+    auto moveCursorHorizontally(
+        Text::TextPosition position,
+        int direction,
+        TextEditorState::CursorAffinity affinity,
+        TextEditorState::CursorAffinity& result_affinity
+    ) -> Text::TextPosition;
+
+    [[nodiscard]]
     auto moveCursorVertically(
         Text::TextPosition position,
         int direction,

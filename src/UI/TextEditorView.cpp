@@ -67,6 +67,20 @@ void TextEditorView::setSelection(
     content_view_->setSelection(selection);
 }
 
+auto TextEditorView::moveCursorHorizontally(
+    Text::TextPosition position,
+    int direction,
+    TextEditorState::CursorAffinity affinity,
+    TextEditorState::CursorAffinity& result_affinity
+) -> Text::TextPosition {
+    return content_view_->moveCursorHorizontally(
+        position,
+        direction,
+        affinity,
+        result_affinity
+    );
+}
+
 auto TextEditorView::moveCursorVertically(
     Text::TextPosition position,
     int direction,

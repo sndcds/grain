@@ -131,6 +131,38 @@ void TextEditor::onKeyEvent(const Event& event) {
             );
         }
         else if (
+            event.key_ == KeyCode::Left ||
+            event.key_ == KeyCode::Right
+        ) {
+            // Preserve the existing selection-collapse behaviour.
+            if (!extend_selection && controller_.state().hasSelection()) {
+                controller_.handleKeyEvent(event);
+            }
+            else {
+                const auto& state = controller_.state();
+
+                const int direction =
+                    event.key_ == KeyCode::Left ? -1 : 1;
+
+                auto result_affinity = state.cursor_affinity;
+
+                const auto position =
+                    editor_view_->moveCursorHorizontally(
+                        state.cursor,
+                        direction,
+                        state.cursor_affinity,
+                        result_affinity
+                    );
+
+                controller_.moveCursorTo(
+                    position,
+                    extend_selection
+                );
+
+                controller_.setCursorAffinity(result_affinity);
+            }
+        }
+        else if (
             event.key_ == KeyCode::Home ||
             event.key_ == KeyCode::End
         ) {

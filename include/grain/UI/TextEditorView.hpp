@@ -45,6 +45,14 @@ public:
     void setSelection(Text::TextSelection selection);
 
     [[nodiscard]]
+    auto moveCursorHorizontally(
+        Text::TextPosition position,
+        int direction,
+        TextEditorState::CursorAffinity affinity,
+        TextEditorState::CursorAffinity& result_affinity
+    ) -> Text::TextPosition;
+
+    [[nodiscard]]
     auto moveCursorVertically(
         Text::TextPosition position,
         int direction,
