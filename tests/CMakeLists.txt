@@ -36,6 +36,7 @@ add_executable(
         Text/ParagraphLayoutTests.cpp
         Text/TextDocumentLayoutTests.cpp
         Text/TextDocumentTests.cpp
+        Text/TextDocumentEditorTests.cpp
         Text/ParagraphHeightIndexTests.cpp
 
         Input/InputTests.cpp
