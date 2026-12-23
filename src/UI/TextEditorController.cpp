@@ -2,6 +2,7 @@
 
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
+#include <grain/Text/TextDocumentEditor.hpp>
 #include <grain/Input/Event.hpp>
 
 #include <algorithm>
@@ -9,13 +10,18 @@
 
 namespace Grain {
 
+TextEditorController::~TextEditorController() = default;
+
 void TextEditorController::setDocument(
-    const Text::TextDocument& document
+    Text::TextDocument& document
 ) {
     document_ = &document;
+
+    document_editor_ =
+        std::make_unique<Text::TextDocumentEditor>(document);
+
     setCursor({});
 }
-
 
 void TextEditorController::setCursor(
     Text::TextPosition position
@@ -31,7 +37,6 @@ void TextEditorController::setCursor(
     mouse_selecting_ = false;
 }
 
-
 void TextEditorController::setSelection(
     Text::TextSelection selection
 ) {
@@ -45,11 +50,9 @@ void TextEditorController::setSelection(
     state_.has_preferred_x = false;
 }
 
-
 void TextEditorController::clearSelection() {
     state_.clearSelection();
 }
-
 
 void TextEditorController::selectAll() {
     if (
@@ -170,7 +173,6 @@ void TextEditorController::handleKeyEvent(const Event& event) {
     }
 }
 
-
 void TextEditorController::beginMouseSelection(
     Text::TextPosition position
 ) {
@@ -184,7 +186,6 @@ void TextEditorController::beginMouseSelection(
 
     mouse_selecting_ = true;
 }
-
 
 void TextEditorController::updateMouseSelection(
     Text::TextPosition position
@@ -202,7 +203,6 @@ void TextEditorController::updateMouseSelection(
     state_.has_preferred_x = false;
 }
 
-
 void TextEditorController::endMouseSelection(
     Text::TextPosition position
 ) {
@@ -213,7 +213,6 @@ void TextEditorController::endMouseSelection(
     updateMouseSelection(position);
     mouse_selecting_ = false;
 }
-
 
 void TextEditorController::moveCursorTo(
     Text::TextPosition position,
@@ -244,12 +243,10 @@ void TextEditorController::moveCursorTo(
     mouse_selecting_ = false;
 }
 
-
 void TextEditorController::setPreferredX(double x) {
     state_.preferred_x = x;
     state_.has_preferred_x = true;
 }
-
 
 void TextEditorController::moveToParagraphBoundary(
     bool end,
@@ -279,13 +276,11 @@ void TextEditorController::moveToParagraphBoundary(
     moveCursorTo(position, extend_selection);
 }
 
-
 void TextEditorController::setCursorAffinity(
     TextEditorState::CursorAffinity affinity
 ) {
     state_.cursor_affinity = affinity;
 }
-
 
 auto TextEditorController::normalizePosition(
     Text::TextPosition position
@@ -317,7 +312,6 @@ auto TextEditorController::normalizePosition(
     return position;
 }
 
-
 auto TextEditorController::isBefore(
     Text::TextPosition lhs,
     Text::TextPosition rhs
@@ -328,7 +322,6 @@ auto TextEditorController::isBefore(
 
     return lhs.grapheme < rhs.grapheme;
 }
-
 
 auto TextEditorController::moveOneGrapheme(
     Text::TextPosition position,
@@ -391,7 +384,6 @@ auto TextEditorController::moveOneGrapheme(
     return position;
 }
 
-
 void TextEditorController::moveHorizontal(
     int direction,
     bool extend_selection
@@ -427,6 +419,48 @@ void TextEditorController::moveHorizontal(
     setCursor(
         moveOneGrapheme(state_.cursor, direction)
     );
+}
+
+auto TextEditorController::canUndo() const -> bool {
+    return document_editor_ != nullptr &&
+        document_editor_->canUndo();
+}
+
+auto TextEditorController::canRedo() const -> bool {
+    return document_editor_ != nullptr &&
+        document_editor_->canRedo();
+}
+
+auto TextEditorController::undo() -> bool {
+    if (document_editor_ == nullptr ||
+        !document_editor_->undo()) {
+        return false;
+        }
+
+    state_.cursor = normalizePosition(state_.cursor);
+    state_.selection = {state_.cursor, state_.cursor};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
+}
+
+auto TextEditorController::redo() -> bool {
+    if (document_editor_ == nullptr ||
+        !document_editor_->redo()) {
+        return false;
+        }
+
+    state_.cursor = normalizePosition(state_.cursor);
+    state_.selection = {state_.cursor, state_.cursor};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
 }
 
 } // namespace Grain

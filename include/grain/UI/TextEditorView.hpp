@@ -22,6 +22,11 @@ public:
     void setLayoutWidth(double width);
 
     [[nodiscard]]
+    auto document() -> Text::TextDocument& {
+        return document_;
+    }
+
+    [[nodiscard]]
     auto document() const -> const Text::TextDocument& {
         return document_;
     }

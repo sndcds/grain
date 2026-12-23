@@ -120,19 +120,23 @@ void TextEditor::onKeyEvent(const Event& event) {
             event.hasKeyModifier(KeyModifiers::Command) ||
             event.hasKeyModifier(KeyModifiers::Super);
 
-        if (
-            command_pressed &&
-            event.key_ == KeyCode::A
-        ) {
+        if (command_pressed && event.key_ == KeyCode::A) {
             controller_.selectAll();
+        }
+        else if (command_pressed && event.key_ == KeyCode::Z) {
+            const bool changed =
+                extend_selection
+                    ? controller_.redo()
+                    : controller_.undo();
+
+            if (changed) {
+                updateDocumentLayout();
+            }
         }
         else if (event.key_ == KeyCode::Escape) {
             controller_.clearSelection();
         }
-        else if (
-            command_pressed &&
-            event.key_ == KeyCode::C
-        ) {
+        else if (command_pressed && event.key_ == KeyCode::C) {
             const auto text = controller_.selectedText();
 
             if (!text.empty()) {

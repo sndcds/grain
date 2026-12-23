@@ -1,7 +1,9 @@
 #pragma once
 
 #include <grain/UI/TextEditorState.hpp>
+#include <grain/Text/TextDocumentEditor.hpp>
 
+#include <memory>
 #include <string>
 
 namespace Grain {
@@ -14,7 +16,9 @@ struct Event;
 
 class TextEditorController {
 public:
-    void setDocument(const Text::TextDocument& document);
+    void setDocument(Text::TextDocument& document);
+
+    ~TextEditorController();
 
     [[nodiscard]]
     auto state() const -> const TextEditorState& {
@@ -57,8 +61,19 @@ public:
         TextEditorState::CursorAffinity affinity
     );
 
+    [[nodiscard]]
+    auto canUndo() const -> bool;
+
+    [[nodiscard]]
+    auto canRedo() const -> bool;
+
+    auto undo() -> bool;
+    auto redo() -> bool;
+
 private:
     const Text::TextDocument* document_ = nullptr;
+
+    std::unique_ptr<Text::TextDocumentEditor> document_editor_;
 
     TextEditorState state_;
 

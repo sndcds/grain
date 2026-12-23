@@ -587,3 +587,95 @@ TEST_CASE(
     CHECK(objects[0].position == 0);
     CHECK(objects[0].object_id == 42);
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor can undo and redo text insertion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.insertText({0, 5}, " World");
+
+    CHECK(document.plainText() == "Hello World");
+    CHECK(cursor == TextPosition{0, 11});
+    CHECK(editor.canUndo());
+    CHECK_FALSE(editor.canRedo());
+
+    REQUIRE(editor.undo());
+
+    CHECK(document.plainText() == "Hello");
+    CHECK_FALSE(editor.canUndo());
+    CHECK(editor.canRedo());
+
+    REQUIRE(editor.redo());
+
+    CHECK(document.plainText() == "Hello World");
+    CHECK(editor.canUndo());
+    CHECK_FALSE(editor.canRedo());
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor can undo a multi-paragraph deletion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("First\nSecond\nThird");
+
+    TextDocumentEditor editor(document);
+
+    editor.eraseRange({0, 2}, {1, 3});
+
+    CHECK(document.plainText() == "Fiond\nThird");
+
+    REQUIRE(editor.undo());
+
+    CHECK(document.plainText() == "First\nSecond\nThird");
+    CHECK(document.paragraphCount() == 3);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor can undo paragraph splitting",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    TextDocumentEditor editor(document);
+
+    editor.splitParagraph({0, 5});
+
+    REQUIRE(document.paragraphCount() == 2);
+
+    REQUIRE(editor.undo());
+
+    CHECK(document.paragraphCount() == 1);
+    CHECK(document.plainText() == "HelloWorld");
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor clears redo history after a new edit",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello");
+
+    TextDocumentEditor editor(document);
+
+    editor.insertText({0, 5}, " World");
+    REQUIRE(editor.undo());
+
+    CHECK(editor.canRedo());
+
+    editor.insertText({0, 5}, "!");
+
+    CHECK(document.plainText() == "Hello!");
+    CHECK_FALSE(editor.canRedo());
+    CHECK(editor.canUndo());
+}
