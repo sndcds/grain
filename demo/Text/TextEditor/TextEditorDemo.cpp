@@ -105,6 +105,7 @@ auto main(int argc, char* argv[]) -> int {
     title_style.font_size = 48.0;
     title_style.alignment = Text::TextAlignment::Left;
     title_style.space_after = 20.0;
+    title_style.first_line_indent = 0.0;
 
     const auto title_style_id =
         document.addParagraphStyle(title_style);
@@ -125,6 +126,7 @@ auto main(int argc, char* argv[]) -> int {
     body_style.alignment = Text::TextAlignment::Left;
     body_style.line_height = body_style.font_size * 1.6;
     body_style.space_after = 12.0;
+    body_style.first_line_indent = 20.0;
 
     const auto body_style_id =
         document.addParagraphStyle(body_style);

@@ -33,6 +33,7 @@ add_executable(
         Text/GraphemeSegmenterTests.cpp
         Text/GraphemeTranscoderTests.cpp
         Text/GraphemeTextTests.cpp
+        Text/WordSegmenterTests.cpp
         Text/ParagraphLayoutTests.cpp
         Text/TextDocumentLayoutTests.cpp
         Text/TextDocumentTests.cpp

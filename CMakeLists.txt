@@ -295,6 +295,7 @@ target_sources(
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp
         src/Text/GraphemeSegmenter.cpp
+        src/Text/WordSegmenter.cpp
         src/Text/GraphemeTranscoder.cpp
         src/Text/GraphemeText.cpp
 
@@ -495,7 +496,8 @@ target_sources(
         include/grain/Text/TextWordLayout.hpp
         include/grain/Text/TextLayout.hpp
         include/grain/Text/Unicode/GraphemeSegmenter.hpp
-        include/grain/Text/Unicode/detail/GraphemeUnicodeData.hpp
+        include/grain/Text/Unicode/WordSegmenter.hpp
+        include/grain/Text/Unicode/detail/WordBreakUnicodeData.hpp
         include/grain/Text/GraphemeTranscoder.hpp
         include/grain/Text/GraphemeText.hpp
         include/grain/Text/ParagraphHeightIndex.hpp
