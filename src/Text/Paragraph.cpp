@@ -80,18 +80,27 @@ auto Paragraph::insertText(
     GraphemeIndex position,
     std::string_view utf8
 ) -> GraphemeIndex {
+
     if (utf8.empty()) {
         return position;
     }
 
     const auto current_count = graphemeCount();
-
     position = std::min(position, current_count);
 
-    const GraphemeSegmenter segmenter{utf8};
+    const auto current_text = text_.utf8();
+    const GraphemeSegmenter current_segmenter{current_text};
+
+    const auto insertion_byte =
+        current_segmenter.byteOffset(position);
+
+    const auto cursor_byte =
+        insertion_byte + utf8.size();
+
+    const GraphemeSegmenter inserted_segmenter{utf8};
 
     const auto inserted_count =
-        static_cast<GraphemeIndex>(segmenter.count());
+        static_cast<GraphemeIndex>(inserted_segmenter.count());
 
     if (inserted_count == 0) {
         return position;
@@ -120,10 +129,26 @@ auto Paragraph::insertText(
 
     markChanged();
 
-    return std::min(
-        static_cast<GraphemeIndex>(position + inserted_count),
-        graphemeCount()
-    );
+    // Find the first grapheme boundary at or after the inserted
+    // text. This also handles insertion that merges with a
+    // neighbouring grapheme.
+    const auto updated_text = text_.utf8();
+    const GraphemeSegmenter updated_segmenter{updated_text};
+
+    const auto updated_count =
+        static_cast<GraphemeIndex>(updated_segmenter.count());
+
+    for (
+        GraphemeIndex index = 0;
+        index <= updated_count;
+        ++index
+    ) {
+        if (updated_segmenter.byteOffset(index) >= cursor_byte) {
+            return index;
+        }
+    }
+
+    return updated_count;
 }
 
 void Paragraph::eraseText(

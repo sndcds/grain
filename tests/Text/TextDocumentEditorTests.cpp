@@ -84,3 +84,22 @@ TEST_CASE("TextDocumentEditor ignores line breaks in single paragraph insertion"
     CHECK(document.plainText() == "Hello");
     CHECK(cursor == TextPosition{0, 5});
 }
+
+TEST_CASE(
+    "TextDocumentEditor handles combining character insertion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("AB");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.insertText(
+        {0, 1},
+        "\xCC\x81"
+    );
+
+    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(document.paragraph(0)->graphemeCount() == 2);
+    CHECK(cursor == TextPosition{0, 1});
+}
