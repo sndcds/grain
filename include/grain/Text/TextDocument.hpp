@@ -10,10 +10,6 @@
 #include <string_view>
 #include <vector>
 
-namespace Grain {
-class TextEditHistory;
-}
-
 namespace Grain::Text {
 
 class TextDocument {
@@ -101,7 +97,7 @@ public:
     auto styleRevision() const noexcept -> std::uint64_t;
 
 private:
-    friend class ::Grain::TextEditHistory;
+    friend class TextEditHistory;
 
     std::uint64_t revision_ = 0;
     std::uint64_t structure_revision_ = 0;

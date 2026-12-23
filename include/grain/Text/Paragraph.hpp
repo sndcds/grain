@@ -150,6 +150,16 @@ public:
 
     void setText(std::string_view utf8);
 
+    void insertText(
+        GraphemeIndex position,
+        std::string_view utf8
+    );
+
+    void eraseText(
+        GraphemeIndex position,
+        GraphemeIndex count
+    );
+
     // Paragraph style.
     [[nodiscard]]
     auto styleId() const noexcept -> ParagraphStyleId;

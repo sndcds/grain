@@ -10,7 +10,6 @@
 #include <stdexcept>
 #include <utility>
 
-
 namespace Grain::Text {
 
 Paragraph::Paragraph() = default;
@@ -75,6 +74,120 @@ void Paragraph::setText(std::string_view utf8) {
             return object.position > count;
         }
     );
+}
+
+void Paragraph::insertText(
+    GraphemeIndex position,
+    std::string_view utf8
+) {
+    if (utf8.empty()) {
+        return;
+    }
+
+    const auto current_count = graphemeCount();
+
+    position = std::min(position, current_count);
+
+    const GraphemeSegmenter segmenter{utf8};
+
+    const auto inserted_count =
+        static_cast<GraphemeIndex>(segmenter.count());
+
+    if (inserted_count == 0) {
+        return;
+    }
+
+    // Shift existing formatting ranges.
+    for (auto& range : formatting_) {
+        const auto range_end = range.range.end();
+
+        if (position <= range.range.start) {
+            range.range.start += inserted_count;
+        }
+        else if (position < range_end) {
+            range.range.length += inserted_count;
+        }
+    }
+
+    // Move inline objects that follow the insertion point.
+    for (auto& object : inline_objects_) {
+        if (object.position >= position) {
+            object.position += inserted_count;
+        }
+    }
+
+    text_.insert(position, utf8);
+
+    markChanged();
+}
+
+void Paragraph::eraseText(
+    GraphemeIndex position,
+    GraphemeIndex count
+) {
+    const auto current_count = graphemeCount();
+
+    position = std::min(position, current_count);
+
+    const auto end = static_cast<GraphemeIndex>(
+        std::min(
+            static_cast<std::uint64_t>(position) + count,
+            static_cast<std::uint64_t>(current_count)
+        )
+    );
+
+    if (position == end) {
+        return;
+    }
+
+    const auto erased_count = end - position;
+
+    // Adjust formatting ranges around the deleted text.
+    for (auto& range : formatting_) {
+        const auto old_start = range.range.start;
+        const auto old_end = static_cast<GraphemeIndex>(
+            range.range.end()
+        );
+
+        const auto new_start =
+            old_start >= end
+                ? old_start - erased_count
+                : std::max(old_start, position);
+
+        const auto new_end =
+            old_end >= end
+                ? old_end - erased_count
+                : std::max(old_end, position);
+
+        range.range.start = new_start;
+        range.range.length = new_end > new_start
+            ? new_end - new_start
+            : 0;
+    }
+
+    std::erase_if(formatting_, [](const FormattedRange& range) {
+        return range.range.length == 0;
+    });
+
+    // Remove inline objects inside the deleted range and shift
+    // objects that followed it.
+    std::erase_if(
+        inline_objects_,
+        [position, end](const InlineObject& object) {
+            return object.position >= position &&
+                   object.position < end;
+        }
+    );
+
+    for (auto& object : inline_objects_) {
+        if (object.position >= end) {
+            object.position -= erased_count;
+        }
+    }
+
+    text_.erase(position, erased_count);
+
+    markChanged();
 }
 
 auto Paragraph::styleId() const noexcept -> ParagraphStyleId {

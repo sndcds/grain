@@ -1,12 +1,10 @@
 #include <grain/Text/TextEditHistory.hpp>
 
-namespace Grain {
+namespace Grain::Text {
 
 void TextEditHistory::record(
-    const Text::TextDocument& before_document,
-    const TextEditorState& before_state,
-    const Text::TextDocument& after_document,
-    const TextEditorState& after_state
+    const TextDocument& before,
+    const TextDocument& after
 ) {
     // A new edit invalidates the redo branch.
     transactions_.erase(
@@ -16,67 +14,52 @@ void TextEditHistory::record(
     );
 
     transactions_.push_back({
-        before_document,
-        after_document,
-        before_state,
-        after_state
+        before,
+        after
     });
 
     current_index_ = transactions_.size();
 }
 
-
 auto TextEditHistory::canUndo() const -> bool {
     return current_index_ > 0;
 }
-
 
 auto TextEditHistory::canRedo() const -> bool {
     return current_index_ < transactions_.size();
 }
 
-
-auto TextEditHistory::undo(
-    Text::TextDocument& document,
-    TextEditorState& state
-) -> bool {
+auto TextEditHistory::undo(TextDocument& document) -> bool {
     if (!canUndo()) {
         return false;
     }
 
     --current_index_;
 
-    const auto& transaction = transactions_[current_index_];
-
-    document.restoreFrom(transaction.before_document);
-    state = transaction.before_state;
+    document.restoreFrom(
+        transactions_[current_index_].before
+    );
 
     return true;
 }
 
-
-auto TextEditHistory::redo(
-    Text::TextDocument& document,
-    TextEditorState& state
-) -> bool {
+auto TextEditHistory::redo(TextDocument& document) -> bool {
     if (!canRedo()) {
         return false;
     }
 
-    const auto& transaction = transactions_[current_index_];
-
-    document.restoreFrom(transaction.after_document);
-    state = transaction.after_state;
+    document.restoreFrom(
+        transactions_[current_index_].after
+    );
 
     ++current_index_;
 
     return true;
 }
 
-
 void TextEditHistory::clear() {
     transactions_.clear();
     current_index_ = 0;
 }
 
-} // namespace Grain
+} // namespace Grain::Text
