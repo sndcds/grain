@@ -679,3 +679,50 @@ TEST_CASE(
     CHECK_FALSE(editor.canRedo());
     CHECK(editor.canUndo());
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor undo and redo insertion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello");
+
+    TextDocumentEditor editor(document);
+
+    editor.insertText({0, 5}, " World");
+
+    REQUIRE(document.plainText() == "Hello World");
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "Hello");
+
+    REQUIRE(editor.redo());
+    CHECK(document.plainText() == "Hello World");
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor replaces a multi-paragraph range atomically",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nbeautiful\nWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.replaceRange(
+        {0, 3},
+        {2, 2},
+        "Grain"
+    );
+
+    CHECK(document.plainText() == "HelGrainrld");
+    CHECK(cursor == TextPosition{0, 8});
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "Hello\nbeautiful\nWorld");
+
+    REQUIRE(editor.redo());
+    CHECK(document.plainText() == "HelGrainrld");
+}

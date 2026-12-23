@@ -205,11 +205,17 @@ auto TextDocumentEditor::replaceRange(
     std::string_view text
 ) -> TextPosition {
 
-    if (start.paragraph != end.paragraph) {
+    if (text.find_first_of("\r\n") != std::string_view::npos) {
         return start;
     }
 
-    if (start.grapheme > end.grapheme) {
+    if (
+        start.paragraph > end.paragraph ||
+        (
+            start.paragraph == end.paragraph &&
+            start.grapheme > end.grapheme
+        )
+    ) {
         std::swap(start, end);
     }
 
@@ -227,7 +233,9 @@ auto TextDocumentEditor::replaceRange(
 
     suppress_history_ = previous_suppress_history;
 
-    history_.record(before, document_);
+    if (!suppress_history_) {
+        history_.record(before, document_);
+    }
 
     return result;
 }
