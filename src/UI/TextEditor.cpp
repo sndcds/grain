@@ -220,6 +220,20 @@ void TextEditor::onKeyEvent(const Event& event) {
         }
         else if (
             command_pressed &&
+            isShortcutKey(event, KeyCode::X, 'x')
+        ) {
+                    if (controller_.state().hasSelection()) {
+                        const auto text = controller_.selectedText();
+
+                        if (App::instance().setClipboardText(text)) {
+                            if (controller_.deleteBackward()) {
+                                updateDocumentLayout();
+                            }
+                        }
+                    }
+        }
+        else if (
+            command_pressed &&
             isShortcutKey(event, KeyCode::C, 'c')
         ) {
             const auto text = controller_.selectedText();
