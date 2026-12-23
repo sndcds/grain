@@ -101,8 +101,8 @@ auto main(int argc, char* argv[]) -> int {
     // -------------------------------------------------------------------------
 
     Text::ParagraphStyle title_style;
-    title_style.font_family = "Arial";
-    title_style.font_size = 32.0;
+    title_style.font_family = "PolySans Bulky";
+    title_style.font_size = 48.0;
     title_style.alignment = Text::TextAlignment::Left;
     title_style.space_after = 20.0;
 
@@ -110,20 +110,20 @@ auto main(int argc, char* argv[]) -> int {
         document.addParagraphStyle(title_style);
 
     Text::ParagraphStyle heading_style;
-    heading_style.font_family = "Arial";
-    heading_style.font_size = 22.0;
+    heading_style.font_family = "New York Bold";
+    heading_style.font_size = title_style.font_size / 1.618;
     heading_style.alignment = Text::TextAlignment::Left;
-    heading_style.space_before = 12.0;
-    heading_style.space_after = 8.0;
+    heading_style.space_before = heading_style.font_size * 1.2;
+    heading_style.space_after = heading_style.font_size / 2;
 
     const auto heading_style_id =
         document.addParagraphStyle(heading_style);
 
     Text::ParagraphStyle body_style;
-    body_style.font_family = "Arial";
-    body_style.font_size = 16.0;
+    body_style.font_family = "New York Small";
+    body_style.font_size = heading_style.font_size / 1.618;
     body_style.alignment = Text::TextAlignment::Left;
-    body_style.line_height = 24.0;
+    body_style.line_height = body_style.font_size * 1.6;
     body_style.space_after = 12.0;
 
     const auto body_style_id =

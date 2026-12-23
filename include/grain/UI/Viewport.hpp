@@ -199,6 +199,8 @@ private:
 
     void updateContentBounds();
 
+    void updateContentPosition();
+
     void updateScrollPosition();
 
     [[nodiscard]] auto horizontalScrollBarGeometry() const

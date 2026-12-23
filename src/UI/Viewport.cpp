@@ -154,7 +154,7 @@ void Viewport::setScrollPosition(const Vec2d& position) {
 
     scroll_position_ = new_position;
 
-    updateContentBounds();
+    updateContentPosition();
     requestRedraw();
 }
 
@@ -171,7 +171,7 @@ void Viewport::setIntegerScrollPositionEnabled(bool enabled) {
     integer_scroll_position_enabled_ = enabled;
 
     updateScrollPosition();
-    updateContentBounds();
+    updateContentPosition();
     requestRedraw();
 }
 
@@ -566,6 +566,16 @@ void Viewport::updateScrollPosition() {
 
 void Viewport::updateContentBounds() {
 
+    // Distribute available space to Grow-sized children.
+    // This is only necessary when the available layout dimensions
+    // or content dimensions have changed.
+    content_view_->layoutGrow();
+
+    updateContentPosition();
+}
+
+void Viewport::updateContentPosition() {
+
     const Rectd& bounds = this->bounds();
     const Sized visible_size = contentViewportSize();
 
@@ -587,11 +597,7 @@ void Viewport::updateContentBounds() {
 
     content_view_->setLayoutBounds(content_bounds);
 
-    // Distribute the available content space to Grow-sized children.
-    // This also recursively handles nested Views.
-    content_view_->layoutGrow();
-
-    // Position the content and its descendants.
+    // Reposition descendants without recalculating their sizes.
     content_view_->layoutPositioning(content_bounds);
 }
 

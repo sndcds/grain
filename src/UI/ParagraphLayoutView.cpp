@@ -18,10 +18,10 @@ constexpr double left_margin = 24.0;
 constexpr double top_margin = 24.0;
 constexpr double estimated_paragraph_height = 32.0;
 
-const Color line_color{1.0f, 0.0f, 0.0f, 0.1f};
-const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.1f};
+const Color line_color{1.0f, 0.0f, 0.0f, 0.0f};
+const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.0f};
 const Color text_color{0.1f, 0.1f, 0.1f, 1.0f};
-const Color baseline_color{1.0f, 0.0f, 0.7f, 0.1f};
+const Color baseline_color{1.0f, 0.0f, 0.7f, 0.0f};
 
 auto lineText(
     const Paragraph& paragraph,
@@ -325,75 +325,77 @@ void ParagraphLayoutView::drawContent(
                 }
             }
 
+
+if (false) {
+
             // Red: complete visual line.
-            gc.setStrokeColor(line_color);
-            gc.strokeRect({
-                line_x,
-                line_y,
-                line.width + (
-                    justified
-                        ? line.justification_extra
-                        : 0.0
-                ),
-                line_height
-            });
+gc.setStrokeColor(line_color);
+gc.strokeRect({
+    line_x,
+    line_y,
+    line.width + (
+        justified
+            ? line.justification_extra
+            : 0.0
+    ),
+    line_height
+});
 
-            // Pink: font baseline.
-            const double baseline_y =
-                line_y + font->ascent();
+    // Pink: font baseline.
+    const double baseline_y =
+        line_y + font->ascent();
 
-            const double glyph_top =
-                baseline_y - font->ascent();
+    const double glyph_top =
+        baseline_y - font->ascent();
 
-            const double glyph_bottom =
-                baseline_y + font->descent();
+    const double glyph_bottom =
+        baseline_y + font->descent();
 
-            const double glyph_height =
-                glyph_bottom - glyph_top;
+    const double glyph_height =
+        glyph_bottom - glyph_top;
 
-            gc.setStrokeColor(baseline_color);
-            gc.beginPath();
-            gc.moveTo({line_x, baseline_y});
-            gc.lineTo({line_x + line.width, baseline_y});
-            gc.strokePath();
+    gc.setStrokeColor(baseline_color);
+    gc.beginPath();
+    gc.moveTo({line_x, baseline_y});
+    gc.lineTo({line_x + line.width, baseline_y});
+    gc.strokePath();
 
-            // Green: individual grapheme bounds.
-            gc.setStrokeColor(grapheme_color);
+    // Green: individual grapheme bounds.
+    gc.setStrokeColor(grapheme_color);
 
-            double x = line_x;
+    double x = line_x;
 
-            for (GraphemeIndex i = line.start;
-                 i < line.end();
-                 ++i) {
+    for (GraphemeIndex i = line.start;
+         i < line.end();
+         ++i) {
 
-                if (i >= advances.size()) {
-                    break;
-                }
+        if (i >= advances.size()) {
+            break;
+        }
 
-                const double advance = advances[i];
+        const double advance = advances[i];
 
-                gc.strokeRect({
-                    x,
-                    glyph_top,
-                    advance,
-                    glyph_height
-                });
+        gc.strokeRect({
+            x,
+            glyph_top,
+            advance,
+            glyph_height
+        });
 
-                x += advance;
+        x += advance;
 
-                if (justified) {
-                    const auto text = graphemeText(
-                        *paragraph,
-                        i
-                    );
+        if (justified) {
+            const auto text = graphemeText(*paragraph, i);
 
-                    if (isJustificationWhitespace(text)) {
-                        x += line.justification_extra;
-                    }
-                }
+            if (isJustificationWhitespace(text)) {
+                x += line.justification_extra;
             }
+        }
+    }
+}
 
-            line_y += line_height;
+// Always advance to the next visual line.
+line_y += line_height;
         }
     }
 
