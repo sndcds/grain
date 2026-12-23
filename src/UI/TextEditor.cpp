@@ -177,6 +177,11 @@ void TextEditor::onKeyEvent(const Event& event) {
         else if (event.key_ == KeyCode::Escape) {
             controller_.clearSelection();
         }
+        else if (event.key_ == KeyCode::Enter) {
+            if (controller_.insertParagraphBreak()) {
+                updateDocumentLayout();
+            }
+        }
         else if (command_pressed && event.key_ == KeyCode::C) {
             const auto text = controller_.selectedText();
 

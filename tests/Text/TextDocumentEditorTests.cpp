@@ -726,3 +726,59 @@ TEST_CASE(
     REQUIRE(editor.redo());
     CHECK(document.plainText() == "HelGrainrld");
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor inserts a paragraph break",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.replaceRangeWithParagraphBreak(
+        {0, 5},
+        {0, 5}
+    );
+
+    REQUIRE(document.paragraphCount() == 2);
+
+    CHECK(document.plainText() == "Hello\nWorld");
+    CHECK(cursor == TextPosition{1, 0});
+
+    REQUIRE(editor.canUndo());
+    CHECK(editor.undo());
+    CHECK(document.plainText() == "HelloWorld");
+
+    REQUIRE(editor.canRedo());
+    CHECK(editor.redo());
+    CHECK(document.plainText() == "Hello\nWorld");
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor replaces a selection with one paragraph break transaction",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello beautiful world");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.replaceRangeWithParagraphBreak(
+        {0, 5},
+        {0, 16}
+    );
+
+    REQUIRE(document.paragraphCount() == 2);
+
+    CHECK(document.plainText() == "Hello\nworld");
+    CHECK(cursor == TextPosition{1, 0});
+
+    REQUIRE(editor.canUndo());
+    CHECK(editor.undo());
+    CHECK(document.plainText() == "Hello beautiful world");
+
+    CHECK_FALSE(editor.canUndo());
+}

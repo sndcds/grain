@@ -71,6 +71,7 @@ public:
     auto redo() -> bool;
 
     auto insertText(std::string_view text) -> bool;
+    auto insertParagraphBreak() -> bool;
 
 private:
     const Text::TextDocument* document_ = nullptr;

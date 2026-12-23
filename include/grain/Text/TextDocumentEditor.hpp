@@ -32,6 +32,12 @@ public:
     ) -> TextPosition;
 
     [[nodiscard]]
+    auto replaceRangeWithParagraphBreak(
+        TextPosition start,
+        TextPosition end
+    ) -> TextPosition;
+
+    [[nodiscard]]
     auto splitParagraph(
         TextPosition position
     ) -> TextPosition;

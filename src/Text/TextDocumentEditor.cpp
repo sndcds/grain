@@ -240,6 +240,38 @@ auto TextDocumentEditor::replaceRange(
     return result;
 }
 
+auto TextDocumentEditor::replaceRangeWithParagraphBreak(
+    TextPosition start,
+    TextPosition end
+) -> TextPosition {
+
+    if (
+        start.paragraph > end.paragraph ||
+        (
+            start.paragraph == end.paragraph &&
+            start.grapheme > end.grapheme
+        )
+    ) {
+        std::swap(start, end);
+    }
+
+    const TextDocument before = document_;
+
+    const bool previous_suppress_history = suppress_history_;
+    suppress_history_ = true;
+
+    const auto position = eraseRange(start, end);
+    const auto result = splitParagraph(position);
+
+    suppress_history_ = previous_suppress_history;
+
+    if (!suppress_history_) {
+        history_.record(before, document_);
+    }
+
+    return result;
+}
+
 auto TextDocumentEditor::splitParagraph(
     TextPosition position
 ) -> TextPosition {

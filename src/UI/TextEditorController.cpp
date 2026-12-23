@@ -492,4 +492,33 @@ auto TextEditorController::insertText(
     return true;
 }
 
+auto TextEditorController::insertParagraphBreak() -> bool {
+    if (document_editor_ == nullptr) {
+        return false;
+    }
+
+    auto start = state_.cursor;
+    auto end = state_.cursor;
+
+    if (state_.hasSelection()) {
+        start = state_.selection.anchor;
+        end = state_.selection.focus;
+    }
+
+    const auto new_position =
+        document_editor_->replaceRangeWithParagraphBreak(
+            start,
+            end
+        );
+
+    state_.cursor = new_position;
+    state_.selection = {new_position, new_position};
+    state_.cursor_affinity =
+        TextEditorState::CursorAffinity::Downstream;
+    state_.has_preferred_x = false;
+    mouse_selecting_ = false;
+
+    return true;
+}
+
 } // namespace Grain
