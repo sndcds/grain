@@ -71,13 +71,15 @@ auto TextEditorView::moveCursorVertically(
     Text::TextPosition position,
     int direction,
     double preferred_x,
-    TextEditorState::CursorAffinity affinity
+    TextEditorState::CursorAffinity affinity,
+    TextEditorState::CursorAffinity& result_affinity
 ) -> Text::TextPosition {
     return content_view_->moveCursorVertically(
         position,
         direction,
         preferred_x,
-        affinity
+        affinity,
+        result_affinity
     );
 }
 

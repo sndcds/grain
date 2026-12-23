@@ -162,17 +162,22 @@ void TextEditor::onKeyEvent(const Event& event) {
                     ? state.preferred_x
                     : editor_view_->cursorRect(
                         state.cursor,
-                        state.cursor_affinity).x;
+                        state.cursor_affinity
+                    ).x;
 
             const int direction =
                 event.key_ == KeyCode::Up ? -1 : 1;
+
+            auto result_affinity =
+                TextEditorState::CursorAffinity::Downstream;
 
             const auto position =
                 editor_view_->moveCursorVertically(
                     state.cursor,
                     direction,
                     preferred_x,
-                    state.cursor_affinity
+                    state.cursor_affinity,
+                    result_affinity
                 );
 
             controller_.moveCursorTo(
@@ -181,8 +186,9 @@ void TextEditor::onKeyEvent(const Event& event) {
                 true
             );
 
+            controller_.setCursorAffinity(result_affinity);
             controller_.setPreferredX(preferred_x);
-        }
+}
         else {
             controller_.handleKeyEvent(event);
         }

@@ -664,8 +664,12 @@ auto ParagraphLayoutView::moveCursorVertically(
     Text::TextPosition position,
     int direction,
     double preferred_x,
-    TextEditorState::CursorAffinity affinity
+    TextEditorState::CursorAffinity affinity,
+    TextEditorState::CursorAffinity& result_affinity
 ) -> Text::TextPosition {
+
+    result_affinity =
+        TextEditorState::CursorAffinity::Downstream;
 
     if (document_ == nullptr ||
         layout_ == nullptr ||
@@ -830,10 +834,31 @@ auto ParagraphLayoutView::moveCursorVertically(
         static_cast<double>(target_line) * line_height +
         line_height * 0.5;
 
-    return textPositionAt({
+    const auto result = textPositionAt({
         preferred_x,
         target_y
     });
+
+    // If the resulting position is the shared boundary between
+    // this visual line and the following one, keep it on this line.
+    if (result.paragraph == target_paragraph) {
+        const auto& target_lines = target_layout->lines();
+
+        if (target_line + 1 < target_lines.size()) {
+            const auto& line = target_lines[target_line];
+            const auto& next_line = target_lines[target_line + 1];
+
+            if (
+                line.end() == result.grapheme &&
+                next_line.start == result.grapheme
+            ) {
+                result_affinity =
+                    TextEditorState::CursorAffinity::Upstream;
+            }
+        }
+    }
+
+    return result;
 }
 
 auto ParagraphLayoutView::cursorRect(
