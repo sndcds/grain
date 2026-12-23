@@ -122,6 +122,12 @@ void TextEditor::onKeyEvent(const Event& event) {
 
         if (
             command_pressed &&
+            event.key_ == KeyCode::A
+        ) {
+            controller_.selectAll();
+        }
+        else if (
+            command_pressed &&
             (event.key_ == KeyCode::Left ||
              event.key_ == KeyCode::Right)
         ) {

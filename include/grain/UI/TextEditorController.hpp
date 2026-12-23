@@ -49,6 +49,40 @@ public:
         state_.clearSelection();
     }
 
+	void selectAll() {
+    	if (document_ == nullptr ||
+    	    document_->paragraphCount() == 0) {
+    	    clearSelection();
+        	return;
+    	}
+
+	    const Text::TextPosition start{0, 0};
+
+    	const auto last_paragraph_index =
+    	    document_->paragraphCount() - 1;
+
+	    const auto* last_paragraph =
+	        document_->paragraph(last_paragraph_index);
+
+    	if (last_paragraph == nullptr) {
+    	    clearSelection();
+    	    return;
+	    }
+
+    	const Text::TextPosition end{
+        	last_paragraph_index,
+        	last_paragraph->graphemeCount()
+    	};
+
+	    state_.cursor = end;
+    	state_.selection = {start, end};
+	    state_.cursor_affinity =
+    		TextEditorState::CursorAffinity::Downstream;
+
+	    state_.has_preferred_x = false;
+    	mouse_selecting_ = false;
+	}
+
     void handleKeyEvent(const Event& event) {
         if (event.type_ != EventType::KeyDown) {
             return;
