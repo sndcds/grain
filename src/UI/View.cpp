@@ -696,14 +696,15 @@ void View::dispatchMouseEvent(const Event& event) {
         case EventType::MouseButtonDown: {
 
             UIElement* target = update_hover(event.mouse_pos_);
+            UIElement* focus_target = target;
 
-            UIElement* focus_target = nullptr;
-
-            if (target != nullptr && target->canGetFocus()) {
-                focus_target = target;
+            // Find the nearest focusable element, starting at the hit target
+            // and walking up through its parent Views.
+            while (focus_target != nullptr &&
+                   !focus_target->canGetFocus()) {
+                focus_target = focus_target->parent();
             }
 
-            // Change focus only if a focusable element was found.
             if (focus_target != nullptr) {
                 updateFocusedElement(focus_target);
             }
