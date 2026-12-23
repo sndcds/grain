@@ -38,6 +38,16 @@ public:
 
     void setSelection(Text::TextSelection selection);
 
+    [[nodiscard]]
+    auto moveCursorVertically(
+        Text::TextPosition position,
+        int direction,
+        double preferred_x
+    ) -> Text::TextPosition;
+
+    [[nodiscard]]
+    auto cursorRect(Text::TextPosition position) const -> Rectd;
+
 private:
     Text::TextDocument document_;
 

@@ -111,15 +111,45 @@ void TextEditor::drawContent(
 }
 
 void TextEditor::onKeyEvent(const Event& event) {
-    controller_.handleKeyEvent(event);
 
-    editor_view_->setCursorPosition(
-        controller_.state().cursor
-    );
+    if (
+        event.type_ == EventType::KeyDown &&
+        (event.key_ == KeyCode::Up ||
+         event.key_ == KeyCode::Down)
+    ) {
+        const auto& state = controller_.state();
 
-    editor_view_->setSelection(
-        controller_.state().selection
-    );
+        const double preferred_x =
+            state.has_preferred_x
+                ? state.preferred_x
+                : editor_view_->cursorRect(state.cursor).x;
+
+        const int direction =
+            event.key_ == KeyCode::Up ? -1 : 1;
+
+        const auto position =
+            editor_view_->moveCursorVertically(
+                state.cursor,
+                direction,
+                preferred_x
+            );
+
+        controller_.moveCursorTo(
+            position,
+            event.hasKeyModifier(KeyModifiers::Shift),
+            true
+        );
+
+        controller_.setPreferredX(preferred_x);
+    }
+    else {
+        controller_.handleKeyEvent(event);
+    }
+
+    const auto& state = controller_.state();
+
+    editor_view_->setCursorPosition(state.cursor);
+    editor_view_->setSelection(state.selection);
 
     requestRedraw();
 }

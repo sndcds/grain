@@ -44,6 +44,13 @@ public:
     auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
 
     [[nodiscard]]
+    auto moveCursorVertically(
+        Text::TextPosition position,
+        int direction,
+        double preferred_x
+    ) -> Text::TextPosition;
+
+    [[nodiscard]]
     auto cursorRect(Text::TextPosition position) const -> Rectd;
 
     void setSelection(Text::TextSelection selection);

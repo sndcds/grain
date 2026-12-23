@@ -655,6 +655,165 @@ auto ParagraphLayoutView::textPositionAt(
     };
 }
 
+auto ParagraphLayoutView::moveCursorVertically(
+    Text::TextPosition position,
+    int direction,
+    double preferred_x
+) -> Text::TextPosition {
+
+    if (document_ == nullptr ||
+        layout_ == nullptr ||
+        document_->paragraphCount() == 0 ||
+        direction == 0) {
+        return position;
+    }
+
+    position.paragraph = std::min(
+        position.paragraph,
+        document_->paragraphCount() - 1
+    );
+
+    const auto* paragraph =
+        document_->paragraph(position.paragraph);
+
+    if (paragraph == nullptr) {
+        return position;
+    }
+
+    const auto* style =
+        document_->paragraphStyle(paragraph->styleId());
+
+    const auto* font =
+        document_->font(paragraph->styleId());
+
+    const auto* current_layout =
+        layout_->paragraphLayout(position.paragraph);
+
+    if (font == nullptr ||
+        current_layout == nullptr ||
+        current_layout->lines().empty()) {
+        return position;
+    }
+
+    position.grapheme = std::min(
+        position.grapheme,
+        static_cast<std::size_t>(paragraph->graphemeCount())
+    );
+
+    const auto caret = current_layout->caretPosition(
+        *paragraph,
+        *font,
+        static_cast<GraphemeIndex>(position.grapheme)
+    );
+
+    std::size_t target_paragraph = position.paragraph;
+    std::size_t target_line = caret.line_index;
+
+    if (direction < 0 && target_line > 0) {
+        --target_line;
+    }
+    else if (
+        direction > 0 &&
+        target_line + 1 < current_layout->lines().size()
+    ) {
+        ++target_line;
+    }
+    else {
+        // Move to the adjacent paragraph's nearest visual line.
+        bool found = false;
+
+        auto index = static_cast<long long>(position.paragraph);
+
+        while (!found) {
+            index += direction;
+
+            if (index < 0 ||
+                index >= static_cast<long long>(
+                    document_->paragraphCount()
+                )) {
+                return position;
+            }
+
+            const auto candidate_index =
+                static_cast<std::size_t>(index);
+
+            const auto* candidate =
+                document_->paragraph(candidate_index);
+
+            if (candidate == nullptr) {
+                continue;
+            }
+
+            const auto* candidate_layout =
+                layout_->paragraphLayout(candidate_index);
+
+            if (candidate_layout == nullptr ||
+                candidate_layout->lines().empty()) {
+                continue;
+            }
+
+            target_paragraph = candidate_index;
+
+            target_line = direction < 0
+                ? candidate_layout->lines().size() - 1
+                : 0;
+
+            found = true;
+        }
+    }
+
+    const auto* target =
+        document_->paragraph(target_paragraph);
+
+    const auto* target_style =
+        target != nullptr
+            ? document_->paragraphStyle(target->styleId())
+            : nullptr;
+
+    const auto* target_font =
+        target != nullptr
+            ? document_->font(target->styleId())
+            : nullptr;
+
+    if (target == nullptr || target_font == nullptr) {
+        return position;
+    }
+
+    const auto* target_layout =
+        layout_->paragraphLayout(target_paragraph);
+
+    if (target_layout == nullptr ||
+        target_line >= target_layout->lines().size()) {
+        return position;
+    }
+
+    const double line_height =
+        target_style != nullptr &&
+        target_style->line_height > 0.0
+            ? target_style->line_height
+            : target_font->lineHeight();
+
+    const double space_before =
+        target_style != nullptr
+            ? std::max(0.0, target_style->space_before)
+            : 0.0;
+
+    const auto geometry =
+        layout_->paragraphGeometry(target_paragraph);
+
+    const double target_y =
+        top_margin +
+        geometry.top +
+        space_before +
+        static_cast<double>(target_line) * line_height +
+        line_height * 0.5;
+
+    return textPositionAt({
+        preferred_x,
+        target_y
+    });
+}
+
 auto ParagraphLayoutView::cursorRect(
     Text::TextPosition position
 ) const -> Rectd {

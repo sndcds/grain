@@ -73,4 +73,22 @@ void TextEditorView::setSelection(
     content_view_->setSelection(selection);
 }
 
+auto TextEditorView::moveCursorVertically(
+    Text::TextPosition position,
+    int direction,
+    double preferred_x
+) -> Text::TextPosition {
+    return content_view_->moveCursorVertically(
+        position,
+        direction,
+        preferred_x
+    );
+}
+
+auto TextEditorView::cursorRect(
+    Text::TextPosition position
+) const -> Rectd {
+    return content_view_->cursorRect(position);
+}
+
 } // namespace Grain

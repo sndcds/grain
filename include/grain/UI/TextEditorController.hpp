@@ -103,6 +103,38 @@ public:
     	return mouse_selecting_;
 	}
 
+	void moveCursorTo(
+    	Text::TextPosition position,
+    	bool extend_selection,
+	    bool preserve_preferred_x = false
+	) {
+    	position = normalizePosition(position);
+
+	    if (extend_selection) {
+    	    const auto anchor = state_.hasSelection()
+        	    ? state_.selection.anchor
+            	: state_.cursor;
+
+	        state_.selection = {anchor, position};
+    	}
+ 		else {
+        	state_.selection = {position, position};
+	    }
+
+    	state_.cursor = position;
+
+	    if (!preserve_preferred_x) {
+    	    state_.has_preferred_x = false;
+    	}
+
+	    mouse_selecting_ = false;
+	}
+
+	void setPreferredX(double x) {
+    	state_.preferred_x = x;
+	    state_.has_preferred_x = true;
+	}
+
 private:
     const Text::TextDocument* document_ = nullptr;
 
