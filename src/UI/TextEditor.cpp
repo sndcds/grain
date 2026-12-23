@@ -29,6 +29,7 @@ auto editorViewStyle() -> const LayoutViewStyle& {
 } // namespace
 
 TextEditor::TextEditor() {
+    setCanGetFocus(true);
     setIntegerScrollPositionEnabled(true);
 
     editor_view_ = &contentView().addChild<TextEditorView>();
