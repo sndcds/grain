@@ -31,6 +31,8 @@ public:
         layout_changed_callback_ = std::move(callback);
     }
 
+    void setCursorPosition(Text::TextPosition position);
+
 private:
     Text::TextDocument document_;
 

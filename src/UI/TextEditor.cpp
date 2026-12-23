@@ -36,6 +36,7 @@ TextEditor::TextEditor() {
     editor_view_->setStyle(editorViewStyle());
 
     controller_.setDocument(editor_view_->document());
+    editor_view_->setCursorPosition(controller_.state().cursor);
 
     updateDocumentLayout();
 }
@@ -44,6 +45,7 @@ void TextEditor::setDocument(Text::TextDocument document) {
     editor_view_->setDocument(std::move(document));
 
     controller_.setDocument(editor_view_->document());
+    editor_view_->setCursorPosition(controller_.state().cursor);
 
     updateDocumentLayout();
     requestRedraw();
@@ -110,6 +112,11 @@ void TextEditor::drawContent(
 
 void TextEditor::onKeyEvent(const Event& event) {
     controller_.handleKeyEvent(event);
+
+    editor_view_->setCursorPosition(
+        controller_.state().cursor
+    );
+
     requestRedraw();
 }
 
