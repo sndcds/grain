@@ -308,3 +308,133 @@ TEST_CASE(
     CHECK(document.plainText() == "Hello");
     CHECK(cursor == TextPosition{0, 5});
 }
+
+
+TEST_CASE(
+    "TextDocumentEditor joins paragraphs across a combining character boundary",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("A\n\xCC\x81" "B");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.joinParagraphs(0);
+
+    REQUIRE(document.paragraphCount() == 1);
+
+    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(document.paragraph(0)->graphemeCount() == 2);
+
+    // The old paragraph boundary falls inside the first grapheme.
+    // The cursor therefore moves to the next valid grapheme boundary.
+    CHECK(cursor == TextPosition{0, 1});
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves formatting across a combining character join",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("A\n\xCC\x81" "B");
+
+    TextFormatting formatting;
+    formatting.bold = true;
+
+    document.paragraph(1)->addFormatting({
+        .range = {0, 1},
+        .formatting = formatting
+    });
+
+    TextDocumentEditor editor(document);
+    editor.joinParagraphs(0);
+
+    const auto* paragraph = document.paragraph(0);
+
+    REQUIRE(paragraph->formatting().size() == 1);
+
+    CHECK(paragraph->formatting()[0].range.start == 0);
+    CHECK(paragraph->formatting()[0].range.length == 1);
+    CHECK(paragraph->formatting()[0].formatting.bold);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves inline objects across a combining character join",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("A\n\xCC\x81" "B");
+
+    document.paragraph(1)->addInlineObject({
+        .position = 0,
+        .object_id = 42
+    });
+
+    TextDocumentEditor editor(document);
+    editor.joinParagraphs(0);
+
+    const auto* paragraph = document.paragraph(0);
+
+    REQUIRE(paragraph->inlineObjects().size() == 1);
+
+    CHECK(paragraph->inlineObjects()[0].position == 0);
+    CHECK(paragraph->inlineObjects()[0].object_id == 42);
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor erases a range across two paragraphs",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("Hello\nWorld");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.eraseRange(
+        {0, 2},
+        {1, 3}
+    );
+
+    REQUIRE(document.paragraphCount() == 1);
+    CHECK(document.plainText() == "Held");
+    CHECK(cursor == TextPosition{0, 2});
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor erases a range across multiple paragraphs",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("First\nSecond\nThird\nFourth");
+
+    TextDocumentEditor editor(document);
+
+    const auto cursor = editor.eraseRange(
+        {0, 2},
+        {2, 3}
+    );
+
+    REQUIRE(document.paragraphCount() == 2);
+    CHECK(document.plainText() == "Fird\nFourth");
+    CHECK(cursor == TextPosition{0, 2});
+}
+
+
+TEST_CASE(
+    "TextDocumentEditor preserves the final line ending after multi-paragraph deletion",
+    "[TextDocumentEditor]"
+) {
+    TextDocument document;
+    document.assign("First\r\nSecond\nThird\r\nFourth");
+
+    TextDocumentEditor editor(document);
+
+    editor.eraseRange({0, 2}, {2, 3});
+
+    REQUIRE(document.paragraphCount() == 2);
+    CHECK(document.plainText() == "Fird\r\nFourth");
+}

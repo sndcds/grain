@@ -236,33 +236,93 @@ void Paragraph::appendParagraph(const Paragraph& paragraph) {
         return;
     }
 
-    const auto offset = graphemeCount();
-
+    const auto original_text = text_.utf8();
     const auto appended_text = paragraph.text().utf8();
 
+    const auto original_byte_count = original_text.size();
+
     if (!appended_text.empty()) {
-        insertText(offset, appended_text);
+        insertText(graphemeCount(), appended_text);
     }
 
+    // Map a byte offset to a grapheme boundary in the joined text.
+    const auto joined_text = text_.utf8();
+    const GraphemeSegmenter joined_segmenter{joined_text};
+
+    const auto joined_grapheme_count =
+        static_cast<GraphemeIndex>(joined_segmenter.count());
+
+    const auto map_byte_to_grapheme = [
+        &joined_segmenter,
+        joined_grapheme_count
+    ](
+        std::size_t byte_offset,
+        bool round_up
+    ) -> GraphemeIndex {
+        for (
+            GraphemeIndex index = 0;
+            index <= joined_grapheme_count;
+            ++index
+        ) {
+            const auto boundary =
+                joined_segmenter.byteOffset(index);
+
+            if (boundary == byte_offset) {
+                return index;
+            }
+
+            if (boundary > byte_offset) {
+                return round_up
+                    ? index
+                    : static_cast<GraphemeIndex>(index - 1);
+            }
+        }
+
+        return joined_grapheme_count;
+    };
+
     // Preserve character formatting from the appended paragraph.
+    const GraphemeSegmenter appended_segmenter{appended_text};
+
     for (const auto& range : paragraph.formatting()) {
-        auto appended_range = range;
+        const auto start_byte =
+            original_byte_count +
+            appended_segmenter.byteOffset(range.range.start);
 
-        appended_range.range.start += offset;
+        const auto end_byte =
+            original_byte_count +
+            appended_segmenter.byteOffset(
+                static_cast<GraphemeIndex>(range.range.end())
+            );
 
-        addFormatting(appended_range);
+        const auto new_start =
+            map_byte_to_grapheme(start_byte, false);
+
+        const auto new_end =
+            map_byte_to_grapheme(end_byte, true);
+
+        if (new_end > new_start) {
+            auto appended_range = range;
+            appended_range.range.start = new_start;
+            appended_range.range.length = new_end - new_start;
+
+            addFormatting(appended_range);
+        }
     }
 
     // Preserve inline objects from the appended paragraph.
     for (const auto& object : paragraph.inlineObjects()) {
-        auto appended_object = object;
+        const auto byte_offset =
+            original_byte_count +
+            appended_segmenter.byteOffset(object.position);
 
-        appended_object.position += offset;
+        auto appended_object = object;
+        appended_object.position =
+            map_byte_to_grapheme(byte_offset, false);
 
         addInlineObject(appended_object);
     }
 
-    // The joined paragraph inherits the ending of the second one.
     setLineEndingAfter(paragraph.lineEndingAfter());
 
     markChanged();
