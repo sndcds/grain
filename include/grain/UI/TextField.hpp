@@ -1,15 +1,26 @@
 #pragma once
 
-#include <grain/UI/Component.hpp>
+#include <grain/String/String.hpp>
 #include <grain/Type/FixValue.hpp>
+#include <grain/UI/Component.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace Grain {
+
+class Font;
+class TextLayout;
 
 class TextField : public Component {
     FixValue value_ = 0;
 
-protected:
+  protected:
     FixValue min_ = -1000000;
     FixValue max_ = 1000000;
     FixValue step_ = 1;
@@ -24,8 +35,12 @@ protected:
 
     float beam_width_ = 2.0f;
 
+    // Selection endpoints are code-point indices and end is exclusive.
+    // (-1, -1) means no selection. The anchor may remain set for an empty
+    // Shift-selection so that it can grow again in the opposite direction.
     int32_t cursor_index_ = 0;
-    int32_t selection_begin_ = -1, selection_end_ = -1;
+    int32_t selection_begin_ = -1;
+    int32_t selection_end_ = -1;
     int32_t selection_drag_start_ = -1;
 
     float text_x_offset_ = 0;
@@ -43,17 +58,16 @@ protected:
     String info_text_;
     String text_;
 
-public:
+  public:
     explicit TextField();
-
     ~TextField() override;
 
-
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
-
     void drawCursor(GraphicContext& gc, float x) const;
 
     void onFocusChanged(bool focused) override;
+    void layoutSizing() override;
+    auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
     [[nodiscard]] virtual auto beamWidth() const -> float {
         return beam_width_;
@@ -64,7 +78,7 @@ public:
     }
 
     [[nodiscard]] virtual auto clampedCursorIndex() const -> int32_t {
-        return std::clamp<int32_t>(cursor_index_, 0, text_.length());
+        return std::clamp<int32_t>(cursor_index_, 0, textLength());
     }
 
     [[nodiscard]] virtual auto selectionBegin() const -> int32_t {
@@ -76,7 +90,7 @@ public:
     }
 
     [[nodiscard]] virtual auto selectionLength() const -> int32_t {
-        return hasSelection() ? selection_end_ - selection_begin_ + 1 : 0;
+        return hasSelection() ? selection_end_ - selection_begin_ : 0;
     }
 
     [[nodiscard]] virtual auto selectionDragStart() const -> int32_t {
@@ -91,38 +105,26 @@ public:
         return pass_word_mode_;
     }
 
+    [[nodiscard]] auto text() const noexcept -> const String& {
+        return text_;
+    }
+
     void setText(const char* text);
-    auto textLength() -> int32_t;
+    [[nodiscard]] auto textLength() const -> int32_t;
 
     void setEnabled(bool enabled) override;
-
     void setNumberMode(bool mode) override;
-
     void stepNumber(bool use_big_step, bool negative);
 
     virtual void setBeamWidth(float beam_width) {
-        beam_width_ = beam_width;
+        beam_width_ = std::max(0.0f, beam_width);
         invalidate();
     }
 
-    virtual void setCursorIndex(int32_t cursor_index) {
-        cursor_index_ = cursor_index;
-        invalidate();
-    }
-
-    virtual void setSelectionBegin(int32_t selection_begin) {
-        selection_begin_ = selection_begin;
-        invalidate();;
-    }
-
-    virtual void setSelectionEnd(int32_t selection_end) {
-        selection_end_ = selection_end;
-        invalidate();
-    }
-
-    virtual void setSelectionDragStart(int32_t selection_drag_start) {
-        selection_drag_start_ = selection_drag_start;
-    }
+    virtual void setCursorIndex(int32_t cursor_index);
+    virtual void setSelectionBegin(int32_t selection_begin);
+    virtual void setSelectionEnd(int32_t selection_end);
+    virtual void setSelectionDragStart(int32_t selection_drag_start);
 
     virtual auto setSelection(int32_t begin, int32_t end) -> bool;
 
@@ -131,7 +133,6 @@ public:
     }
 
     virtual auto setCursor(int32_t cursor_index, bool selection_mode) -> bool;
-
     virtual auto moveCursor(int32_t offset, bool shift_pressed) -> bool;
 
     virtual auto setCursorToEnd() -> bool {
@@ -143,7 +144,6 @@ public:
     }
 
     virtual auto selectWordAtCursor() -> bool;
-
     virtual auto removeSelection() -> bool;
 
     [[nodiscard]] virtual auto hasSelection() const -> bool {
@@ -151,29 +151,18 @@ public:
     }
 
     virtual auto removeCharAheadOfCursor() -> bool;
-
+    virtual auto removeCharAfterCursor() -> bool;
     virtual auto removeSelectedText() -> bool;
 
     void insertText(const char* text);
-
     virtual void updateEdit();
-
 
     static void setReceiverComponent(Component* receiver) {
         (void)receiver;
-        /* TODO: Implement!
-        receiver_component_ = receiver;
-        if (receiver_component_) {
-            receiver_component_->setTextField(this);
-        }
-        */
+        // TODO: Implement receiver forwarding when the receiving API exists.
     }
 
-
-    void setFractionalDigits(int32_t fractional_digits) {
-        fractional_digits_ =
-            std::clamp<int32_t>(fractional_digits, 0, FixValue::kDecimalPrecision);
-    }
+    void setFractionalDigits(int32_t fractional_digits);
 
     [[nodiscard]] auto value() const -> FixValue {
         return value_;
@@ -191,46 +180,40 @@ public:
         return value_.asDouble();
     }
 
-    auto setValue(const FixValue& value) -> bool {
-        bool result = value_.set(value, min_, max_, fractional_digits_);
-        setText(value_.toString().c_str());
-        invalidate();
-        return result;
+    [[nodiscard]] auto minimum() const -> FixValue {
+        return min_;
     }
+
+    [[nodiscard]] auto maximum() const -> FixValue {
+        return max_;
+    }
+
+    [[nodiscard]] auto step() const -> FixValue {
+        return step_;
+    }
+
+    [[nodiscard]] auto bigStep() const -> FixValue {
+        return big_step_;
+    }
+
+    [[nodiscard]] auto fractionalDigits() const -> int32_t {
+        return fractional_digits_;
+    }
+
+    // Returns true when the stored numeric value changed. The display text is
+    // normalized even when the numeric value itself was already current.
+    auto setValue(const FixValue& value) -> bool;
 
     auto setValueInt(int32_t value) -> bool {
         return setValue(FixValue(value));
     }
 
-    void setValueRange(const FixValue& min, const FixValue& max) {
-        setNumberMode(true);
-        min_ = min;
-        max_ = max;
-    }
+    void setValueRange(const FixValue& min, const FixValue& max);
+    virtual void setValueRangeInt32(int32_t min, int32_t max);
+    virtual void setValueRangeReal64(double min, double max);
 
-    virtual void setValueRangeInt32(int32_t min, int32_t max) {
-        setNumberMode(true);
-        min_.setInt64(min);
-        max_.setInt64(max);
-    }
-
-    virtual void setValueRangeReal64(double min, double max) {
-        setNumberMode(true);
-        min_.setDouble(min);
-        max_.setDouble(max);
-    }
-
-    virtual void setStep(FixValue step, FixValue big_step) {
-        setNumberMode(true);
-        step_ = step;
-        big_step_ = big_step;
-    }
-
-    virtual void setStepReal64(double step, double big_step) {
-        setNumberMode(true);
-        step_.setDouble(step);
-        big_step_.setDouble(big_step);
-    }
+    virtual void setStep(FixValue step, FixValue big_step);
+    virtual void setStepReal64(double step, double big_step);
 
     void setStepFlipMode(bool step_flip_mode) {
         step_flip_mode_ = step_flip_mode;
@@ -249,40 +232,52 @@ public:
         setPasswordMode(false);
     }
 
-
     void setInfoText(const char* text) {
         info_text_ = text;
-        invalidate();
+        invalidateLayout();
     }
 
     auto handleEvent(const Event& event) -> bool override;
     auto _handleKeyDown(const Event& event) -> bool;
-    void _handleCommandShortcut(uint32_t key_char);
-    auto _handleEditingKey(
-       const Event& event,
-       KeyCode key,
-       int32_t& new_cursor_index
-    ) -> bool;
+    auto _handleCommandShortcut(uint32_t key_char) -> bool;
+    auto _handleEditingKey(const Event& event, KeyCode key, int32_t& new_cursor_index) -> bool;
     void _handleDeleteKey();
-    void _handleTextInput(const Event& event);
-    void _updateCursorAndSelection(
-        const Event& event,
-        int32_t new_cursor_index
-    );
-
-
+    auto _handleTextInput(const Event& event) -> bool;
+    void _updateCursorAndSelection(const Event& event, int32_t new_cursor_index);
 
     void becomeFirstResponder();
-
     void resignFirstResponder();
 
     auto cursorIndexAtPos(Vec2d pos) -> int32_t;
-
     void _checkSelectionAndCursor();
 
     auto copyToPasteboard() -> int32_t;
-
+    auto cutToPasteboard() -> int32_t;
     auto pasteFromPasteboard() -> int32_t;
+
+    Grain::Events::Emitter<> textChanged;
+    Grain::Events::Emitter<FixValue> valueChanged;
+
+  protected:
+    // Production forwards these to App::instance(). They are virtual so tests
+    // can provide a deterministic clipboard without changing the global App.
+    virtual auto readClipboard() const -> std::optional<std::string>;
+    virtual auto writeClipboard(std::string_view text) -> bool;
+
+    void onInteractionCancelled() override;
+
+  private:
+    auto insertTextInternal(std::string_view text) -> int32_t;
+    void clearSelectionState();
+    void invalidateTextLayout();
+    void notifyTextChanged();
+
+    std::unique_ptr<Font> font_;
+    std::unique_ptr<TextLayout> text_layout_;
+    String layout_text_;
+    Rectd layout_bounds_{};
+    bool mouse_selecting_ = false;
+    bool text_offset_dirty_ = true;
 };
 
-} // End of namespace Grain
+} // namespace Grain

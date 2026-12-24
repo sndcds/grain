@@ -1,179 +1,332 @@
-#include <grain/String/Character.hpp>
-#include <grain/Text/TextLayout.hpp>
 #include <grain/UI/TextField.hpp>
+
+#include <grain/Platform/App.hpp>
+#include <grain/Text/Font.hpp>
+#include <grain/Text/TextLayout.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <string>
+#include <utility>
 
 namespace Grain {
 
-TextField::TextField() : Component() {
-    can_get_focus_ = true;
+namespace {
+
+constexpr double kHorizontalPadding = 10.0;
+constexpr double kVerticalPadding = 3.0;
+
+auto clampedLength(const String& text) -> int32_t {
+    const auto length = text.length();
+    constexpr auto maximum = static_cast<String::size_type>(std::numeric_limits<int32_t>::max());
+    return length > maximum ? std::numeric_limits<int32_t>::max() : static_cast<int32_t>(length);
+}
+
+auto sanitizeSingleLine(std::string_view input) -> std::optional<std::string> {
+    std::string result;
+    result.reserve(input.size());
+
+    bool line_break_pending = false;
+
+    for (const unsigned char character : input) {
+        if (character == '\r' || character == '\n' || character == '\t') {
+            line_break_pending = true;
+            continue;
+        }
+
+        if (character < 0x20 || character == 0x7F) {
+            continue;
+        }
+
+        if (line_break_pending) {
+            if (!result.empty() && result.back() != ' ') {
+                result.push_back(' ');
+            }
+
+            line_break_pending = false;
+
+            if (character == ' ') {
+                continue;
+            }
+        }
+
+        result.push_back(static_cast<char>(character));
+    }
+
+    const String validated(result);
+    if (!validated.isValidUtf8()) {
+        return std::nullopt;
+    }
+
+    return result;
+}
+
+auto isNumericPartialInput(std::string_view text) -> bool {
+    std::size_t index = 0;
+
+    if (index < text.size() && (text[index] == '+' || text[index] == '-')) {
+        ++index;
+    }
+
+    bool has_decimal_point = false;
+
+    for (; index < text.size(); ++index) {
+        const char character = text[index];
+
+        if (character >= '0' && character <= '9') {
+            continue;
+        }
+
+        if (character == '.' && !has_decimal_point) {
+            has_decimal_point = true;
+            continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+auto hasCommandModifier(const Event& event) -> bool {
+    return event.hasKeyModifier(KeyModifiers::Command) || event.hasKeyModifier(KeyModifiers::Super);
+}
+
+auto hasShortcutModifier(const Event& event) -> bool {
+    return hasCommandModifier(event) || event.hasKeyModifier(KeyModifiers::Control);
+}
+
+auto isWordSeparator(char32_t character) -> bool {
+    return character == U' ' || character == U'\t' || character == U'\r' || character == U'\n';
+}
+
+auto contentRectForBounds(const Rectd& bounds) -> Rectd {
+    Rectd result = bounds;
+    result.x += kHorizontalPadding;
+    result.y += kVerticalPadding;
+    result.width = std::max(0.0, result.width - 2.0 * kHorizontalPadding);
+    result.height = std::max(0.0, result.height - 2.0 * kVerticalPadding);
+    return result;
+}
+
+using WideInt = __int128;
+
+auto fromWide(WideInt value) -> FixValue {
+    value = std::clamp<WideInt>(value, FixValue::kMinRaw, FixValue::kMaxRaw);
+    return FixValue::fromRaw(static_cast<FixValue::RawType>(value));
+}
+
+auto addSaturated(FixValue lhs, FixValue rhs) -> FixValue {
+    return fromWide(static_cast<WideInt>(lhs.raw()) + static_cast<WideInt>(rhs.raw()));
+}
+
+auto applyRange(FixValue value, FixValue minimum, FixValue maximum, bool flip) -> FixValue {
+    WideInt raw = value.raw();
+    WideInt min_raw = minimum.raw();
+    WideInt max_raw = maximum.raw();
+
+    if (max_raw < min_raw) {
+        std::swap(min_raw, max_raw);
+    }
+
+    if (flip) {
+        if (raw > max_raw) {
+            raw = min_raw + (raw - max_raw);
+        } else if (raw < min_raw) {
+            raw = max_raw - (min_raw - raw);
+        }
+    }
+
+    raw = std::clamp(raw, min_raw, max_raw);
+    return fromWide(raw);
+}
+
+} // namespace
+
+TextField::TextField() : font_(std::make_unique<Font>("SFPro-Regular", 15.0f)) {
     text_alignment_ = Alignment::Left;
     editable_ = true;
     number_mode_ = false;
-
     text_ = "Hello World!";
-    // setMouseCursor(App::MouseCursor::IBeam); TODO: !!!!
-
     setCanGetFocus(true);
 }
 
-TextField::~TextField() {}
+TextField::~TextField() = default;
+
+void TextField::layoutSizing() {
+    double text_width = 0.0;
+    double text_height = 15.0;
+
+    if (font_ != nullptr) {
+        const char* measured_text = text_.empty() ? info_text_.c_str() : text_.c_str();
+        text_width = font_->textDimension(measured_text).width;
+        text_height = font_->lineHeight();
+    }
+
+    layout_result_.intrinsic_size = {text_width + 2.0 * kHorizontalPadding,
+                                     text_height + 2.0 * kVerticalPadding};
+}
+
+auto TextField::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
+    auto& result = Component::layoutPositioning(bounds);
+
+    if (layout_bounds_ != bounds) {
+        invalidateTextLayout();
+        layout_bounds_ = bounds;
+        content_rect_ = contentRectForBounds(bounds);
+    }
+
+    return result;
+}
 
 void TextField::draw(GraphicContext& gc, const Rectd& dirty_rect) {
-    const auto bounds = layout_result_.bounds;
-    static Font* font;
-    if (font == nullptr) {
-        font = new Grain::Font("SFPro-Regular", 15.0f);
-    }
+    (void)dirty_rect;
 
     _checkSelectionAndCursor();
 
-    content_rect_ = bounds;
+    const Rectd bounds = layout_result_.bounds;
+    content_rect_ = contentRectForBounds(bounds);
 
-    const double padding_left = 10.0;
-    const double padding_right = 10.0;
-
-    const Color background_color = {1, 1, 1, 1};
-    Color text_color = {0, 0, 0, 1};
-    const Color selection_color = {1, 0, 0, 1};
-    const Color selection_background_color = {1, 0, 0, 0.2};
-
-    const bool enabled = enabled_;
-    const bool focused = focused_;
-
-    if (!enabled) {
-        // text_color.setBlend(background_color, 0.5f);
-    }
-
-    gc.setFillColor(background_color);
+    gc.setFillColor(enabled_ ? Color{1.0f, 1.0f, 1.0f, 1.0f} : Color{0.92f, 0.92f, 0.92f, 1.0f});
     gc.fillRect(bounds);
 
-    const int32_t text_length = textLength();
+    const Color text_color =
+        enabled_ ? Color{0.0f, 0.0f, 0.0f, 1.0f} : Color{0.45f, 0.45f, 0.45f, 1.0f};
+    const int32_t length = textLength();
 
-    if (text_length > 0) {
-        auto layout = gc.createTextLayout(text_, font);
+    if (length > 0 && font_ != nullptr) {
+        text_layout_ = gc.createTextLayout(text_, *font_);
+        layout_text_ = text_;
+        layout_bounds_ = bounds;
 
-        if (layout) {
+        if (text_layout_ != nullptr) {
+            const auto& layout = *text_layout_;
             const double content_width = content_rect_.width;
-            const double text_width = layout->width();
+            const double text_width = layout.width();
 
-            text_min_x_offset_ = static_cast<float>(std::min(0.0, content_width - text_width));
+            const double minimum_offset = std::min(0.0, content_width - text_width);
+            double alignment_offset = 0.0;
 
-            text_max_x_offset_ = text_alignment_ == Alignment::Right
-                                     ? std::max(0.0, content_width - text_width)
-                                     : 0.0;
+            if (text_width <= content_width) {
+                if (text_alignment_ == Alignment::Center) {
+                    alignment_offset = (content_width - text_width) * 0.5;
+                } else if (text_alignment_ == Alignment::Right) {
+                    alignment_offset = content_width - text_width;
+                }
+            } else if (text_alignment_ == Alignment::Center) {
+                alignment_offset = (content_width - text_width) * 0.5;
+            }
+
+            const double maximum_offset = std::max(0.0, alignment_offset);
+            text_min_x_offset_ = static_cast<float>(minimum_offset);
+            text_max_x_offset_ = static_cast<float>(maximum_offset);
+
+            if (text_offset_dirty_) {
+                text_x_offset_ = static_cast<float>(alignment_offset);
+                text_offset_dirty_ = false;
+            }
 
             text_x_offset_ = std::clamp(text_x_offset_, text_min_x_offset_, text_max_x_offset_);
 
-            const double text_y = bounds.centerY() - (layout->ascent() - layout->descent()) / 2.0;
-
-            const double cursor_offset = layout->offsetForIndex(cursor_index_);
-
-            double text_x = content_rect_.x + text_x_offset_;
-
+            double offset = text_x_offset_;
+            double text_x = content_rect_.x + offset;
+            const double text_y =
+                content_rect_.centerY() - (layout.ascent() - layout.descent()) * 0.5;
+            const double cursor_offset = layout.offsetForIndex(clampedCursorIndex());
             double cursor_x = text_x + cursor_offset;
 
             if (cursor_must_be_visible_) {
-                float adjustment = 0.0f;
-
-                if (cursor_x < content_rect_.x + padding_left) {
-                    adjustment = content_rect_.x + padding_left - cursor_x;
-                } else if (cursor_x > content_rect_.right() - padding_right) {
-                    adjustment = content_rect_.right() - padding_right - cursor_x;
+                if (cursor_x < content_rect_.x) {
+                    offset += content_rect_.x - cursor_x;
+                } else if (cursor_x > content_rect_.right()) {
+                    offset -= cursor_x - content_rect_.right();
                 }
 
-                text_x_offset_ =
-                    std::clamp(text_x_offset_ + adjustment, text_min_x_offset_, text_max_x_offset_);
-
-                text_x = content_rect_.x + text_x_offset_;
+                offset = std::clamp(offset, minimum_offset, maximum_offset);
+                text_x_offset_ = static_cast<float>(offset);
+                text_x = content_rect_.x + offset;
                 cursor_x = text_x + cursor_offset;
             }
 
-            // Keep the cursor and text offset consistent after clamping.
-            text_x_offset_ = std::clamp(text_x_offset_, text_min_x_offset_, text_max_x_offset_);
+            cursor_must_be_visible_ = false;
 
-            text_x = content_rect_.x + text_x_offset_;
-            cursor_x = text_x + cursor_offset;
-
-            // Draw selection background.
-            if (selection_begin_ >= 0 && selection_end_ > selection_begin_) {
-                const double offset1 = layout->offsetForIndex(selection_begin_);
-
-                const double offset2 = layout->offsetForIndex(selection_end_);
-
-                const double x1 = std::clamp(text_x + std::min(offset1, offset2), content_rect_.x,
-                                             content_rect_.right());
-
-                const double x2 = std::clamp(text_x + std::max(offset1, offset2), content_rect_.x,
-                                             content_rect_.right());
+            if (hasSelection()) {
+                const double begin_offset = layout.offsetForIndex(selection_begin_);
+                const double end_offset = layout.offsetForIndex(selection_end_);
+                const double x1 = std::clamp(text_x + std::min(begin_offset, end_offset),
+                                             content_rect_.x, content_rect_.right());
+                const double x2 = std::clamp(text_x + std::max(begin_offset, end_offset),
+                                             content_rect_.x, content_rect_.right());
 
                 if (x2 > x1) {
-                    Rectd selection_rect = content_rect_;
-                    selection_rect.x = x1;
-                    selection_rect.width = x2 - x1;
-
-                    gc.setFillColor(selection_background_color);
-                    gc.fillRect(selection_rect);
+                    gc.setFillColor({0.25f, 0.45f, 1.0f, 0.25f});
+                    gc.fillRect({x1, content_rect_.y, x2 - x1, content_rect_.height});
                 }
             }
 
-            // Draw text clipped to the content rectangle.
             gc.save();
             gc.clip(content_rect_);
+            gc.drawTextLayout(layout, {text_x, text_y}, text_color);
 
-            gc.drawTextLayout(*layout, {text_x, text_y}, text_color);
+            if (focused_ && hasSelection()) {
+                gc.drawTextLayoutRange(layout, {text_x, text_y}, selection_begin_, selection_end_,
+                                       {1.0f, 1.0f, 1.0f, 1.0f});
+            }
 
-            // Redraw the selected range using the selection text color.
-            if (focused && selection_begin_ >= 0 && selection_end_ > selection_begin_) {
-                gc.drawTextLayoutRange(*layout, {text_x, text_y}, selection_begin_, selection_end_,
-                                       selection_color);
+            if (enabled_ && focused_) {
+                drawCursor(gc, static_cast<float>(cursor_x));
             }
 
             gc.restore();
-
-            // Draw cursor after text and selection.
-            if (enabled && focused) {
-                drawCursor(gc, static_cast<float>(cursor_x));
-            }
         }
     } else {
-        if (enabled && focused) {
-            const double x = text_alignment_ == Alignment::Right
-                                 ? content_rect_.right() - padding_right
-                                 : content_rect_.x + padding_left;
+        if (enabled_ && focused_) {
+            double x = content_rect_.x;
+
+            if (text_alignment_ == Alignment::Right) {
+                x = content_rect_.right();
+            } else if (text_alignment_ == Alignment::Center) {
+                x = content_rect_.centerX();
+            }
 
             drawCursor(gc, static_cast<float>(x));
         }
+
+        cursor_must_be_visible_ = false;
     }
 
-    // Draw placeholder when the field is empty.
-    if (text_length < 1) {
+    if (length == 0 && !info_text_.empty() && font_ != nullptr) {
         const Alignment alignment =
-            text_alignment_ == Alignment::Right ? Alignment::Right : Alignment::Left;
-
-        const Color info_color = {0, 1, 0, 1};
-
-        gc.drawTextInRect(info_text_, bounds, alignment, font, info_color);
-    }
-
-    if (focused) {
-        gc.setFillColor({1, 0, 0, 1});
-        // gc.fillFrame(boundsRect(), 2);
+            text_alignment_ == Alignment::Right
+                ? Alignment::Right
+                : (text_alignment_ == Alignment::Center ? Alignment::Center : Alignment::Left);
+        gc.drawTextInRect(info_text_, content_rect_, alignment, font_.get(),
+                          {0.45f, 0.45f, 0.45f, 1.0f});
     }
 }
 
 void TextField::drawCursor(GraphicContext& gc, float x) const {
-    Rectd rect = layout_result_.bounds;
-    rect.x = x - 1.0;
-    rect.width = 2.0;
+    if (beam_width_ <= 0.0f) {
+        return;
+    }
 
-    const Color color = {0, 0, 1, 1};
+    Rectd cursor = content_rect_.isValid() ? content_rect_ : layout_result_.bounds;
+    cursor.x = x - beam_width_ * 0.5f;
+    cursor.width = beam_width_;
 
-    gc.setFillColor(color);
-    gc.fillRect(rect);
+    gc.save();
+
+    if (content_rect_.isValid()) {
+        gc.clip(content_rect_);
+    }
+
+    gc.setFillColor({0.1f, 0.35f, 1.0f, 1.0f});
+    gc.fillRect(cursor);
+    gc.restore();
 }
 
 void TextField::onFocusChanged(bool focused) {
-
     if (focused) {
         becomeFirstResponder();
     } else {
@@ -182,12 +335,23 @@ void TextField::onFocusChanged(bool focused) {
 }
 
 void TextField::setText(const char* text) {
-    text_ = text;
-    invalidate();
+    const auto sanitized =
+        sanitizeSingleLine(text != nullptr ? std::string_view(text) : std::string_view{});
+    if (!sanitized.has_value() || text_.view() == *sanitized) {
+        return;
+    }
+
+    text_.assign(*sanitized);
+    cursor_index_ = std::clamp(cursor_index_, 0, textLength());
+    clearSelectionState();
+    mouse_selecting_ = false;
+    invalidateTextLayout();
+    invalidateLayout();
+    textChanged.emit();
 }
 
-int32_t TextField::textLength() {
-    return static_cast<int32_t>(text_.length());
+auto TextField::textLength() const -> int32_t {
+    return clampedLength(text_);
 }
 
 void TextField::setEnabled(bool enabled) {
@@ -195,361 +359,590 @@ void TextField::setEnabled(bool enabled) {
         return;
     }
 
-    enabled_ = enabled;
-    cursor_index_ = 0;
-    invalidate();
-}
+    Component::setEnabled(enabled);
 
-void TextField::setNumberMode(bool mode) {
-    if (mode == number_mode_) {
-        return;
-    }
-
-    number_mode_ = mode;
-    if (number_mode_) {
-        value_ = 0;
-        text_alignment_ = Alignment::Right;
+    if (!enabled_) {
+        mouse_selecting_ = false;
+        cursor_index_ = 0;
+        clearSelectionState();
         invalidate();
     }
 }
 
-void TextField::stepNumber(bool use_big_step, bool negative) {
-    FixValue step = use_big_step ? big_step_ : step_;
-
-    if (negative) {
-        step = -step;
+void TextField::setNumberMode(bool mode) {
+    if (number_mode_ == mode) {
+        return;
     }
 
-    bool value_changed = false;
+    number_mode_ = mode;
+    text_alignment_ = mode ? Alignment::Right : Alignment::Left;
+    text_offset_dirty_ = true;
 
-    FixValue new_value = value_;
-    new_value += step;
-
-    std::string step_string = step_.toString(FixValue::kDecimalPrecision);
-
-    if (step_flip_mode_) {
-        new_value.flip(min_, max_);
-    } else {
-        new_value.clamp(min_, max_);
+    if (number_mode_) {
+        updateEdit();
     }
 
-    value_changed = new_value != value_;
-    setValue(new_value);
-    setCursorToEnd();
+    invalidateLayout();
+}
 
-    // TODO: implement!
-    // Update receiver (if one is connected) and fire action
-    if (value_changed) {
-        // fireAction(ActionType::None, nullptr);
+void TextField::setFractionalDigits(int32_t fractional_digits) {
+    const int32_t clamped = std::clamp<int32_t>(fractional_digits, 0, FixValue::kDecimalPrecision);
+
+    if (fractional_digits_ == clamped) {
+        return;
+    }
+
+    fractional_digits_ = clamped;
+
+    if (number_mode_) {
+        setValue(value_);
     }
 }
 
-bool TextField::setSelection(int32_t begin, int32_t end) {
-    bool changed = false;
-    int32_t max = textLength();
+auto TextField::setValue(const FixValue& value) -> bool {
+    FixValue normalized = value;
+    normalized.clamp(min_, max_);
+    normalized.setPrecision(fractional_digits_);
+    normalized.clamp(min_, max_);
+
+    const bool value_changed = normalized != value_;
+    // toString() trims trailing zeros but retains enough precision to show a
+    // clamped range boundary exactly, even if it is finer than fractional_digits_.
+    const std::string normalized_text = normalized.toString();
+    const bool text_changed = text_.view() != normalized_text;
+
+    value_changed_ = value_changed;
+
+    if (!value_changed && !text_changed) {
+        return false;
+    }
+
+    value_ = normalized;
+
+    if (text_changed) {
+        text_.assign(normalized_text);
+        invalidateTextLayout();
+    }
+
+    cursor_index_ = textLength();
+    clearSelectionState();
+    mouse_selecting_ = false;
+    invalidateLayout();
+
+    if (value_changed) {
+        valueChanged.emit(value_);
+    }
+
+    if (text_changed) {
+        textChanged.emit();
+    }
+
+    return value_changed;
+}
+
+void TextField::setValueRange(const FixValue& min, const FixValue& max) {
+    min_ = min;
+    max_ = max;
+
+    if (max_ < min_) {
+        std::swap(min_, max_);
+    }
+
+    setNumberMode(true);
+    setValue(value_);
+}
+
+void TextField::setValueRangeInt32(int32_t min, int32_t max) {
+    setValueRange(FixValue(min), FixValue(max));
+}
+
+void TextField::setValueRangeReal64(double min, double max) {
+    FixValue minimum;
+    FixValue maximum;
+
+    if (!minimum.setDouble(min) || !maximum.setDouble(max)) {
+        return;
+    }
+
+    setValueRange(minimum, maximum);
+}
+
+void TextField::setStep(FixValue step, FixValue big_step) {
+    step_ = step.abs();
+    big_step_ = big_step.abs();
+    setNumberMode(true);
+}
+
+void TextField::setStepReal64(double step, double big_step) {
+    FixValue normal_step;
+    FixValue large_step;
+
+    if (!normal_step.setDouble(step) || !large_step.setDouble(big_step)) {
+        return;
+    }
+
+    setStep(normal_step, large_step);
+}
+
+void TextField::stepNumber(bool use_big_step, bool negative) {
+    if (!number_mode_ || !enabled_) {
+        return;
+    }
+
+    // Honour text that is currently being edited before applying a step.
+    updateEdit();
+
+    FixValue delta = use_big_step ? big_step_ : step_;
+    if (negative) {
+        delta = -delta;
+    }
+
+    const FixValue new_value = applyRange(addSaturated(value_, delta), min_, max_, step_flip_mode_);
+
+    setValue(new_value);
+}
+
+void TextField::clearSelectionState() {
+    selection_begin_ = -1;
+    selection_end_ = -1;
+    selection_drag_start_ = -1;
+}
+
+auto TextField::setSelection(int32_t begin, int32_t end) -> bool {
+    if (begin < 0 || end < 0) {
+        return removeSelection();
+    }
+
+    const int32_t old_cursor = cursor_index_;
+    const int32_t old_begin = selection_begin_;
+    const int32_t old_end = selection_end_;
+    const int32_t old_anchor = selection_drag_start_;
+    const int32_t length = textLength();
+
+    begin = std::clamp(begin, 0, length);
+    end = std::clamp(end, 0, length);
 
     if (end < begin) {
         std::swap(begin, end);
     }
 
-    begin = std::clamp<int32_t>(begin, 0, max);
-    end = std::clamp<int32_t>(end, 0, max);
-
-    if (begin != selection_begin_ || end != selection_end_) {
+    if (begin == end) {
+        clearSelectionState();
+        cursor_index_ = begin;
+    } else {
         selection_begin_ = begin;
         selection_end_ = end;
-        changed = true;
+        selection_drag_start_ = begin;
+        cursor_index_ = end;
     }
 
-    if (cursor_index_ != end) {
-        cursor_index_ = end;
-        changed = true;
-    }
+    const bool changed = cursor_index_ != old_cursor || selection_begin_ != old_begin ||
+                         selection_end_ != old_end || selection_drag_start_ != old_anchor;
 
     if (changed) {
-        _checkSelectionAndCursor();
         invalidate();
     }
 
     return changed;
 }
 
-bool TextField::setCursor(int32_t cursor_index, bool selection_mode) {
+void TextField::setSelectionBegin(int32_t selection_begin) {
+    if (selection_begin < 0) {
+        removeSelection();
+        return;
+    }
+
+    if (hasSelection()) {
+        setSelection(std::min(selection_begin, selection_end_), selection_end_);
+    } else {
+        setCursor(selection_begin);
+    }
+}
+
+void TextField::setSelectionEnd(int32_t selection_end) {
+    if (selection_end < 0) {
+        removeSelection();
+        return;
+    }
+
+    if (hasSelection()) {
+        setSelection(selection_begin_, std::max(selection_end, selection_begin_));
+    } else {
+        setCursor(selection_end);
+    }
+}
+
+void TextField::setSelectionDragStart(int32_t selection_drag_start) {
+    const int32_t clamped = std::clamp(selection_drag_start, -1, textLength());
+
+    if (selection_drag_start_ == clamped) {
+        return;
+    }
+
+    selection_drag_start_ = clamped;
+    invalidate();
+}
+
+void TextField::setCursorIndex(int32_t cursor_index) {
+    setCursor(cursor_index);
+}
+
+auto TextField::setCursor(int32_t cursor_index, bool selection_mode) -> bool {
+    cursor_index = std::clamp(cursor_index, 0, textLength());
+
+    const int32_t old_cursor = cursor_index_;
+    const int32_t old_begin = selection_begin_;
+    const int32_t old_end = selection_end_;
+    const int32_t old_anchor = selection_drag_start_;
+
     if (selection_mode) {
-        setSelection(selection_drag_start_, cursor_index);
-    } else {
-        removeSelection();
-    }
+        if (selection_drag_start_ < 0) {
+            selection_drag_start_ = cursor_index_;
+        }
 
-    cursor_index = std::clamp<int32_t>(cursor_index, 0, textLength());
-    if (cursor_index != cursor_index_) {
+        const int32_t anchor = selection_drag_start_;
         cursor_index_ = cursor_index;
-        invalidate();
-        return true;
-    }
 
-    return false;
-}
-
-bool TextField::moveCursor(int32_t offset, bool shift_pressed) {
-    int32_t new_cursor_index = std::clamp<int32_t>(cursor_index_ + offset, 0, textLength());
-
-    if (new_cursor_index != cursor_index_) {
-        if (shift_pressed) {
-            if (selection_drag_start_ < 0) {
-                selection_drag_start_ = cursor_index_;
-            }
-        }
-        setCursor(new_cursor_index, shift_pressed);
-    } else if (!shift_pressed) {
-        removeSelection();
-    }
-
-    return false;
-}
-
-bool TextField::selectWordAtCursor() {
-    bool result = false;
-
-    if (text_ != nullptr) {
-        int32_t n = textLength();
-        int32_t begin = 0;
-        int32_t end = n;
-        char c;
-
-        for (int32_t i = cursor_index_ - 1; i >= 0; i--) {
-            if (text_.isAsciiAtIndex(i, c)) {
-                if (c == ' ' || c == '\t') {
-                    begin = i + 1;
-                    break;
-                }
-            }
-        }
-
-        for (int32_t i = cursor_index_; i < n; i++) {
-            if (text_.isAsciiAtIndex(i, c)) {
-                if (c == ' ' || c == '\t') {
-                    end = i;
-                    break;
-                }
-            }
-        }
-
-        if (begin != selection_begin_ || end != selection_end_) {
-            selection_begin_ = begin;
-            selection_end_ = end;
-            cursor_index_ = end;
-            invalidate();
-            return true;
-        }
-    }
-
-    return result;
-}
-
-bool TextField::removeSelection() {
-    if (selection_begin_ >= 0) {
-        selection_begin_ = -1;
-        selection_end_ = -1;
-        selection_drag_start_ = -1;
-        invalidate();
-        return true;
-    } else {
-        return false;
-    }
-}
-
-bool TextField::removeCharAheadOfCursor() {
-    if (editable_ && cursor_index_ > 0) {
-        text_.erase(cursor_index_ - 1, 1);
-        cursor_index_--;
-
-        invalidate();
-        // textChangedAction(); TODO: Implement!
-
-        return true;
-    } else {
-        return false;
-    }
-}
-
-bool TextField::removeSelectedText() {
-    if (editable_ && hasSelection()) {
-        text_.erase(selection_begin_, selection_end_ - selection_begin_);
-        setCursor(selection_begin_);
-        selection_begin_ = -1;
-        selection_drag_start_ = -1;
-
-        invalidate();
-        // textChangedAction(); TODO: Implement!
-
-        return true;
-    } else {
-        return false;
-    }
-}
-
-void TextField::insertText(const char* text) {
-    if (editable_ && text && strlen(text) > 0) {
-        removeSelectedText();
-
-        int32_t lengthBeforeInsert = textLength();
-
-        text_.insertAtCharacterIndex(text, cursor_index_);
-
-        int32_t lengthAfterInsert = textLength();
-        cursor_index_ += (lengthAfterInsert - lengthBeforeInsert);
-
-        invalidate();
-        // textChangedAction(); TODO: Implement!
-    }
-}
-
-void TextField::updateEdit() {
-    bool value_changed = false;
-
-    if (number_mode_) {
-        FixValue new_value(text_.utf8());
-        new_value.setPrecision(fractional_digits_);
-        value_changed = new_value != value_;
-        value_.set(new_value, min_, max_, fractional_digits_);
-
-        if (value_changed) {
-            /* TODO: Implement!
-            transmit();
-            fireAction(ActionType::None, nullptr);
-            */
-        }
-    } else {
-        /* TODO: Implement!
-        transmit();
-        fireAction(ActionType::None, nullptr);
-        */
-    }
-}
-
-bool TextField::handleEvent(const Event& event) {
-    cursor_must_be_visible_ = true;
-
-    if (event.type_ == EventType::MouseButtonDown) {
-        if (event.mouse_click_count_ == 2) {
-            selectWordAtCursor();
+        if (anchor == cursor_index) {
+            selection_begin_ = -1;
+            selection_end_ = -1;
         } else {
-            int32_t new_cursor_index = cursorIndexAtPos(event.mouse_pos_);
-
-            if (event.hasKeyModifierOnly(KeyModifiers::Shift)) {
-                if (hasSelection()) {
-                    if (new_cursor_index < selection_begin_) {
-                        selection_drag_start_ = selection_end_;
-                    } else if (new_cursor_index > selection_end_) {
-                        selection_drag_start_ = selection_begin_;
-                    } else if (std::abs(new_cursor_index - selection_begin_) <
-                               std::abs(new_cursor_index - selection_end_)) {
-                        selection_drag_start_ = selection_end_;
-                    } else {
-                        selection_drag_start_ = selection_begin_;
-                    }
-                } else {
-                    selection_drag_start_ = cursor_index_;
-                }
-            } else {
-                selection_drag_start_ = new_cursor_index;
-            }
-
-            setCursor(new_cursor_index, selection_drag_start_);
+            selection_begin_ = std::min(anchor, cursor_index);
+            selection_end_ = std::max(anchor, cursor_index);
         }
 
-        return true;
+        selection_drag_start_ = anchor;
+    } else {
+        cursor_index_ = cursor_index;
+        clearSelectionState();
     }
 
-    if (event.type_ == EventType::KeyDown) {
-        return _handleKeyDown(event);
+    const bool changed = cursor_index_ != old_cursor || selection_begin_ != old_begin ||
+                         selection_end_ != old_end || selection_drag_start_ != old_anchor;
+
+    if (changed) {
+        invalidate();
     }
 
-    return false;
+    return changed;
 }
 
-/*
-    void TextField::handleMouseDrag(const Event& event) {
-        cursor_must_be_visible_ = true;
-        int32_t new_cursor_index = cursorIndexAtPos(event.mousePos());
-
-        setCursor(new_cursor_index, true);
+auto TextField::moveCursor(int32_t offset, bool shift_pressed) -> bool {
+    if (!shift_pressed && hasSelection() && offset != 0) {
+        return setCursor(offset < 0 ? selection_begin_ : selection_end_);
     }
 
+    const int64_t target = static_cast<int64_t>(cursor_index_) + offset;
+    const auto clamped = static_cast<int32_t>(std::clamp<int64_t>(target, 0, textLength()));
 
-    void TextField::handleMouseUp(const Event& event) {
-        cursor_must_be_visible_ = true;
+    return setCursor(clamped, shift_pressed);
+}
 
-        if (isDelayed()) {
-            fireAction(ActionType::None, nullptr);
-        }
+auto TextField::selectWordAtCursor() -> bool {
+    const int32_t length = textLength();
 
-        if (hit(event) && isToggleMode()) {
-            toggleSelection();
-        }
-
-        deHighlight();
+    if (length == 0) {
+        return removeSelection();
     }
 
+    const int32_t index = cursor_index_ >= length ? length - 1 : clampedCursorIndex();
+    const bool separator = isWordSeparator(text_.codePointAt(index));
 
-    void TextField::handleScrollWheel(const Event& event) {
-        cursor_must_be_visible_ = false;
-        text_x_offset_ += event.deltaX() * App::scrollWheelSpeed();
+    int32_t begin = index;
+    int32_t end = index + 1;
 
-        needsDisplay();
+    while (begin > 0 && isWordSeparator(text_.codePointAt(begin - 1)) == separator) {
+        --begin;
     }
 
-*/
-
-bool TextField::_handleKeyDown(const Event& event) {
-    cursor_must_be_visible_ = true;
-
-    int32_t new_cursor_index = -1;
-
-    if (!event.is_repeat_) {
-        if (event.hasKeyModifierOnly(KeyModifiers::Command)) {
-            _handleCommandShortcut(event.character_);
-        } else {
-            const auto key = event.key_;
-
-            if (!_handleEditingKey(event, key, new_cursor_index)) {
-                _handleTextInput(event);
-            }
-        }
+    while (end < length && isWordSeparator(text_.codePointAt(end)) == separator) {
+        ++end;
     }
 
-    _updateCursorAndSelection(event, new_cursor_index);
+    return setSelection(begin, end);
+}
 
+auto TextField::removeSelection() -> bool {
+    const bool changed = selection_begin_ >= 0 || selection_end_ >= 0 || selection_drag_start_ >= 0;
+
+    clearSelectionState();
+    mouse_selecting_ = false;
+
+    if (changed) {
+        invalidate();
+    }
+
+    return changed;
+}
+
+auto TextField::removeCharAheadOfCursor() -> bool {
+    if (!editable_) {
+        return false;
+    }
+
+    if (hasSelection()) {
+        return removeSelectedText();
+    }
+
+    if (cursor_index_ <= 0) {
+        return false;
+    }
+
+    text_.erase(static_cast<String::size_type>(cursor_index_ - 1), 1);
+    --cursor_index_;
+    clearSelectionState();
+    notifyTextChanged();
     return true;
 }
 
-void TextField::_handleCommandShortcut(uint32_t key_char) {
-    switch (key_char) {
-    case 'a':
-        selectAll();
-        break;
+auto TextField::removeCharAfterCursor() -> bool {
+    if (!editable_) {
+        return false;
+    }
 
-    case 'c':
-        copyToPasteboard();
-        break;
+    if (hasSelection()) {
+        return removeSelectedText();
+    }
 
-    case 'v':
-        pasteFromPasteboard();
-        break;
+    if (cursor_index_ >= textLength()) {
+        return false;
+    }
 
-    case 'x':
-        if (copyToPasteboard() > 0) {
-            removeSelectedText();
-        }
-        break;
+    text_.erase(static_cast<String::size_type>(cursor_index_), 1);
+    clearSelectionState();
+    notifyTextChanged();
+    return true;
+}
 
-    default:
-        break;
+auto TextField::removeSelectedText() -> bool {
+    if (!editable_ || !hasSelection()) {
+        return false;
+    }
+
+    const int32_t begin = selection_begin_;
+    text_.erase(static_cast<String::size_type>(begin),
+                static_cast<String::size_type>(selection_end_ - begin));
+
+    cursor_index_ = begin;
+    clearSelectionState();
+    notifyTextChanged();
+    return true;
+}
+
+auto TextField::insertTextInternal(std::string_view text) -> int32_t {
+    if (!editable_) {
+        return 0;
+    }
+
+    const auto sanitized = sanitizeSingleLine(text);
+    if (!sanitized.has_value() || sanitized->empty()) {
+        return 0;
+    }
+
+    _checkSelectionAndCursor();
+
+    const int32_t begin = hasSelection() ? selection_begin_ : clampedCursorIndex();
+    const int32_t end = hasSelection() ? selection_end_ : begin;
+    const String inserted(*sanitized);
+    const int32_t inserted_length = clampedLength(inserted);
+
+    String candidate = text_;
+    candidate.replace(static_cast<String::size_type>(begin),
+                      static_cast<String::size_type>(end - begin), *sanitized);
+
+    if (number_mode_ && !isNumericPartialInput(candidate.view())) {
+        return 0;
+    }
+
+    const bool changed = candidate.view() != text_.view();
+
+    if (changed) {
+        text_ = std::move(candidate);
+    }
+
+    const int64_t new_cursor = static_cast<int64_t>(begin) + inserted_length;
+    cursor_index_ = static_cast<int32_t>(std::clamp<int64_t>(new_cursor, 0, textLength()));
+
+    clearSelectionState();
+    mouse_selecting_ = false;
+
+    if (changed) {
+        notifyTextChanged();
+    } else {
+        invalidate();
+    }
+
+    return inserted_length;
+}
+
+void TextField::insertText(const char* text) {
+    if (text == nullptr) {
+        return;
+    }
+
+    static_cast<void>(insertTextInternal(text));
+}
+
+void TextField::updateEdit() {
+    if (!number_mode_) {
+        return;
+    }
+
+    if (const auto parsed = FixValue::parse(text_.view()); parsed.has_value()) {
+        setValue(*parsed);
+    } else {
+        // Invalid or incomplete input returns to the last valid value.
+        setValue(value_);
     }
 }
 
-bool TextField::_handleEditingKey(const Event& event, KeyCode key, int32_t& new_cursor_index) {
+void TextField::notifyTextChanged() {
+    invalidateTextLayout();
+    invalidateLayout();
+    textChanged.emit();
+}
+
+void TextField::invalidateTextLayout() {
+    text_layout_.reset();
+    layout_text_.clear();
+    layout_bounds_ = {};
+    text_offset_dirty_ = true;
+}
+
+auto TextField::handleEvent(const Event& event) -> bool {
+    if (!enabled_) {
+        return false;
+    }
+
+    switch (event.type_) {
+    case EventType::MouseButtonDown: {
+        if (event.mouse_button_ != MouseButton::Left) {
+            return false;
+        }
+
+        cursor_must_be_visible_ = true;
+        const int32_t index = cursorIndexAtPos(event.mouse_pos_);
+
+        if (event.mouse_click_count_ >= 3) {
+            setCursor(index);
+            selectAll();
+        } else if (event.mouse_click_count_ == 2) {
+            setCursor(index);
+            selectWordAtCursor();
+        } else if (event.hasKeyModifier(KeyModifiers::Shift)) {
+            if (selection_drag_start_ < 0) {
+                selection_drag_start_ = cursor_index_;
+            }
+            setCursor(index, true);
+        } else {
+            setCursor(index);
+            selection_drag_start_ = index;
+        }
+
+        mouse_selecting_ = true;
+        return true;
+    }
+
+    case EventType::MouseMove: {
+        if (!mouse_selecting_) {
+            return false;
+        }
+
+        cursor_must_be_visible_ = true;
+        setCursor(cursorIndexAtPos(event.mouse_pos_), true);
+        return true;
+    }
+
+    case EventType::MouseButtonUp: {
+        if (event.mouse_button_ != MouseButton::Left || !mouse_selecting_) {
+            return false;
+        }
+
+        cursor_must_be_visible_ = true;
+        setCursor(cursorIndexAtPos(event.mouse_pos_), true);
+        mouse_selecting_ = false;
+        return true;
+    }
+
+    case EventType::KeyDown:
+        return _handleKeyDown(event);
+
+    default:
+        return false;
+    }
+}
+
+auto TextField::_handleKeyDown(const Event& event) -> bool {
+    cursor_must_be_visible_ = true;
+
+    const bool shortcut = hasShortcutModifier(event) && !event.hasKeyModifier(KeyModifiers::Alt);
+
+    if (shortcut) {
+        uint32_t key_character = 0;
+
+        switch (event.key_) {
+        case KeyCode::A:
+            key_character = 'a';
+            break;
+        case KeyCode::C:
+            key_character = 'c';
+            break;
+        case KeyCode::X:
+            key_character = 'x';
+            break;
+        case KeyCode::V:
+            key_character = 'v';
+            break;
+        default:
+            break;
+        }
+
+        if (key_character != 0) {
+            return _handleCommandShortcut(key_character);
+        }
+    }
+
+    int32_t new_cursor_index = -1;
+
+    if (_handleEditingKey(event, event.key_, new_cursor_index)) {
+        _updateCursorAndSelection(event, new_cursor_index);
+        return true;
+    }
+
+    if (shortcut) {
+        return false;
+    }
+
+    return _handleTextInput(event);
+}
+
+auto TextField::_handleCommandShortcut(uint32_t key_char) -> bool {
+    if (key_char >= 'A' && key_char <= 'Z') {
+        key_char = key_char - 'A' + 'a';
+    }
+
+    switch (key_char) {
+    case 'a':
+        selectAll();
+        return true;
+    case 'c':
+        static_cast<void>(copyToPasteboard());
+        return true;
+    case 'x':
+        static_cast<void>(cutToPasteboard());
+        return true;
+    case 'v':
+        static_cast<void>(pasteFromPasteboard());
+        return true;
+    default:
+        return false;
+    }
+}
+
+auto TextField::_handleEditingKey(const Event& event, KeyCode key, int32_t& new_cursor_index)
+    -> bool {
+    const bool shift_pressed = event.hasKeyModifier(KeyModifiers::Shift);
+
     switch (key) {
     case KeyCode::Enter:
     case KeyCode::CarriageReturn:
@@ -557,29 +950,32 @@ bool TextField::_handleEditingKey(const Event& event, KeyCode key, int32_t& new_
         selectAll();
         return true;
 
+    case KeyCode::Escape:
+        if (number_mode_) {
+            setValue(value_);
+        }
+        removeSelection();
+        return true;
+
     case KeyCode::Backspace:
-        if (editable_) {
-            if (hasSelection()) {
-                removeSelectedText();
-            } else {
-                removeCharAheadOfCursor();
-            }
+        if (hasSelection()) {
+            removeSelectedText();
+        } else {
+            removeCharAheadOfCursor();
         }
         return true;
 
     case KeyCode::Delete:
-        if (editable_) {
-            if (hasSelection()) {
-                removeSelectedText();
-            } else {
-                // removeCharAfterCursor(); // TODO: Implement this method.
-            }
+        if (hasSelection()) {
+            removeSelectedText();
+        } else {
+            removeCharAfterCursor();
         }
         return true;
 
     case KeyCode::Up:
         if (number_mode_) {
-            stepNumber(event.hasKeyModifierOnly(KeyModifiers::Shift), false);
+            stepNumber(shift_pressed, false);
         } else {
             new_cursor_index = 0;
         }
@@ -587,18 +983,34 @@ bool TextField::_handleEditingKey(const Event& event, KeyCode key, int32_t& new_
 
     case KeyCode::Down:
         if (number_mode_) {
-            stepNumber(event.hasKeyModifierOnly(KeyModifiers::Shift), true);
+            stepNumber(shift_pressed, true);
         } else {
             new_cursor_index = textLength();
         }
         return true;
 
+    case KeyCode::Home:
+        new_cursor_index = 0;
+        return true;
+
+    case KeyCode::End:
+        new_cursor_index = textLength();
+        return true;
+
     case KeyCode::Left:
-        moveCursor(-1, event.hasKeyModifierOnly(KeyModifiers::Shift));
+        if (hasCommandModifier(event)) {
+            new_cursor_index = 0;
+        } else {
+            moveCursor(-1, shift_pressed);
+        }
         return true;
 
     case KeyCode::Right:
-        moveCursor(1, event.hasKeyModifierOnly(KeyModifiers::Shift));
+        if (hasCommandModifier(event)) {
+            new_cursor_index = textLength();
+        } else {
+            moveCursor(1, shift_pressed);
+        }
         return true;
 
     default:
@@ -607,35 +1019,33 @@ bool TextField::_handleEditingKey(const Event& event, KeyCode key, int32_t& new_
 }
 
 void TextField::_handleDeleteKey() {
-    if (!editable_) {
-        return;
-    }
-
     if (hasSelection()) {
         removeSelectedText();
     } else {
         removeCharAheadOfCursor();
     }
-
-    // TODO: Implement continuous-update behavior.
 }
 
-void TextField::_handleTextInput(const Event& event) {
-    if (!editable_) {
-        return;
+auto TextField::_handleTextInput(const Event& event) -> bool {
+    if (!editable_ || event.text_.empty() || hasShortcutModifier(event) ||
+        event.hasKeyModifier(KeyModifiers::Alt)) {
+        return false;
     }
 
-    const uint32_t key_char = event.character_;
+    const String input(event.text_.view());
 
-    if (number_mode_ && !isAsciiNumericLiteralCharacter(key_char)) {
-        return;
+    for (String::size_type index = 0; index < input.length(); ++index) {
+        const char32_t character = input.codePointAt(index);
+
+        if (character < 0x20 || (character >= 0x7F && character <= 0x9F) ||
+            (character >= 0xE000 && character <= 0xF8FF) ||
+            (character >= 0xF0000 && character <= 0xFFFFD) ||
+            (character >= 0x100000 && character <= 0x10FFFD)) {
+            return false;
+        }
     }
 
-    if (!editable_ || event.text_.empty()) {
-        return;
-    }
-
-    insertText(event.text_.c_str());
+    return insertTextInternal(event.text_.view()) > 0;
 }
 
 void TextField::_updateCursorAndSelection(const Event& event, int32_t new_cursor_index) {
@@ -643,117 +1053,123 @@ void TextField::_updateCursorAndSelection(const Event& event, int32_t new_cursor
         return;
     }
 
-    const bool shift_pressed = event.hasKeyModifierOnly(KeyModifiers::Shift);
-
-    if (shift_pressed) {
-        if (selectionDragStart() < 0) {
-            setSelectionDragStart(clampedCursorIndex());
-        }
-    } else {
-        setSelectionDragStart(-1);
-    }
-
-    setCursor(new_cursor_index, shift_pressed);
+    setCursor(new_cursor_index, event.hasKeyModifier(KeyModifiers::Shift));
 }
 
 void TextField::becomeFirstResponder() {
+    mouse_selecting_ = false;
     selectAll();
     invalidate();
 }
 
 void TextField::resignFirstResponder() {
     updateEdit();
+    mouse_selecting_ = false;
+    clearSelectionState();
     cursor_index_ = 0;
-    selection_begin_ = selection_end_ = -1;
-
     invalidate();
 }
 
-int32_t TextField::cursorIndexAtPos(Vec2d pos) {
-    /* TODO: Implement!
-    int32_t cursor_index = -1;
-    auto style = App::guiStyleAtIndex(style_index_);
+void TextField::onInteractionCancelled() {
+    mouse_selecting_ = false;
+    selection_drag_start_ = -1;
+    Component::onInteractionCancelled();
+}
 
-    // TODO: Eventually use font->indexForCharAtPos inside direct CoreText functions here.
-
-    if (hasText() && style) {
-        _checkSelectionAndCursor();
-
-        Rectd content_rect = content_rect_;
-
-        CFStringRef cf_str = CFStringCreateWithCString(NULL, text_->utf8(), kCFStringEncodingUTF8);
-        CFMutableAttributedStringRef cf_attr_str =
-    CFAttributedStringCreateMutable(kCFAllocatorDefault, 0);
-        CFAttributedStringReplaceString(cf_attr_str, CFRangeMake(0, 0), cf_str);
-
-        CFRange range = CFRangeMake(0, text_->length());
-        if (range.length > 0) {
-            CFAttributedStringSetAttribute(cf_attr_str, range, kCTFontAttributeName,
-    style->font()->ctFont());
-        }
-
-        CTLineRef line = CTLineCreateWithAttributedString(cf_attr_str);
-        double text_x = content_rect.x_ + text_x_offset_;
-
-        double min_delta = std::numeric_limits<float>::max();
-        for (int32_t i = 0; i <= textLength(); i++) {
-            double cx = text_x + CTLineGetOffsetForStringIndex(line, i, NULL);
-            double delta = std::fabs(pos.x_ - cx);
-            if (delta < min_delta) {
-                min_delta = delta;
-                cursor_index = i;
-            }
-        }
-
-        CFRelease(cf_str);
-        CFRelease(cf_attr_str);
-        CFRelease(line);
+auto TextField::cursorIndexAtPos(Vec2d pos) -> int32_t {
+    if (text_layout_ == nullptr || layout_text_ != text_ || layout_bounds_ != bounds()) {
+        return clampedCursorIndex();
     }
-    return cursor_index;
-*/
-    return 0;
+
+    const Rectd content_rect = contentRectForBounds(bounds());
+    const double local_x = pos.x - content_rect.x - text_x_offset_;
+
+    int32_t best_index = 0;
+    double best_distance = std::numeric_limits<double>::max();
+
+    for (int32_t index = 0; index <= textLength(); ++index) {
+        const double distance = std::abs(local_x - text_layout_->offsetForIndex(index));
+
+        if (distance < best_distance) {
+            best_distance = distance;
+            best_index = index;
+        }
+    }
+
+    return best_index;
 }
 
 void TextField::_checkSelectionAndCursor() {
-    selection_begin_ = std::clamp<int32_t>(selection_begin_, 0, textLength());
-    selection_end_ = std::clamp<int32_t>(selection_end_, selection_begin_, textLength());
+    const int32_t length = textLength();
+    cursor_index_ = std::clamp(cursor_index_, 0, length);
+    selection_drag_start_ = std::clamp(selection_drag_start_, -1, length);
 
-    if (selectionLength() > 0) {
-        cursor_index_ = std::clamp<int32_t>(cursor_index_, selection_begin_, selection_end_);
-    }
-}
-
-int32_t TextField::copyToPasteboard() {
-    int32_t result = 0;
-
-    if (hasSelection()) {
-        /* TODO; Implement!
-        text_.copyToPasteboard(selection_begin_, selection_end_ - selection_begin_);
-        */
-        result = selectionLength();
+    if (selection_begin_ < 0 || selection_end_ < 0) {
+        selection_begin_ = -1;
+        selection_end_ = -1;
+        return;
     }
 
-    return result;
-}
+    selection_begin_ = std::clamp(selection_begin_, 0, length);
+    selection_end_ = std::clamp(selection_end_, 0, length);
 
-int32_t TextField::pasteFromPasteboard() {
-    int32_t result = 0;
-
-    if (hasSelection()) {
-        cursor_index_ = selection_begin_;
-        text_.erase(selection_begin_, selection_end_ - selection_begin_);
-        removeSelection();
+    if (selection_end_ <= selection_begin_) {
+        selection_begin_ = -1;
+        selection_end_ = -1;
+        return;
     }
 
-    /* TODO: Implement!
-    result = static_cast<int32_t>(text_.pasteFromPasteboard(cursor_index_));
-    */
-    cursor_index_ += result;
-
-    invalidate();
-    // textChangedAction(); TODO: Implement!
-
-    return result;
+    cursor_index_ = std::clamp(cursor_index_, selection_begin_, selection_end_);
 }
 
-} // End of namespace Grain
+auto TextField::readClipboard() const -> std::optional<std::string> {
+    return App::instance().clipboardText();
+}
+
+auto TextField::writeClipboard(std::string_view text) -> bool {
+    return App::instance().setClipboardText(text);
+}
+
+auto TextField::copyToPasteboard() -> int32_t {
+    if (!hasSelection()) {
+        return 0;
+    }
+
+    const String selected = text_.substr(static_cast<String::size_type>(selection_begin_),
+                                         static_cast<String::size_type>(selectionLength()));
+
+    if (!writeClipboard(selected.view())) {
+        return 0;
+    }
+
+    return selectionLength();
+}
+
+auto TextField::cutToPasteboard() -> int32_t {
+    if (!editable_ || !hasSelection()) {
+        return 0;
+    }
+
+    const int32_t copied = copyToPasteboard();
+
+    if (copied > 0) {
+        removeSelectedText();
+    }
+
+    return copied;
+}
+
+auto TextField::pasteFromPasteboard() -> int32_t {
+    if (!editable_) {
+        return 0;
+    }
+
+    const auto clipboard = readClipboard();
+    if (!clipboard.has_value()) {
+        return 0;
+    }
+
+    return insertTextInternal(*clipboard);
+}
+
+} // namespace Grain

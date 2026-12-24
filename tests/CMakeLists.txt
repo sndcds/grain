@@ -53,6 +53,7 @@ add_executable(
         UI/EventRoutingTests.cpp
         UI/FocusTests.cpp
         UI/RenderingTests.cpp
+        UI/TextFieldTests.cpp
         UI/TextEditorControllerTests.cpp
         UI/TextEditorInteractionTests.cpp
         Input/InputTests.cpp
