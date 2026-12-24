@@ -88,15 +88,6 @@ auto Paragraph::insertText(
     const auto current_count = graphemeCount();
     position = std::min(position, current_count);
 
-    const auto current_text = text_.utf8();
-    const GraphemeSegmenter current_segmenter{current_text};
-
-    const auto insertion_byte =
-        current_segmenter.byteOffset(position);
-
-    const auto cursor_byte =
-        insertion_byte + utf8.size();
-
     const GraphemeSegmenter inserted_segmenter{utf8};
 
     const auto inserted_count =
@@ -129,26 +120,11 @@ auto Paragraph::insertText(
 
     markChanged();
 
-    // Find the first grapheme boundary at or after the inserted
-    // text. This also handles insertion that merges with a
-    // neighbouring grapheme.
-    const auto updated_text = text_.utf8();
-    const GraphemeSegmenter updated_segmenter{updated_text};
+    const auto cursor_position = text_.insert(position, utf8);
 
-    const auto updated_count =
-        static_cast<GraphemeIndex>(updated_segmenter.count());
+    markChanged();
 
-    for (
-        GraphemeIndex index = 0;
-        index <= updated_count;
-        ++index
-    ) {
-        if (updated_segmenter.byteOffset(index) >= cursor_byte) {
-            return index;
-        }
-    }
-
-    return updated_count;
+    return static_cast<GraphemeIndex>(cursor_position);
 }
 
 void Paragraph::eraseText(

@@ -62,10 +62,10 @@ public:
     // Grapheme-based modification.
     //--------------------------------------------------------------------------
 
-    void insert(
-        std::size_t grapheme_index,
-        std::string_view utf8
-    );
+    auto insert(
+       std::size_t grapheme_index,
+       std::string_view utf8
+   ) -> std::size_t;
 
     void erase(
         std::size_t grapheme_index,

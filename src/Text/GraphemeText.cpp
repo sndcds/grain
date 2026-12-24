@@ -78,11 +78,39 @@ void GraphemeText::assign(std::string_view utf8) {
 //  Grapheme-based modification.
 //------------------------------------------------------------------------------
 
-void GraphemeText::insert(
+auto GraphemeText::insert(
     std::size_t grapheme_index,
     std::string_view utf8
-) {
-    replace(grapheme_index, 0, utf8);
+) -> std::size_t {
+    const auto current = this->utf8();
+    const GraphemeSegmenter current_segmenter{current};
+
+    grapheme_index = std::min(
+        grapheme_index,
+        current_segmenter.count()
+    );
+
+    const auto insertion_byte =
+        current_segmenter.byteOffset(grapheme_index);
+
+    const auto cursor_byte = insertion_byte + utf8.size();
+
+    auto updated = current;
+    updated.insert(insertion_byte, utf8);
+
+    const GraphemeSegmenter updated_segmenter{updated};
+
+    const auto updated_count = updated_segmenter.count();
+
+    rebuild(updated);
+
+    for (std::size_t index = 0; index <= updated_count; ++index) {
+        if (updated_segmenter.byteOffset(index) >= cursor_byte) {
+            return index;
+        }
+    }
+
+    return updated_count;
 }
 
 void GraphemeText::erase(
