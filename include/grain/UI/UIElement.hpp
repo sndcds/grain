@@ -62,6 +62,9 @@ class UIElement : public sigslot::observer_st {
 
     virtual void draw(GraphicContext& gc, const Rectd& dirty_rect) = 0;
 
+    // View draws this after the element content, using the parent's graphics state.
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const;
+
     // LayoutEngine calls sizing and preferred sizing once per element and
     // layout pass, in post-order (children before parents).
     virtual void layoutSizing() = 0;

@@ -15,7 +15,9 @@ auto labelFont() -> Font* {
 
 } // namespace
 
-Label::Label(std::string text) : text_(std::move(text)) {}
+Label::Label(std::string text) : text_(std::move(text)) {
+    setCanGetFocus(false);
+}
 
 void Label::setText(std::string text) {
     if (text_ == text) {

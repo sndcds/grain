@@ -131,7 +131,8 @@ class Component : public UIElement {
 
     Component* receiver_component_ = nullptr;
 
-    bool can_get_focus_ = false;
+    // Interactive components join the Tab chain unless they explicitly opt out.
+    bool can_get_focus_ = true;
     bool enabled_ = true;
     bool hovered_ = false;
     bool focused_ = false;

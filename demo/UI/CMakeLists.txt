@@ -24,3 +24,16 @@ target_link_libraries(
         PRIVATE
         Grain
 )
+
+# focus_demo
+
+add_executable(
+        focus_demo
+        FocusDemo.cpp
+)
+
+target_link_libraries(
+        focus_demo
+        PRIVATE
+        Grain
+)

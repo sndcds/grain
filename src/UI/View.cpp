@@ -268,6 +268,12 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
                 gc.save();
                 component->draw(gc, dirty_rect);
                 gc.restore();
+
+                // Draw the outline in the parent's state, not a state mutated by
+                // the component's custom draw implementation.
+                if (component->focused()) {
+                    component->drawFocusIndicator(gc, component->bounds());
+                }
             }
         } else if (auto* view = child->asView()) {
 
@@ -279,6 +285,10 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
                 gc.save();
                 view->draw(gc, dirty_rect);
                 gc.restore();
+
+                if (view->focused()) {
+                    view->drawFocusIndicator(gc, view->bounds());
+                }
             }
         }
     }
@@ -332,6 +342,11 @@ void View::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     // Children still use global coordinates.
     // The View's clipping region is still active.
     drawChildren(gc, clipped_dirty);
+
+    // Child Views are decorated by their parent. A root View decorates itself.
+    if (parent_ == nullptr && focused()) {
+        drawFocusIndicator(gc, view_bounds);
+    }
 
     gc.restore();
 }

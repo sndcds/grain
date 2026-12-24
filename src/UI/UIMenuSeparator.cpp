@@ -2,6 +2,10 @@
 
 namespace Grain {
 
+UIMenuSeparator::UIMenuSeparator() {
+    setCanGetFocus(false);
+}
+
 void UIMenuSeparator::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     (void)dirty_rect;
 

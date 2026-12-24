@@ -6,6 +6,8 @@ namespace Grain {
 
 class UIMenuSeparator final : public Component {
 public:
+    UIMenuSeparator();
+
     void draw(
         GraphicContext& gc,
         const Rectd& dirty_rect

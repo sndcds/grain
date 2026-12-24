@@ -1,5 +1,9 @@
 #pragma once
 
+#include <grain/Color/Color.hpp>
+
+#include <cstdint>
+#include <limits>
 #include <map>
 #include <string>
 
@@ -47,10 +51,19 @@ struct LayoutPadding {
 };
 
 
+struct FocusStyle {
+    Color color{0.10f, 0.45f, 1.0f, 1.0f};
+    double line_width = 2.0;
+    double inset = 1.0;
+};
+
 struct LayoutElementStyle {
     LayoutPadding padding;
     double child_gap = 0.0;
     LayoutSizing sizing;
+
+    // Used when the element has keyboard focus.
+    FocusStyle focus;
 };
 
 struct LayoutViewStyle {

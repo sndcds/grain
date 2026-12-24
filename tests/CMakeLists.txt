@@ -51,6 +51,7 @@ add_executable(
         UI/LayoutEngineTests.cpp
         UI/InteractionTests.cpp
         UI/EventRoutingTests.cpp
+        UI/FocusTests.cpp
         UI/RenderingTests.cpp
         UI/TextEditorControllerTests.cpp
         UI/TextEditorInteractionTests.cpp
