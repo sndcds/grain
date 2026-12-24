@@ -125,6 +125,20 @@ auto TextDocumentLayout::paragraphLayout(size_type index)
     return paragraph_layouts_[index].get();
 }
 
+auto TextDocumentLayout::layoutAllParagraphs() -> void {
+    synchronize();
+
+    for (
+        size_type index = 0;
+        index < paragraph_layouts_.size();
+        ++index
+    ) {
+        if (!paragraph_layouts_[index]) {
+            layoutParagraph(index);
+        }
+    }
+}
+
 auto TextDocumentLayout::synchronize() const -> void {
 
     const auto current_structure_revision = document_.structureRevision();

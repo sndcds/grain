@@ -159,13 +159,7 @@ auto ParagraphLayoutView::contentSize() const -> Sized {
     // Measure every paragraph before reporting the document height.
     // Drawing remains virtualized; only the height/layout data is eager.
     if (layout_ != nullptr) {
-        const auto paragraph_count = layout_->paragraphCount();
-
-        for (std::size_t index = 0;
-             index < paragraph_count;
-             ++index) {
-            layout_->paragraphLayout(index);
-        }
+        layout_->layoutAllParagraphs();
     }
 
     const auto height = layout_

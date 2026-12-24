@@ -75,6 +75,9 @@ public:
     auto paragraphLayout(size_type index)
         -> const ParagraphLayout*;
 
+    // Ensures that every paragraph has an accurate layout and height.
+    auto layoutAllParagraphs() -> void;
+
     [[nodiscard]]
     auto layoutVisibleParagraphs(
         double viewport_top,

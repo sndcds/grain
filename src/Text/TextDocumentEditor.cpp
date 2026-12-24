@@ -57,6 +57,7 @@ auto TextDocumentEditor::insertText(
         return position;
     }
 
+    /* Original!
     const TextDocument before = document_;
 
     const auto cursor_position = paragraph->insertText(
@@ -67,6 +68,15 @@ auto TextDocumentEditor::insertText(
     if (!suppress_history_) {
         history_.record(before, document_);
     }
+    */
+
+    // Temp
+    const auto cursor_position = paragraph->insertText(
+        static_cast<GraphemeIndex>(position.grapheme),
+        text
+    );
+
+    // Temp end
 
     return {
         position.paragraph,
