@@ -104,6 +104,16 @@ auto ParagraphHeightIndex::paragraphAt(
     }
 
     if (index >= heights_.size()) {
+        // y is already known to be below totalHeight().
+        // Floating-point rounding can nevertheless make the
+        // Fenwick search advance one position beyond the end.
+        // Return the last paragraph with a non-zero height.
+        for (auto i = heights_.size(); i > 0; --i) {
+            if (heights_[i - 1] > 0.0) {
+                return i - 1;
+            }
+        }
+
         return std::nullopt;
     }
 

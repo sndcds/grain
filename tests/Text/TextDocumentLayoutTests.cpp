@@ -29,7 +29,6 @@ void configureDefaultStyle(
 
 } // namespace
 
-
 TEST_CASE("TextDocumentLayout initializes estimated paragraph heights",
           "[TextDocumentLayout]") {
 
@@ -58,7 +57,6 @@ TEST_CASE("TextDocumentLayout initializes estimated paragraph heights",
     CHECK(layout.totalHeight() == 54.0);
 }
 
-
 TEST_CASE("TextDocumentLayout computes paragraph height lazily",
           "[TextDocumentLayout]") {
 
@@ -86,7 +84,6 @@ TEST_CASE("TextDocumentLayout computes paragraph height lazily",
     CHECK(layout.totalHeight() == 32.0);
 }
 
-
 TEST_CASE("TextDocumentLayout accounts for wrapped lines",
           "[TextDocumentLayout]") {
 
@@ -112,7 +109,6 @@ TEST_CASE("TextDocumentLayout accounts for wrapped lines",
 
     CHECK(layout.paragraphHeight(0) == expected_height);
 }
-
 
 TEST_CASE("TextDocumentLayout invalidates a changed paragraph",
           "[TextDocumentLayout]") {
@@ -143,7 +139,6 @@ TEST_CASE("TextDocumentLayout invalidates a changed paragraph",
 
     CHECK(layout.paragraphHeight(0) == 32.0);
 }
-
 
 TEST_CASE("TextDocumentLayout invalidates layouts after style changes",
           "[TextDocumentLayout]") {
@@ -181,7 +176,6 @@ TEST_CASE("TextDocumentLayout invalidates layouts after style changes",
     CHECK(layout.paragraphHeight(1) == 48.0);
 }
 
-
 TEST_CASE("TextDocumentLayout invalidates layouts after structural changes",
           "[TextDocumentLayout]") {
 
@@ -217,7 +211,6 @@ TEST_CASE("TextDocumentLayout invalidates layouts after structural changes",
     CHECK(layout.paragraphHeight(1) == 32.0);
 }
 
-
 TEST_CASE("TextDocumentLayout finds paragraphs by Y position",
           "[TextDocumentLayout]") {
 
@@ -243,7 +236,6 @@ TEST_CASE("TextDocumentLayout finds paragraphs by Y position",
     CHECK_FALSE(layout.paragraphAt(60.0).has_value());
 }
 
-
 TEST_CASE("TextDocumentLayout handles empty paragraphs",
           "[TextDocumentLayout]") {
 
@@ -265,7 +257,6 @@ TEST_CASE("TextDocumentLayout handles empty paragraphs",
     CHECK(layout.paragraphHeight(0) == 32.0);
 }
 
-
 TEST_CASE("TextDocumentLayout returns nullptr for invalid paragraph indices",
           "[TextDocumentLayout]") {
 
@@ -281,7 +272,6 @@ TEST_CASE("TextDocumentLayout returns nullptr for invalid paragraph indices",
     CHECK(layout.paragraphLayout(0) != nullptr);
     CHECK(layout.paragraphLayout(1) == nullptr);
 }
-
 
 TEST_CASE("TextDocumentLayout rejects invalid dimensions",
           "[TextDocumentLayout]") {
@@ -507,4 +497,36 @@ TEST_CASE("TextDocumentLayout tracks layout revisions",
     static_cast<void>(layout.paragraphCount());
 
     CHECK(layout.layoutRevision() > first_layout_revision);
+}
+
+TEST_CASE("TextDocumentLayout includes the final paragraph at document end",
+          "[TextDocumentLayout]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird");
+
+    TextDocumentLayout layout{document, 400.0, 20.0};
+
+    // Lay out all paragraphs so the total height is accurate.
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+    REQUIRE(layout.paragraphLayout(1) != nullptr);
+    REQUIRE(layout.paragraphLayout(2) != nullptr);
+
+    const auto total_height = layout.totalHeight();
+
+    // A viewport ending exactly at the document's bottom edge
+    // must still include the final paragraph.
+    const auto range = layout.layoutVisibleParagraphs(
+        total_height - 32.0,
+        32.0,
+        0.0
+    );
+
+    CHECK(range.first == 2);
+    CHECK(range.last == 3);
+
+    const auto paragraph = layout.laidOutParagraph(2);
+
+    REQUIRE(paragraph.layout != nullptr);
+    CHECK(paragraph.geometry.bottom == total_height);
 }

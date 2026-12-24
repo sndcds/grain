@@ -63,6 +63,12 @@ option(
 )
 
 option(
+        GRAIN_DEBUG_TEXT_LAYOUT
+        "Enable Text layout diagnostics"
+        OFF
+)
+
+option(
         GRAIN_WARNINGS_AS_ERRORS
         "Treat compiler warnings as errors"
         OFF
@@ -739,6 +745,16 @@ endif()
 #   Library configuration.
 #-------------------------------------------------------------------------------
 
+if(GRAIN_DEBUG_TEXT_LAYOUT)
+
+    target_compile_definitions(
+            Grain
+            PRIVATE
+            GRAIN_DEBUG_TEXT_LAYOUT
+    )
+
+endif()
+
 target_include_directories(
         Grain
         PUBLIC
@@ -751,7 +767,6 @@ target_compile_features(
         PUBLIC
         cxx_std_23
 )
-
 
 target_link_libraries(
         Grain

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <iostream>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -209,13 +210,32 @@ void ParagraphLayoutView::drawContent(
         visible_paragraphs_
     );
 
+#ifdef GRAIN_DEBUG_TEXT_LAYOUT
+    std::cerr
+        << "[ParagraphLayoutView] "
+        << "dirty_y=" << dirty_rect.y
+        << ", dirty_height=" << dirty_rect.height
+        << ", total_height=" << layout_->totalHeight();
+
+    if (visible_paragraphs_.empty()) {
+        std::cerr << ", visible=empty\n";
+    }
+    else {
+        std::cerr
+            << ", first=" << visible_paragraphs_.front().index
+            << ", last=" << visible_paragraphs_.back().index
+            << ", count=" << visible_paragraphs_.size()
+            << '\n';
+    }
+
+#endif
+
     if (
         layout_->layoutRevision() != previous_revision &&
         layout_changed_callback_
     ) {
         layout_changed_callback_();
     }
-
 
     // Normalize the selection endpoints
 

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -296,11 +297,32 @@ auto TextDocumentLayout::layoutVisibleParagraphs(
         const auto top = std::max(0.0, viewport_top - overscan);
         const auto bottom = viewport_top + viewport_height + overscan;
 
+#ifdef GRAIN_DEBUG_TEXT_LAYOUT
+        std::cerr
+            << "[TextDocumentLayout] "
+            << "top=" << top
+            << ", bottom=" << bottom
+            << ", total=" << height_index_.totalHeight()
+            << ", count=" << height_index_.paragraphCount()
+            << '\n';
+#endif
+
         if (top >= height_index_.totalHeight() || bottom <= top) {
             return {};
         }
 
         const auto first = height_index_.paragraphAt(top);
+
+#ifdef GRAIN_DEBUG_TEXT_LAYOUT
+        if (!first.has_value()) {
+            std::cerr << "[TextDocumentLayout] paragraphAt(top) = null\n";
+        }
+        else {
+            std::cerr
+                << "[TextDocumentLayout] first=" << *first
+                << '\n';
+        }
+#endif
 
         if (!first.has_value()) {
             return {};
@@ -314,6 +336,17 @@ auto TextDocumentLayout::layoutVisibleParagraphs(
         const auto last = height_index_.paragraphAt(
             std::nextafter(last_y, -std::numeric_limits<double>::infinity())
         );
+
+#ifdef GRAIN_DEBUG_TEXT_LAYOUT
+        if (!last.has_value()) {
+            std::cerr << "[TextDocumentLayout] paragraphAt(last_y) = null\n";
+        }
+        else {
+            std::cerr
+                << "[TextDocumentLayout] last=" << *last
+                << '\n';
+        }
+#endif
 
         if (!last.has_value()) {
             return {};
