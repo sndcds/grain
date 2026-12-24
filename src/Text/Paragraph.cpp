@@ -116,10 +116,6 @@ auto Paragraph::insertText(
         }
     }
 
-    text_.insert(position, utf8);
-
-    markChanged();
-
     const auto cursor_position = text_.insert(position, utf8);
 
     markChanged();
