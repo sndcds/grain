@@ -18,6 +18,7 @@ struct ParagraphLine {
     double indent = 0.0;
     double alignment_offset = 0.0;
     double justification_extra = 0.0;
+    bool ends_with_soft_hyphen = false;
 
     [[nodiscard]]
     auto end() const noexcept -> GraphemeIndex {
@@ -50,7 +51,8 @@ public:
     auto caretPosition(
         const Paragraph& paragraph,
         const Font& font,
-        GraphemeIndex grapheme
+        GraphemeIndex grapheme,
+        bool prefer_upstream = false
     ) const -> ParagraphCaretPosition;
 
 private:

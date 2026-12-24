@@ -35,15 +35,29 @@ auto lineText(
 
     const GraphemeSegmenter segmenter{utf8};
 
-    const auto byte_start = segmenter.byteOffset(start);
-    const auto byte_end = segmenter.byteOffset(
-        static_cast<std::size_t>(start) + length
+    const auto end = static_cast<GraphemeIndex>(
+        start + length
     );
 
-    return utf8.substr(
-        byte_start,
-        byte_end - byte_start
-    );
+    std::string result;
+
+    for (auto index = start; index < end; ++index) {
+        const auto byte_start = segmenter.byteOffset(index);
+        const auto byte_end = segmenter.byteOffset(index + 1);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        // Soft hyphens are invisible unless the line
+        // explicitly ends with one.
+        if (grapheme != "\xC2\xAD") {
+            result.append(grapheme);
+        }
+    }
+
+    return result;
 }
 
 auto graphemeText(
@@ -284,6 +298,12 @@ void ParagraphLayoutView::drawContent(
             true
         );
 
+        for (GraphemeIndex i = 0; i < advances.size(); ++i) {
+            if (graphemeText(*paragraph, i) == "\xC2\xAD") {
+                advances[i] = 0.0;
+            }
+        }
+
         double line_y =
             top_margin +
             data.geometry.top +
@@ -371,10 +391,11 @@ void ParagraphLayoutView::drawContent(
                 }
             }
 
-            // Draw text
+            //------------------------------------------------------------------
+            //  Draw text
+            //------------------------------------------------------------------
 
             if (!justified) {
-
                 const auto text = lineText(
                     *paragraph,
                     line.start,
@@ -388,14 +409,23 @@ void ParagraphLayoutView::drawContent(
                     foreground
                 );
 
-            } else {
+                if (line.ends_with_soft_hyphen) {
+                    gc.drawText(
+                        String{"-"},
+                        {
+                            line_x + line.width -
+                                font->glyphAdvanceWidth("-"),
+                            line_y
+                        },
+                        font,
+                        foreground
+                    );
+                }
 
+            } else {
                 double x = line_x;
 
-                for (GraphemeIndex i = line.start;
-                     i < line.end();
-                     ++i) {
-
+                for (GraphemeIndex i = line.start; i < line.end(); ++i) {
                     if (i >= advances.size()) {
                         break;
                     }
@@ -405,23 +435,34 @@ void ParagraphLayoutView::drawContent(
                         i
                     );
 
-                    gc.drawText(
-                        String{text},
-                        {x, line_y},
-                        font,
-                        foreground
-                    );
+                    // Soft hyphens are invisible unless this line breaks here.
+                    if (text != "\xC2\xAD") {
+                        gc.drawText(
+                            String{text},
+                            {x, line_y},
+                            font,
+                            foreground
+                        );
+                    }
 
                     x += advances[i];
 
                     if (isJustificationWhitespace(text)) {
                         x += line.justification_extra;
                     }
+     }
+
+                if (line.ends_with_soft_hyphen) {
+                    gc.drawText(
+                        String{"-"},
+                        {x, line_y},
+                        font,
+                        foreground
+                    );
                 }
             }
 
 			if (false) {
-
                 // Red: complete visual line.
 			    gc.setStrokeColor(line_color);
                 gc.strokeRect({
@@ -615,6 +656,12 @@ auto ParagraphLayoutView::textPositionAt(
         true
     );
 
+    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
+        if (graphemeText(*paragraph, i) == "\xC2\xAD") {
+            advances[i] = 0.0;
+        }
+    }
+
     const double line_x =
         left_margin +
         indent_left +
@@ -651,6 +698,17 @@ auto ParagraphLayoutView::textPositionAt(
         if (distance < best_distance) {
             best_distance = distance;
             best_grapheme = index + 1;
+        }
+    }
+
+    if (line.ends_with_soft_hyphen) {
+        current_x += font->glyphAdvanceWidth("-");
+
+        const double distance =
+            std::abs(target_x - current_x);
+
+        if (distance < best_distance) {
+            best_grapheme = line.end();
         }
     }
 
@@ -1056,29 +1114,12 @@ auto ParagraphLayoutView::cursorRect(
     const auto caret = paragraph_layout->caretPosition(
         *paragraph,
         *font,
-        static_cast<GraphemeIndex>(position.grapheme)
+        static_cast<GraphemeIndex>(position.grapheme),
+        affinity == TextEditorState::CursorAffinity::Upstream
     );
 
-    std::size_t line_index = caret.line_index;
-
-    // At a wrapped line boundary, Upstream affinity belongs
-    // to the end of the preceding visual line.
-    if (affinity == TextEditorState::CursorAffinity::Upstream) {
-        const auto& lines = paragraph_layout->lines();
-
-        for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
-            if (
-                lines[index].end() == position.grapheme &&
-                lines[index + 1].start == position.grapheme
-            ) {
-                line_index = index;
-                break;
-            }
-        }
-    }
-
     const auto& line =
-        paragraph_layout->lines()[line_index];
+        paragraph_layout->lines()[caret.line_index];
 
     std::vector<double> advances;
 
@@ -1087,6 +1128,12 @@ auto ParagraphLayoutView::cursorRect(
         advances,
         true
     );
+
+    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
+        if (graphemeText(*paragraph, i) == "\xC2\xAD") {
+            advances[i] = 0.0;
+        }
+    }
 
     double caret_x =
         line.indent +
@@ -1117,6 +1164,13 @@ auto ParagraphLayoutView::cursorRect(
         }
     }
 
+    if (
+        line.ends_with_soft_hyphen &&
+        position.grapheme == line.end()
+    ) {
+        caret_x += font->glyphAdvanceWidth("-");
+    }
+
     const auto geometry =
         layout_->paragraphGeometry(position.paragraph);
 
@@ -1144,7 +1198,7 @@ auto ParagraphLayoutView::cursorRect(
         top_margin +
         geometry.top +
         space_before +
-        static_cast<double>(line_index) * line_height;
+        (static_cast<double>(caret.line_index) * line_height);
 
     return {x, y, 1.0, line_height};
 }

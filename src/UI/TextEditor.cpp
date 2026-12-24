@@ -93,6 +93,23 @@ auto isShortcutKey(
            value == static_cast<char>(character - 'a' + 'A');
 }
 
+auto isSoftHyphenShortcut(const Event& event) -> bool {
+    if (
+        event.type_ != EventType::KeyDown ||
+        !event.hasKeyModifier(KeyModifiers::Shift) ||
+        !(
+            event.hasKeyModifier(KeyModifiers::Command) ||
+            event.hasKeyModifier(KeyModifiers::Super)
+        )
+    ) {
+        return false;
+    }
+
+    const auto text = event.text_.view();
+
+    return text == "-" || text == "_";
+}
+
 } // namespace
 
 TextEditor::~TextEditor() {
@@ -420,6 +437,11 @@ void TextEditor::onKeyEvent(const Event& event) {
             }
 
             setScrollPosition(scrollPosition().x, scroll_y);
+        }
+        else if (isSoftHyphenShortcut(event)) {
+            if (controller_.insertText("\xC2\xAD")) {
+                updateDocumentLayout();
+            }
         }
         else if (isPrintableTextEvent(event)) {
             if (controller_.insertText(event.text_.view())) {

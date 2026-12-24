@@ -15,6 +15,11 @@ namespace Grain::Text {
 
 namespace {
 
+[[nodiscard]]
+auto isSoftHyphen(std::string_view grapheme) -> bool {
+    return grapheme == "\xC2\xAD"; // U+00AD
+}
+
 // Returns true for whitespace where a line break is allowed after it.
 // Non-breaking spaces are deliberately excluded.
 [[nodiscard]]
@@ -66,7 +71,8 @@ auto measureLineWidth(
     const Font& font,
     const GraphemeSegmenter& segmenter,
     GraphemeIndex start,
-    GraphemeIndex end
+    GraphemeIndex end,
+    bool ends_with_soft_hyphen = false
 ) -> double {
     const auto utf8 = paragraph.text().utf8();
 
@@ -87,17 +93,29 @@ auto measureLineWidth(
         --end;
     }
 
-    if (start == end) {
-        return 0.0;
+    std::string line_text;
+
+    for (auto index = start; index < end; ++index) {
+        const auto byte_start = segmenter.byteOffset(index);
+        const auto byte_end = segmenter.byteOffset(index + 1);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (!isSoftHyphen(grapheme)) {
+            line_text.append(grapheme);
+        }
     }
 
-    const auto byte_start = segmenter.byteOffset(start);
-    const auto byte_end = segmenter.byteOffset(end);
+    if (ends_with_soft_hyphen) {
+        line_text += "-";
+    }
 
-    const std::string line_text{
-        utf8.data() + byte_start,
-        byte_end - byte_start
-    };
+    if (line_text.empty()) {
+        return 0.0;
+    }
 
     return font.textDimension(line_text.c_str()).width;
 }
@@ -255,6 +273,23 @@ ParagraphLayout::ParagraphLayout(
         );
     }
 
+    const double hyphen_width = font.glyphAdvanceWidth("-");
+
+    // Soft hyphens have no visible width unless used for a line break.
+    for (GraphemeIndex i = 0; i < grapheme_count; ++i) {
+        const auto byte_start = segmenter.byteOffset(i);
+        const auto byte_end = segmenter.byteOffset(i + 1);
+
+        const std::string_view grapheme(
+            utf8.data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (isSoftHyphen(grapheme)) {
+            advances[i] = 0.0;
+        }
+    }
+
     GraphemeIndex line_start = 0;
     GraphemeIndex index = 0;
     double line_width = 0.0;
@@ -265,6 +300,7 @@ ParagraphLayout::ParagraphLayout(
     // Last valid break opportunity.
     GraphemeIndex break_end = 0;
     double break_width = 0.0;
+    bool break_ends_with_soft_hyphen = false;
 
     // Width before the first whitespace in a trailing whitespace sequence.
     double whitespace_start_width = 0.0;
@@ -285,14 +321,18 @@ ParagraphLayout::ParagraphLayout(
         if (index > line_start &&
             line_width + advance > line_max_width) {
 
-            if (break_end > line_start) {
+            if (
+                break_end > line_start &&
+                break_width <= line_max_width
+            ) {
                 // Prefer the most recent valid break opportunity.
                 const double measured_width = measureLineWidth(
                     paragraph,
                     font,
                     segmenter,
                     line_start,
-                    break_end
+                    break_end,
+                    break_ends_with_soft_hyphen
                 );
 
                 const auto justification_extra = calculateJustificationExtra(
@@ -315,7 +355,8 @@ ParagraphLayout::ParagraphLayout(
                         measured_width,
                         line_max_width
                     ),
-                    justification_extra
+                    justification_extra,
+                    break_ends_with_soft_hyphen
                 });
 
                 line_start = break_end;
@@ -364,6 +405,7 @@ ParagraphLayout::ParagraphLayout(
             line_width = 0.0;
             break_end = line_start;
             break_width = 0.0;
+            break_ends_with_soft_hyphen = false;
             inside_whitespace = false;
 
             continue;
@@ -388,10 +430,17 @@ ParagraphLayout::ParagraphLayout(
 
             line_width += advance;
 
-            if (isBreakablePunctuation(grapheme)) {
+            if (isSoftHyphen(grapheme)) {
+                // A soft hyphen allows a break and becomes visible as '-'.
+                break_end = index + 1;
+                break_width = line_width + hyphen_width;
+                break_ends_with_soft_hyphen = true;
+            }
+            else if (isBreakablePunctuation(grapheme)) {
                 // Hyphens and slashes remain part of the preceding line.
                 break_end = index + 1;
                 break_width = line_width;
+                break_ends_with_soft_hyphen = false;
             }
         }
 
@@ -434,7 +483,8 @@ auto ParagraphLayout::lines() const noexcept
 auto ParagraphLayout::caretPosition(
     const Paragraph& paragraph,
     const Font& font,
-    GraphemeIndex grapheme
+    GraphemeIndex grapheme,
+    bool prefer_upstream
 ) const -> ParagraphCaretPosition {
 
     if (lines_.empty()) {
@@ -452,6 +502,20 @@ auto ParagraphLayout::caretPosition(
     const auto utf8 = paragraph.text().utf8();
     const GraphemeSegmenter segmenter{utf8};
 
+    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
+        const auto byte_start = segmenter.byteOffset(i);
+        const auto byte_end = segmenter.byteOffset(i + 1);
+
+        const std::string_view grapheme(
+            paragraph.text().utf8().data() + byte_start,
+            byte_end - byte_start
+        );
+
+        if (isSoftHyphen(grapheme)) {
+            advances[i] = 0.0;
+        }
+    }
+
     const auto grapheme_count =
         static_cast<GraphemeIndex>(advances.size());
 
@@ -459,10 +523,20 @@ auto ParagraphLayout::caretPosition(
 
     // Find the line containing the caret position.
     // At a line boundary, prefer the following line.
+    // Find the line containing the caret position.
     std::size_t line_index = lines_.size() - 1;
 
     for (std::size_t index = 0; index < lines_.size(); ++index) {
         const auto& line = lines_[index];
+
+        if (
+            prefer_upstream &&
+            grapheme == line.end() &&
+            index + 1 < lines_.size()
+        ) {
+            line_index = index;
+            break;
+        }
 
         if (grapheme >= line.start && grapheme < line.end()) {
             line_index = index;

@@ -372,3 +372,80 @@ TEST_CASE("ParagraphLayout calculates justification spacing", "[ParagraphLayout]
         CHECK(line.alignment_offset == 0.0);
     }
 }
+
+TEST_CASE("ParagraphLayout breaks at soft hyphens", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+
+    const double max_width =
+        font.textDimension("ab-").width;
+
+    const ParagraphLayout layout{
+        paragraph,
+        font,
+        max_width
+    };
+
+    REQUIRE(layout.lines().size() == 2);
+
+    const auto& first_line = layout.lines()[0];
+    const auto& second_line = layout.lines()[1];
+
+    CHECK(first_line.start == 0);
+    CHECK(first_line.length == 3);
+    CHECK(first_line.ends_with_soft_hyphen);
+    CHECK(std::abs(first_line.width - max_width) < 0.01);
+
+    CHECK(second_line.start == 3);
+    CHECK(second_line.length == 2);
+    CHECK_FALSE(second_line.ends_with_soft_hyphen);
+}
+
+TEST_CASE("ParagraphLayout hides unused soft hyphens", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+
+    const auto expected_width =
+        font.textDimension("abcd").width;
+
+    const ParagraphLayout layout{
+        paragraph,
+        font,
+        400.0
+    };
+
+    REQUIRE(layout.lines().size() == 1);
+
+    CHECK_FALSE(layout.lines()[0].ends_with_soft_hyphen);
+    CHECK(std::abs(
+        layout.lines()[0].width - expected_width
+    ) < 0.01);
+}
+
+TEST_CASE("ParagraphLayout rejects soft hyphen breaks that do not fit", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+
+    const double prefix_width =
+        font.textDimension("ab").width;
+
+    const double hyphenated_width =
+        font.textDimension("ab-").width;
+
+    REQUIRE(hyphenated_width > prefix_width);
+
+    // Enough room for "ab", but not for "ab-".
+    const double max_width =
+        (prefix_width + hyphenated_width) * 0.5;
+
+    const ParagraphLayout layout{
+        paragraph,
+        font,
+        max_width
+    };
+
+    REQUIRE(layout.lines().size() >= 2);
+
+    CHECK_FALSE(layout.lines()[0].ends_with_soft_hyphen);
+    CHECK(layout.lines()[0].width <= max_width);
+}
