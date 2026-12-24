@@ -152,17 +152,25 @@ class FocusDemoWindow {
                 "Tab / Shift+Tab moves focus. Labels and disabled controls are skipped.")
             .setStyle(styles_.componentStyle("label"));
 
+        root.addChild<Label>(
+                "focusOrder (lowest first): Second -> First -> Slider -> Text field -> View; "
+                "equal values retain tree order.")
+            .setStyle(styles_.componentStyle("label"));
+
         auto& button_row = root.addChild<View>();
         button_row.setStyle(styles_.viewStyle("row"));
 
         auto& first_button = button_row.addChild<Button>("First button");
         first_button.setStyle(styles_.componentStyle("button"));
+        first_button.setFocusOrder(20);
 
         auto& second_button = button_row.addChild<Button>("Second button");
         second_button.setStyle(styles_.componentStyle("button"));
+        second_button.setFocusOrder(10);
 
         auto& disabled_button = button_row.addChild<Button>("Disabled button");
         disabled_button.setStyle(styles_.componentStyle("button"));
+        disabled_button.setFocusOrder(25);
         disabled_button.setEnabled(false);
 
         auto& input_row = root.addChild<View>();
@@ -170,9 +178,11 @@ class FocusDemoWindow {
 
         auto& slider = input_row.addChild<Slider>(0.0, 100.0, 35.0);
         slider.setStyle(styles_.componentStyle("slider"));
+        slider.setFocusOrder(30);
 
         auto& text_field = input_row.addChild<TextField>();
         text_field.setStyle(styles_.componentStyle("text-field"));
+        text_field.setFocusOrder(40);
         text_field.setText("Editable text");
 
         root.addChild<Label>("Focusable View: use the arrow keys to move the dot; Home resets it.")
@@ -180,6 +190,7 @@ class FocusDemoWindow {
 
         auto& canvas = root.addChild<FocusCanvasView>();
         canvas.setStyle(styles_.viewStyle("canvas"));
+        canvas.setFocusOrder(50);
 
         root.addChild<Label>("Blue outline: Component focus   |   Orange outline: View focus")
             .setStyle(styles_.componentStyle("label"));
@@ -187,8 +198,8 @@ class FocusDemoWindow {
         window_->updateLayout();
         window_->show();
 
-        // Start with a visible example of the focus indication. Labels are
-        // passive, so the first Tab reaches the first button.
+        // Start with a visible example of the focus indication. The second
+        // button has the lowest order among the eligible elements.
         Event initial_tab;
         initial_tab.type_ = EventType::KeyDown;
         initial_tab.key_ = KeyCode::Tab;

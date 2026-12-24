@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+
 #include <grain/UI/Button.hpp>
 #include <grain/UI/Label.hpp>
 #include <grain/UI/Slider.hpp>
@@ -184,6 +186,122 @@ TEST_CASE("Focusable Views participate in depth-first Tab order", "[Focus][View]
 
     pressTab(root);
     CHECK(after.focused());
+}
+
+TEST_CASE("Focus order is a UIElement property independent of focus eligibility",
+          "[Focus][FocusOrder]") {
+    Component component;
+    View view;
+
+    CHECK(component.focusOrder() == 0);
+    CHECK(view.focusOrder() == 0);
+
+    static_assert(noexcept(component.setFocusOrder(1)));
+    static_assert(noexcept(component.focusOrder()));
+
+    component.setFocusOrder(-20);
+    view.setFocusOrder(30);
+
+    CHECK(component.focusOrder() == -20);
+    CHECK(view.focusOrder() == 30);
+
+    component.setCanGetFocus(false);
+    CHECK(component.focusOrder() == -20);
+    CHECK_FALSE(component.canGetFocus());
+}
+
+TEST_CASE("Focus order sorts stably around automatic tree-order elements",
+          "[Focus][FocusOrder][Keyboard]") {
+    View root;
+    auto& first = root.addChild<Component>();
+    auto& automatic_first = root.addChild<Component>();
+    auto& second = root.addChild<Component>();
+    auto& before = root.addChild<Component>();
+    auto& third = root.addChild<Component>();
+    auto& automatic_second = root.addChild<Component>();
+
+    first.setFocusOrder(20);
+    second.setFocusOrder(10);
+    before.setFocusOrder(-10);
+    third.setFocusOrder(20);
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 400.0, 200.0});
+    root.updateLayoutIfNeeded();
+
+    const std::array<UIElement*, 6> expected{&before, &automatic_first, &automatic_second,
+                                             &second, &first,           &third};
+
+    for (const auto* element : expected) {
+        pressTab(root);
+        CHECK(element->focused());
+    }
+
+    pressTab(root);
+    CHECK(before.focused());
+
+    for (auto it = expected.rbegin(); it != expected.rend(); ++it) {
+        pressTab(root, true);
+        CHECK((*it)->focused());
+    }
+}
+
+TEST_CASE("Focus order changes apply to the next Tab traversal", "[Focus][FocusOrder][Keyboard]") {
+    View root;
+    auto& first = root.addChild<Component>();
+    auto& second = root.addChild<Component>();
+    auto& third = root.addChild<Component>();
+
+    first.setFocusOrder(30);
+    second.setFocusOrder(10);
+    third.setFocusOrder(20);
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 300.0, 100.0});
+    root.updateLayoutIfNeeded();
+
+    pressTab(root);
+    REQUIRE(second.focused());
+
+    // The old chain was second → third → first. The new chain is
+    // third → second → first, so Tab from second must now reach first.
+    third.setFocusOrder(-10);
+    pressTab(root);
+
+    CHECK(first.focused());
+    CHECK_FALSE(second.focused());
+    CHECK_FALSE(third.focused());
+}
+
+TEST_CASE("Focus order applies root-wide to Views and Components",
+          "[Focus][FocusOrder][View][Keyboard]") {
+    View root;
+    auto& group = root.addChild<View>();
+    auto& child = group.addChild<Component>();
+    auto& after = root.addChild<Component>();
+
+    group.setCanGetFocus(true);
+    group.setFocusOrder(30);
+    child.setFocusOrder(10);
+    after.setFocusOrder(20);
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 300.0, 200.0});
+    root.updateLayoutIfNeeded();
+
+    pressTab(root);
+    CHECK(child.focused());
+    CHECK_FALSE(group.focused());
+    CHECK_FALSE(after.focused());
+
+    pressTab(root);
+    CHECK(after.focused());
+    CHECK_FALSE(child.focused());
+
+    pressTab(root);
+    CHECK(group.focused());
+    CHECK_FALSE(after.focused());
+
+    pressTab(root, true);
+    CHECK(after.focused());
+    CHECK_FALSE(group.focused());
 }
 
 #if defined(__APPLE__) && defined(__MACH__)

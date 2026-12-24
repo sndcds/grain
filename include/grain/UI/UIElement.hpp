@@ -6,6 +6,8 @@
 
 #include <sigslot/signal.hpp>
 
+#include <cstdint>
+
 namespace Grain {
 
 class Component;
@@ -49,6 +51,16 @@ class UIElement : public sigslot::observer_st {
         (void)focused;
     }
 
+    // Lower values come first in the root Tab chain. Equal values preserve tree order.
+    // Ordering is independent of canGetFocus() and applies to the next traversal.
+    void setFocusOrder(std::int32_t order) noexcept {
+        focus_order_ = order;
+    }
+
+    [[nodiscard]] auto focusOrder() const noexcept -> std::int32_t {
+        return focus_order_;
+    }
+
     [[nodiscard]] auto parent() noexcept -> UIElement* {
         return parent_;
     }
@@ -84,6 +96,9 @@ class UIElement : public sigslot::observer_st {
 
     friend class View;
     friend class LayoutEngine;
+
+  private:
+    std::int32_t focus_order_ = 0;
 };
 
 } // namespace Grain

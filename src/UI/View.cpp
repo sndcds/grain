@@ -8,6 +8,8 @@
 #include <grain/Platform/Platform.hpp>
 
 #include <grain/Math/Random.hpp>
+
+#include <algorithm>
 #include <iostream>
 #include <memory>
 #include <ranges>
@@ -125,6 +127,7 @@ void View::focusNextElement(bool reverse) {
     }
 
     std::vector<UIElement*> candidates;
+    bool needs_ordering = false;
 
     root->traverse([&](UIElement& element) {
         bool is_visible = true;
@@ -146,6 +149,7 @@ void View::focusNextElement(bool reverse) {
 
         if (is_visible && element.canGetFocus()) {
             candidates.push_back(&element);
+            needs_ordering = needs_ordering || element.focusOrder() != 0;
         }
 
         return true;
@@ -154,6 +158,14 @@ void View::focusNextElement(bool reverse) {
     if (candidates.empty()) {
         root->updateFocusedElement(nullptr);
         return;
+    }
+
+    if (needs_ordering) {
+        // stable_sort preserves depth-first tree order for equal focus orders.
+        std::stable_sort(candidates.begin(), candidates.end(),
+                         [](const UIElement* lhs, const UIElement* rhs) {
+                             return lhs->focusOrder() < rhs->focusOrder();
+                         });
     }
 
     auto it = std::find(candidates.begin(), candidates.end(), root->focused_element_);
