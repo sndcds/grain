@@ -2,8 +2,10 @@
 
 #include <grain/Text/TextDocumentEditor.hpp>
 
-using namespace Grain::Text;
+#include <stdexcept>
+#include <string>
 
+using namespace Grain::Text;
 
 TEST_CASE("TextDocumentEditor inserts text", "[TextDocumentEditor]") {
     TextDocument document;
@@ -11,15 +13,11 @@ TEST_CASE("TextDocumentEditor inserts text", "[TextDocumentEditor]") {
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.insertText(
-        {0, 6},
-        "Grain "
-    );
+    const auto cursor = editor.insertText({0, 6}, "Grain ");
 
     CHECK(document.plainText() == "Hello Grain World");
     CHECK(cursor == TextPosition{0, 12});
 }
-
 
 TEST_CASE("TextDocumentEditor erases a range", "[TextDocumentEditor]") {
     TextDocument document;
@@ -27,15 +25,11 @@ TEST_CASE("TextDocumentEditor erases a range", "[TextDocumentEditor]") {
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.eraseRange(
-        {0, 6},
-        {0, 12}
-    );
+    const auto cursor = editor.eraseRange({0, 6}, {0, 12});
 
     CHECK(document.plainText() == "Hello World");
     CHECK(cursor == TextPosition{0, 6});
 }
-
 
 TEST_CASE("TextDocumentEditor replaces a range", "[TextDocumentEditor]") {
     TextDocument document;
@@ -43,16 +37,11 @@ TEST_CASE("TextDocumentEditor replaces a range", "[TextDocumentEditor]") {
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRange(
-        {0, 6},
-        {0, 11},
-        "Grain"
-    );
+    const auto cursor = editor.replaceRange({0, 6}, {0, 11}, "Grain");
 
     CHECK(document.plainText() == "Hello Grain");
     CHECK(cursor == TextPosition{0, 11});
 }
-
 
 TEST_CASE("TextDocumentEditor clamps positions", "[TextDocumentEditor]") {
     TextDocument document;
@@ -60,54 +49,40 @@ TEST_CASE("TextDocumentEditor clamps positions", "[TextDocumentEditor]") {
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.insertText(
-        {0, 100},
-        "!"
-    );
+    const auto cursor = editor.insertText({0, 100}, "!");
 
     CHECK(document.plainText() == "Hello!");
     CHECK(cursor == TextPosition{0, 6});
 }
 
-
-TEST_CASE("TextDocumentEditor ignores line breaks in single paragraph insertion", "[TextDocumentEditor]") {
+TEST_CASE("TextDocumentEditor ignores line breaks in single paragraph insertion",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.insertText(
-        {0, 5},
-        "\nWorld"
-    );
+    const auto cursor = editor.insertText({0, 5}, "\nWorld");
 
     CHECK(document.plainText() == "Hello");
     CHECK(cursor == TextPosition{0, 5});
 }
 
-TEST_CASE(
-    "TextDocumentEditor handles combining character insertion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor handles combining character insertion", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("AB");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.insertText(
-        {0, 1},
-        "\xCC\x81"
-    );
+    const auto cursor = editor.insertText({0, 1}, "\xCC\x81");
 
-    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(document.plainText() == "A\xCC\x81"
+                                  "B");
     CHECK(document.paragraph(0)->graphemeCount() == 2);
     CHECK(cursor == TextPosition{0, 1});
 }
 
-TEST_CASE(
-    "TextDocumentEditor splits a paragraph",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor splits a paragraph", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
@@ -127,11 +102,7 @@ TEST_CASE(
     CHECK(document.plainText() == "Hello\nWorld");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves paragraph style when splitting",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves paragraph style when splitting", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
@@ -143,7 +114,7 @@ TEST_CASE(
     REQUIRE(document.setParagraphStyle(0, style_id));
 
     TextDocumentEditor editor(document);
-    editor.splitParagraph({0, 5});
+    static_cast<void>(editor.splitParagraph({0, 5}));
 
     REQUIRE(document.paragraphCount() == 2);
 
@@ -151,24 +122,17 @@ TEST_CASE(
     CHECK(document.paragraph(1)->styleId() == style_id);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor splits character formatting",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor splits character formatting", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
     TextFormatting formatting;
     formatting.bold = true;
 
-    document.paragraph(0)->addFormatting({
-        .range = {2, 6},
-        .formatting = formatting
-    });
+    document.paragraph(0)->addFormatting({.range = {2, 6}, .formatting = formatting});
 
     TextDocumentEditor editor(document);
-    editor.splitParagraph({0, 5});
+    static_cast<void>(editor.splitParagraph({0, 5}));
 
     REQUIRE(document.paragraph(0)->formatting().size() == 1);
     REQUIRE(document.paragraph(1)->formatting().size() == 1);
@@ -183,26 +147,16 @@ TEST_CASE(
     CHECK(document.paragraph(1)->formatting()[0].formatting.bold);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor splits inline objects",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor splits inline objects", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
-    document.paragraph(0)->addInlineObject({
-        .position = 2,
-        .object_id = 10
-    });
+    document.paragraph(0)->addInlineObject({.position = 2, .object_id = 10});
 
-    document.paragraph(0)->addInlineObject({
-        .position = 7,
-        .object_id = 20
-    });
+    document.paragraph(0)->addInlineObject({.position = 7, .object_id = 20});
 
     TextDocumentEditor editor(document);
-    editor.splitParagraph({0, 5});
+    static_cast<void>(editor.splitParagraph({0, 5}));
 
     REQUIRE(document.paragraph(0)->inlineObjects().size() == 1);
     REQUIRE(document.paragraph(1)->inlineObjects().size() == 1);
@@ -214,16 +168,13 @@ TEST_CASE(
     CHECK(document.paragraph(1)->inlineObjects()[0].object_id == 20);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves original line ending when splitting",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves original line ending when splitting",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\r\nWorld");
 
     TextDocumentEditor editor(document);
-    editor.splitParagraph({0, 2});
+    static_cast<void>(editor.splitParagraph({0, 2}));
 
     REQUIRE(document.paragraphCount() == 3);
 
@@ -236,10 +187,7 @@ TEST_CASE(
     CHECK(document.plainText() == "He\nllo\r\nWorld");
 }
 
-TEST_CASE(
-    "TextDocumentEditor joins two paragraphs",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor joins two paragraphs", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nWorld");
 
@@ -252,31 +200,22 @@ TEST_CASE(
     CHECK(cursor == TextPosition{0, 5});
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves the second paragraph line ending when joining",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves the second paragraph line ending when joining",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\r\nWorld\r\nAgain");
 
     TextDocumentEditor editor(document);
 
-    editor.joinParagraphs(0);
+    static_cast<void>(editor.joinParagraphs(0));
 
     REQUIRE(document.paragraphCount() == 2);
     CHECK(document.plainText() == "HelloWorld\r\nAgain");
-    CHECK(
-        document.paragraph(0)->lineEndingAfter() ==
-        LineEnding::CRLF
-    );
+    CHECK(document.paragraph(0)->lineEndingAfter() == LineEnding::CRLF);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor keeps the first paragraph style when joining",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor keeps the first paragraph style when joining",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nWorld");
 
@@ -286,17 +225,13 @@ TEST_CASE(
     document.setParagraphStyle(0, style_id);
 
     TextDocumentEditor editor(document);
-    editor.joinParagraphs(0);
+    static_cast<void>(editor.joinParagraphs(0));
 
     REQUIRE(document.paragraphCount() == 1);
     CHECK(document.paragraph(0)->styleId() == style_id);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor cannot join after the last paragraph",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor cannot join after the last paragraph", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello");
 
@@ -309,13 +244,11 @@ TEST_CASE(
     CHECK(cursor == TextPosition{0, 5});
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor joins paragraphs across a combining character boundary",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor joins paragraphs across a combining character boundary",
+          "[TextDocumentEditor]") {
     TextDocument document;
-    document.assign("A\n\xCC\x81" "B");
+    document.assign("A\n\xCC\x81"
+                    "B");
 
     TextDocumentEditor editor(document);
 
@@ -323,7 +256,8 @@ TEST_CASE(
 
     REQUIRE(document.paragraphCount() == 1);
 
-    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(document.plainText() == "A\xCC\x81"
+                                  "B");
     CHECK(document.paragraph(0)->graphemeCount() == 2);
 
     // The old paragraph boundary falls inside the first grapheme.
@@ -331,24 +265,19 @@ TEST_CASE(
     CHECK(cursor == TextPosition{0, 1});
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves formatting across a combining character join",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves formatting across a combining character join",
+          "[TextDocumentEditor]") {
     TextDocument document;
-    document.assign("A\n\xCC\x81" "B");
+    document.assign("A\n\xCC\x81"
+                    "B");
 
     TextFormatting formatting;
     formatting.bold = true;
 
-    document.paragraph(1)->addFormatting({
-        .range = {0, 1},
-        .formatting = formatting
-    });
+    document.paragraph(1)->addFormatting({.range = {0, 1}, .formatting = formatting});
 
     TextDocumentEditor editor(document);
-    editor.joinParagraphs(0);
+    static_cast<void>(editor.joinParagraphs(0));
 
     const auto* paragraph = document.paragraph(0);
 
@@ -359,21 +288,16 @@ TEST_CASE(
     CHECK(paragraph->formatting()[0].formatting.bold);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves inline objects across a combining character join",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves inline objects across a combining character join",
+          "[TextDocumentEditor]") {
     TextDocument document;
-    document.assign("A\n\xCC\x81" "B");
+    document.assign("A\n\xCC\x81"
+                    "B");
 
-    document.paragraph(1)->addInlineObject({
-        .position = 0,
-        .object_id = 42
-    });
+    document.paragraph(1)->addInlineObject({.position = 0, .object_id = 42});
 
     TextDocumentEditor editor(document);
-    editor.joinParagraphs(0);
+    static_cast<void>(editor.joinParagraphs(0));
 
     const auto* paragraph = document.paragraph(0);
 
@@ -383,67 +307,47 @@ TEST_CASE(
     CHECK(paragraph->inlineObjects()[0].object_id == 42);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor erases a range across two paragraphs",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor erases a range across two paragraphs", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nWorld");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.eraseRange(
-        {0, 2},
-        {1, 3}
-    );
+    const auto cursor = editor.eraseRange({0, 2}, {1, 3});
 
     REQUIRE(document.paragraphCount() == 1);
     CHECK(document.plainText() == "Held");
     CHECK(cursor == TextPosition{0, 2});
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor erases a range across multiple paragraphs",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor erases a range across multiple paragraphs", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("First\nSecond\nThird\nFourth");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.eraseRange(
-        {0, 2},
-        {2, 3}
-    );
+    const auto cursor = editor.eraseRange({0, 2}, {2, 3});
 
     REQUIRE(document.paragraphCount() == 2);
     CHECK(document.plainText() == "Fird\nFourth");
     CHECK(cursor == TextPosition{0, 2});
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves the final line ending after multi-paragraph deletion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves the final line ending after multi-paragraph deletion",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("First\r\nSecond\nThird\r\nFourth");
 
     TextDocumentEditor editor(document);
 
-    editor.eraseRange({0, 2}, {2, 3});
+    static_cast<void>(editor.eraseRange({0, 2}, {2, 3}));
 
     REQUIRE(document.paragraphCount() == 2);
     CHECK(document.plainText() == "Fird\r\nFourth");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves formatting around a multi-paragraph deletion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves formatting around a multi-paragraph deletion",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nWorld");
 
@@ -453,19 +357,13 @@ TEST_CASE(
     TextFormatting italic;
     italic.italic = true;
 
-    document.paragraph(0)->addFormatting({
-        .range = {0, 2},
-        .formatting = bold
-    });
+    document.paragraph(0)->addFormatting({.range = {0, 2}, .formatting = bold});
 
-    document.paragraph(1)->addFormatting({
-        .range = {2, 3},
-        .formatting = italic
-    });
+    document.paragraph(1)->addFormatting({.range = {2, 3}, .formatting = italic});
 
     TextDocumentEditor editor(document);
 
-    editor.eraseRange({0, 2}, {1, 2});
+    static_cast<void>(editor.eraseRange({0, 2}, {1, 2}));
 
     REQUIRE(document.paragraphCount() == 1);
 
@@ -483,37 +381,23 @@ TEST_CASE(
     CHECK(paragraph->formatting()[1].formatting.italic);
 }
 
-
 TEST_CASE(
     "TextDocumentEditor removes and repositions inline objects after multi-paragraph deletion",
-    "[TextDocumentEditor]"
-) {
+    "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nWorld");
 
-    document.paragraph(0)->addInlineObject({
-        .position = 1,
-        .object_id = 10
-    });
+    document.paragraph(0)->addInlineObject({.position = 1, .object_id = 10});
 
-    document.paragraph(0)->addInlineObject({
-        .position = 3,
-        .object_id = 20
-    });
+    document.paragraph(0)->addInlineObject({.position = 3, .object_id = 20});
 
-    document.paragraph(1)->addInlineObject({
-        .position = 1,
-        .object_id = 30
-    });
+    document.paragraph(1)->addInlineObject({.position = 1, .object_id = 30});
 
-    document.paragraph(1)->addInlineObject({
-        .position = 3,
-        .object_id = 40
-    });
+    document.paragraph(1)->addInlineObject({.position = 3, .object_id = 40});
 
     TextDocumentEditor editor(document);
 
-    editor.eraseRange({0, 2}, {1, 2});
+    static_cast<void>(editor.eraseRange({0, 2}, {1, 2}));
 
     REQUIRE(document.paragraphCount() == 1);
 
@@ -528,21 +412,16 @@ TEST_CASE(
     CHECK(objects[1].object_id == 40);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor preserves formatting across a combining character deletion boundary",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor preserves formatting across a combining character deletion boundary",
+          "[TextDocumentEditor]") {
     TextDocument document;
-    document.assign("A\n\xCC\x81" "B");
+    document.assign("A\n\xCC\x81"
+                    "B");
 
     TextFormatting bold;
     bold.bold = true;
 
-    document.paragraph(1)->addFormatting({
-        .range = {0, 1},
-        .formatting = bold
-    });
+    document.paragraph(1)->addFormatting({.range = {0, 1}, .formatting = bold});
 
     TextDocumentEditor editor(document);
 
@@ -552,7 +431,8 @@ TEST_CASE(
 
     const auto* paragraph = document.paragraph(0);
 
-    CHECK(document.plainText() == "A\xCC\x81" "B");
+    CHECK(document.plainText() == "A\xCC\x81"
+                                  "B");
     CHECK(paragraph->graphemeCount() == 2);
     CHECK(cursor == TextPosition{0, 1});
 
@@ -562,22 +442,18 @@ TEST_CASE(
     CHECK(paragraph->formatting()[0].formatting.bold);
 }
 
-
 TEST_CASE(
     "TextDocumentEditor preserves inline objects across a combining character deletion boundary",
-    "[TextDocumentEditor]"
-) {
+    "[TextDocumentEditor]") {
     TextDocument document;
-    document.assign("A\n\xCC\x81" "B");
+    document.assign("A\n\xCC\x81"
+                    "B");
 
-    document.paragraph(1)->addInlineObject({
-        .position = 0,
-        .object_id = 42
-    });
+    document.paragraph(1)->addInlineObject({.position = 0, .object_id = 42});
 
     TextDocumentEditor editor(document);
 
-    editor.eraseRange({0, 1}, {1, 0});
+    static_cast<void>(editor.eraseRange({0, 1}, {1, 0}));
 
     REQUIRE(document.paragraphCount() == 1);
 
@@ -588,11 +464,7 @@ TEST_CASE(
     CHECK(objects[0].object_id == 42);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor can undo and redo text insertion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor can undo and redo text insertion", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello");
 
@@ -618,17 +490,13 @@ TEST_CASE(
     CHECK_FALSE(editor.canRedo());
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor can undo a multi-paragraph deletion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor can undo a multi-paragraph deletion", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("First\nSecond\nThird");
 
     TextDocumentEditor editor(document);
 
-    editor.eraseRange({0, 2}, {1, 3});
+    static_cast<void>(editor.eraseRange({0, 2}, {1, 3}));
 
     CHECK(document.plainText() == "Fiond\nThird");
 
@@ -638,17 +506,13 @@ TEST_CASE(
     CHECK(document.paragraphCount() == 3);
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor can undo paragraph splitting",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor can undo paragraph splitting", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
     TextDocumentEditor editor(document);
 
-    editor.splitParagraph({0, 5});
+    static_cast<void>(editor.splitParagraph({0, 5}));
 
     REQUIRE(document.paragraphCount() == 2);
 
@@ -658,39 +522,31 @@ TEST_CASE(
     CHECK(document.plainText() == "HelloWorld");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor clears redo history after a new edit",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor clears redo history after a new edit", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello");
 
     TextDocumentEditor editor(document);
 
-    editor.insertText({0, 5}, " World");
+    static_cast<void>(editor.insertText({0, 5}, " World"));
     REQUIRE(editor.undo());
 
     CHECK(editor.canRedo());
 
-    editor.insertText({0, 5}, "!");
+    static_cast<void>(editor.insertText({0, 5}, "!"));
 
     CHECK(document.plainText() == "Hello!");
     CHECK_FALSE(editor.canRedo());
     CHECK(editor.canUndo());
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor undo and redo insertion",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor undo and redo insertion", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello");
 
     TextDocumentEditor editor(document);
 
-    editor.insertText({0, 5}, " World");
+    static_cast<void>(editor.insertText({0, 5}, " World"));
 
     REQUIRE(document.plainText() == "Hello World");
 
@@ -701,21 +557,14 @@ TEST_CASE(
     CHECK(document.plainText() == "Hello World");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor replaces a multi-paragraph range atomically",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor replaces a multi-paragraph range atomically",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello\nbeautiful\nWorld");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRange(
-        {0, 3},
-        {2, 2},
-        "Grain"
-    );
+    const auto cursor = editor.replaceRange({0, 3}, {2, 2}, "Grain");
 
     CHECK(document.plainText() == "HelGrainrld");
     CHECK(cursor == TextPosition{0, 8});
@@ -727,20 +576,13 @@ TEST_CASE(
     CHECK(document.plainText() == "HelGrainrld");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor inserts a paragraph break",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor inserts a paragraph break", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRangeWithParagraphBreak(
-        {0, 5},
-        {0, 5}
-    );
+    const auto cursor = editor.replaceRangeWithParagraphBreak({0, 5}, {0, 5});
 
     REQUIRE(document.paragraphCount() == 2);
 
@@ -756,20 +598,14 @@ TEST_CASE(
     CHECK(document.plainText() == "Hello\nWorld");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor replaces a selection with one paragraph break transaction",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor replaces a selection with one paragraph break transaction",
+          "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello beautiful world");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRangeWithParagraphBreak(
-        {0, 5},
-        {0, 16}
-    );
+    const auto cursor = editor.replaceRangeWithParagraphBreak({0, 5}, {0, 16});
 
     REQUIRE(document.paragraphCount() == 2);
 
@@ -783,24 +619,15 @@ TEST_CASE(
     CHECK_FALSE(editor.canUndo());
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor pastes multiline text",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor pastes multiline text", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("HelloWorld");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRange(
-        {0, 5},
-        {0, 5},
-        " beautiful\nnew\nworld"
-    );
+    const auto cursor = editor.replaceRange({0, 5}, {0, 5}, " beautiful\nnew\nworld");
 
-    CHECK(document.plainText() ==
-        "Hello beautiful\nnew\nworldWorld");
+    CHECK(document.plainText() == "Hello beautiful\nnew\nworldWorld");
 
     CHECK(cursor == TextPosition{2, 5});
 
@@ -811,8 +638,7 @@ TEST_CASE(
     REQUIRE(editor.canRedo());
     CHECK(editor.redo());
 
-    CHECK(document.plainText() ==
-        "Hello beautiful\nnew\nworldWorld");
+    CHECK(document.plainText() == "Hello beautiful\nnew\nworldWorld");
 
     // One undo reverses the complete multiline paste.
     REQUIRE(editor.canUndo());
@@ -824,21 +650,13 @@ TEST_CASE(
     CHECK_FALSE(editor.canUndo());
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor replaces a selection with multiline text",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor replaces a selection with multiline text", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("Hello old world");
 
     TextDocumentEditor editor(document);
 
-    const auto cursor = editor.replaceRange(
-        {0, 6},
-        {0, 9},
-        "new\ntext"
-    );
+    const auto cursor = editor.replaceRange({0, 6}, {0, 9}, "new\ntext");
 
     CHECK(document.plainText() == "Hello new\ntext world");
     CHECK(cursor == TextPosition{1, 4});
@@ -848,24 +666,137 @@ TEST_CASE(
     CHECK(document.plainText() == "Hello old world");
 }
 
-
-TEST_CASE(
-    "TextDocumentEditor normalizes pasted line endings",
-    "[TextDocumentEditor]"
-) {
+TEST_CASE("TextDocumentEditor normalizes pasted line endings", "[TextDocumentEditor]") {
     TextDocument document;
     document.assign("");
 
     TextDocumentEditor editor(document);
 
-    editor.replaceRange(
-        {0, 0},
-        {0, 0},
-        "First\r\nSecond\rThird\nFourth"
-    );
+    static_cast<void>(editor.replaceRange({0, 0}, {0, 0}, "First\r\nSecond\rThird\nFourth"));
 
-    CHECK(document.plainText() ==
-        "First\nSecond\nThird\nFourth");
+    CHECK(document.plainText() == "First\nSecond\nThird\nFourth");
 
     CHECK(document.paragraphCount() == 4);
+}
+
+TEST_CASE("TextDocumentEditor undo and redo preserve paragraph metadata", "[TextDocumentEditor]") {
+    TextDocument document;
+    document.assign("HelloWorld");
+
+    ParagraphStyle style;
+    style.font_family = "Arial";
+    style.font_size = 24.0;
+
+    const auto style_id = document.addParagraphStyle(style);
+    REQUIRE(document.setParagraphStyle(0, style_id));
+
+    TextFormatting formatting;
+    formatting.bold = true;
+
+    document.paragraph(0)->addFormatting({.range = {2, 6}, .formatting = formatting});
+
+    document.paragraph(0)->addInlineObject(
+        {.position = 7, .width = 320.0, .height = 200.0, .object_id = 20});
+
+    TextDocumentEditor editor(document);
+    static_cast<void>(editor.splitParagraph({0, 5}));
+
+    REQUIRE(editor.undo());
+    REQUIRE(document.paragraphCount() == 1);
+
+    const auto* restored = document.paragraph(0);
+    REQUIRE(restored != nullptr);
+
+    CHECK(restored->text().utf8() == "HelloWorld");
+    CHECK(restored->styleId() == style_id);
+
+    REQUIRE(restored->formatting().size() == 1);
+    CHECK(restored->formatting()[0].range.start == 2);
+    CHECK(restored->formatting()[0].range.length == 6);
+    CHECK(restored->formatting()[0].formatting.bold);
+
+    REQUIRE(restored->inlineObjects().size() == 1);
+    CHECK(restored->inlineObjects()[0].position == 7);
+    CHECK(restored->inlineObjects()[0].width == 320.0);
+    CHECK(restored->inlineObjects()[0].height == 200.0);
+    CHECK(restored->inlineObjects()[0].object_id == 20);
+
+    REQUIRE(editor.redo());
+    REQUIRE(document.paragraphCount() == 2);
+
+    CHECK(document.paragraph(0)->styleId() == style_id);
+    CHECK(document.paragraph(1)->styleId() == style_id);
+
+    REQUIRE(document.paragraph(0)->formatting().size() == 1);
+    REQUIRE(document.paragraph(1)->formatting().size() == 1);
+    CHECK(document.paragraph(0)->formatting()[0].range.length == 3);
+    CHECK(document.paragraph(1)->formatting()[0].range.start == 0);
+    CHECK(document.paragraph(1)->formatting()[0].range.length == 3);
+
+    REQUIRE(document.paragraph(1)->inlineObjects().size() == 1);
+    CHECK(document.paragraph(1)->inlineObjects()[0].position == 2);
+    CHECK(document.paragraph(1)->inlineObjects()[0].width == 320.0);
+    CHECK(document.paragraph(1)->inlineObjects()[0].height == 200.0);
+    CHECK(document.paragraph(1)->inlineObjects()[0].object_id == 20);
+}
+
+TEST_CASE("TextDocumentEditor undo restores multi-paragraph metadata", "[TextDocumentEditor]") {
+    TextDocument document;
+    document.assign("First\nSecond\nThird");
+
+    TextFormatting formatting;
+    formatting.italic = true;
+
+    document.paragraph(1)->addFormatting({.range = {1, 3}, .formatting = formatting});
+
+    document.paragraph(1)->addInlineObject(
+        {.position = 4, .width = 64.0, .height = 48.0, .object_id = 99});
+
+    TextDocumentEditor editor(document);
+    static_cast<void>(editor.eraseRange({0, 2}, {2, 3}));
+
+    REQUIRE(document.paragraphCount() == 1);
+    REQUIRE(editor.undo());
+    REQUIRE(document.paragraphCount() == 3);
+
+    CHECK(document.plainText() == "First\nSecond\nThird");
+
+    const auto* restored = document.paragraph(1);
+    REQUIRE(restored != nullptr);
+    CHECK(restored->text().utf8() == "Second");
+
+    REQUIRE(restored->formatting().size() == 1);
+    CHECK(restored->formatting()[0].range.start == 1);
+    CHECK(restored->formatting()[0].range.length == 3);
+    CHECK(restored->formatting()[0].formatting.italic);
+
+    REQUIRE(restored->inlineObjects().size() == 1);
+    CHECK(restored->inlineObjects()[0].position == 4);
+    CHECK(restored->inlineObjects()[0].width == 64.0);
+    CHECK(restored->inlineObjects()[0].height == 48.0);
+    CHECK(restored->inlineObjects()[0].object_id == 99);
+
+    REQUIRE(editor.redo());
+    CHECK(document.paragraphCount() == 1);
+}
+
+TEST_CASE("TextDocumentEditor rejects malformed multiline input atomically",
+          "[TextDocumentEditor]") {
+    TextDocument document;
+    document.assign("Hello");
+
+    TextDocumentEditor editor(document);
+    const std::string invalid{"A\n\xC3\x28"};
+
+    REQUIRE_THROWS_AS(editor.replaceRange({0, 5}, {0, 5}, invalid), std::invalid_argument);
+
+    CHECK(document.plainText() == "Hello");
+    CHECK_FALSE(editor.canUndo());
+
+    const auto cursor = editor.insertText({0, 5}, "!");
+    CHECK(cursor == TextPosition{0, 6});
+    CHECK(document.plainText() == "Hello!");
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "Hello");
 }

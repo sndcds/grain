@@ -21,6 +21,8 @@ public:
 
     [[nodiscard]] virtual auto size() const -> float = 0;
     [[nodiscard]] virtual auto isValid() const -> bool = 0;
+    [[nodiscard]] virtual auto isBold() const -> bool = 0;
+    [[nodiscard]] virtual auto isItalic() const -> bool = 0;
 
     virtual void set(const String& name, float size) = 0;
 
@@ -74,7 +76,9 @@ public:
 
 [[nodiscard]] auto createFont(
     const String& name,
-    float size
+    float size,
+    bool bold = false,
+    bool italic = false
 ) -> std::unique_ptr<Font>;
 
 } // namespace Grain::Platform

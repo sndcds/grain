@@ -24,9 +24,8 @@ auto contentViewStyle() -> const LayoutViewStyle& {
 
 } // namespace
 
-TextEditorView::TextEditorView(double layout_width) {
-    content_view_ =
-        &addChild<ParagraphLayoutView>(layout_width);
+TextEditorView::TextEditorView() {
+    content_view_ = &addChild<ParagraphLayoutView>();
 
     content_view_->setStyle(contentViewStyle());
     content_view_->setDocument(document_);
@@ -55,70 +54,43 @@ auto TextEditorView::contentSize() const -> Sized {
     return content_view_->contentSize();
 }
 
-auto TextEditorView::textPositionAt(
-    const Vec2d& position
-) -> Text::TextPosition {
+auto TextEditorView::textPositionAt(const Vec2d& position) -> Text::TextPosition {
     return content_view_->textPositionAt(position);
 }
 
-void TextEditorView::setSelection(
-    Text::TextSelection selection
-) {
+void TextEditorView::setSelection(Text::TextSelection selection) {
     content_view_->setSelection(selection);
 }
 
-auto TextEditorView::moveCursorHorizontally(
-    Text::TextPosition position,
-    int direction,
-    TextEditorState::CursorAffinity affinity,
-    TextEditorState::CursorAffinity& result_affinity
-) -> Text::TextPosition {
-    return content_view_->moveCursorHorizontally(
-        position,
-        direction,
-        affinity,
-        result_affinity
-    );
+auto TextEditorView::moveCursorHorizontally(Text::TextPosition position, int direction,
+                                            TextEditorState::CursorAffinity affinity,
+                                            TextEditorState::CursorAffinity& result_affinity)
+    -> Text::TextPosition {
+    return content_view_->moveCursorHorizontally(position, direction, affinity, result_affinity);
 }
 
-auto TextEditorView::moveCursorVertically(
-    Text::TextPosition position,
-    int direction,
-    double preferred_x,
-    TextEditorState::CursorAffinity affinity,
-    TextEditorState::CursorAffinity& result_affinity
-) -> Text::TextPosition {
-    return content_view_->moveCursorVertically(
-        position,
-        direction,
-        preferred_x,
-        affinity,
-        result_affinity
-    );
+auto TextEditorView::moveCursorVertically(Text::TextPosition position, int direction,
+                                          double preferred_x,
+                                          TextEditorState::CursorAffinity affinity,
+                                          TextEditorState::CursorAffinity& result_affinity)
+    -> Text::TextPosition {
+    return content_view_->moveCursorVertically(position, direction, preferred_x, affinity,
+                                               result_affinity);
 }
 
-void TextEditorView::setCursorPosition(
-    Text::TextPosition position,
-    TextEditorState::CursorAffinity affinity
-) {
+void TextEditorView::setCursorPosition(Text::TextPosition position,
+                                       TextEditorState::CursorAffinity affinity) {
     content_view_->setCursorPosition(position, affinity);
 }
 
-auto TextEditorView::cursorRect(
-    Text::TextPosition position,
-    TextEditorState::CursorAffinity affinity
-) const -> Rectd {
+auto TextEditorView::cursorRect(Text::TextPosition position,
+                                TextEditorState::CursorAffinity affinity) const -> Rectd {
     return content_view_->cursorRect(position, affinity);
 }
 
-auto TextEditorView::positionAtVisualLineBoundary(
-    Text::TextPosition position,
-    bool end
-) -> Text::TextPosition {
-    return content_view_->positionAtVisualLineBoundary(
-        position,
-        end
-    );
+auto TextEditorView::positionAtVisualLineBoundary(Text::TextPosition position, bool end)
+    -> Text::TextPosition {
+    return content_view_->positionAtVisualLineBoundary(position, end);
 }
 
 } // namespace Grain

@@ -10,7 +10,7 @@ namespace Grain::Platform {
 
 class CocoaFont final : public Font {
 public:
-    CocoaFont(const String& name, float size);
+    CocoaFont(const String& name, float size, bool bold = false, bool italic = false);
 
     ~CocoaFont() = default;
 
@@ -24,6 +24,10 @@ public:
     [[nodiscard]] float size() const override;
 
     [[nodiscard]] bool isValid() const override;
+
+    [[nodiscard]] bool isBold() const override;
+
+    [[nodiscard]] bool isItalic() const override;
 
     void resetMetrics();
 
@@ -98,6 +102,8 @@ private:
 
     float font_size_ = 0.0f;
     bool is_valid_ = false;
+    bool bold_ = false;
+    bool italic_ = false;
 
     double ascent_ = 0.0;
     double descent_ = 0.0;

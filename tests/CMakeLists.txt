@@ -33,13 +33,19 @@ add_executable(
         Text/GraphemeSegmenterTests.cpp
         Text/GraphemeTranscoderTests.cpp
         Text/GraphemeTextTests.cpp
+        Text/InlineObjectTests.cpp
+        Text/TextDocumentFormatTests.cpp
         Text/WordSegmenterTests.cpp
         Text/ParagraphLayoutTests.cpp
         Text/TextDocumentLayoutTests.cpp
         Text/TextDocumentTests.cpp
         Text/TextDocumentEditorTests.cpp
+        Text/TextFormattingTests.cpp
+        Text/TextAlignmentTests.cpp
         Text/ParagraphHeightIndexTests.cpp
 
+        UI/ViewportTests.cpp
+        UI/TextEditorControllerTests.cpp
         Input/InputTests.cpp
         DSP/FFTTests.cpp
         DSP/PartialsTests.cpp

@@ -33,3 +33,21 @@ target_compile_features(
         PRIVATE
         cxx_std_23
 )
+
+
+add_executable(
+        GrainTextEditorBenchmark
+        TextEditorBenchmark.cpp
+)
+
+target_link_libraries(
+        GrainTextEditorBenchmark
+        PRIVATE
+        Grain
+)
+
+target_compile_features(
+        GrainTextEditorBenchmark
+        PRIVATE
+        cxx_std_23
+)

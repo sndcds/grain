@@ -6,18 +6,18 @@
 
 namespace Grain {
 
-Font::Font(float size)
-    : platform_(Platform::createFont(String(), size))
+Font::Font(float size, bool bold, bool italic)
+    : platform_(Platform::createFont(String(), size, bold, italic))
 {
 }
 
-Font::Font(const char* name, float size)
-    : platform_(Platform::createFont(String(name), size))
+Font::Font(const char* name, float size, bool bold, bool italic)
+    : platform_(Platform::createFont(String(name), size, bold, italic))
 {
 }
 
-Font::Font(const String& name, float size)
-    : platform_(Platform::createFont(name, size))
+Font::Font(const String& name, float size, bool bold, bool italic)
+    : platform_(Platform::createFont(name, size, bold, italic))
 {
 }
 
@@ -63,6 +63,14 @@ auto Font::size() const -> float {
 
 auto Font::isValid() const -> bool {
     return platform_->isValid();
+}
+
+auto Font::isBold() const -> bool {
+    return platform_->isBold();
+}
+
+auto Font::isItalic() const -> bool {
+    return platform_->isItalic();
 }
 
 void Font::set(const String& name, float size) {

@@ -1,195 +1,109 @@
-
 #include <grain/Text/GraphemeText.hpp>
-
-#include <grain/Text/GlyphDecoder.hpp>
-#include <grain/Text/GlyphEncoder.hpp>
-#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
 #include <algorithm>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
-#include <vector>
 
 namespace Grain::Text {
 
-GraphemeText::GraphemeText()
-    : dictionary_(std::make_shared<GlyphDictionary>()) {
-}
+GraphemeText::GraphemeText() : segmenter_{""} {}
 
-GraphemeText::GraphemeText(
-    std::shared_ptr<GlyphDictionary> dictionary
-)
-    : dictionary_(std::move(dictionary)) {
-    if (!dictionary_) {
-        throw std::invalid_argument("GraphemeText requires a dictionary");
-    }
-}
-
-GraphemeText::GraphemeText(
-    std::string_view utf8,
-    std::shared_ptr<GlyphDictionary> dictionary
-)
-    : dictionary_(
-        dictionary
-            ? std::move(dictionary)
-            : std::make_shared<GlyphDictionary>()
-    ) {
-    rebuild(utf8);
-}
-
-//------------------------------------------------------------------------------
-//  UTF-8 conversion.
-//------------------------------------------------------------------------------
-
-auto GraphemeText::utf8() const -> std::string {
-    const auto decoded = GlyphDecoder::decode(encoded_);
-
-    if (!decoded.valid || decoded.bytes_consumed != encoded_.size()) {
-        throw std::runtime_error("Invalid GraphemeText encoding");
-    }
-
-    std::size_t total_bytes = 0;
-
-    for (const auto& reference : decoded.glyphs) {
-        const auto glyph = dictionary_->glyph(reference);
-
-        if (glyph.empty()) {
-            throw std::runtime_error("Invalid glyph reference");
-        }
-
-        total_bytes += glyph.size();
-    }
-
-    std::string result;
-    result.reserve(total_bytes);
-
-    for (const auto& reference : decoded.glyphs) {
-        result.append(dictionary_->glyph(reference));
-    }
-
-    return result;
+GraphemeText::GraphemeText(std::string_view utf8) : GraphemeText() {
+    assign(utf8);
 }
 
 void GraphemeText::assign(std::string_view utf8) {
-    rebuild(utf8);
+    rebuild(std::string{utf8});
 }
 
-//------------------------------------------------------------------------------
-//  Grapheme-based modification.
-//------------------------------------------------------------------------------
+auto GraphemeText::insert(size_type grapheme_index, std::string_view utf8) -> size_type {
+    const auto insertion_byte = checkedByteOffset(grapheme_index);
 
-auto GraphemeText::insert(
-    std::size_t grapheme_index,
-    std::string_view utf8
-) -> std::size_t {
-    const auto current = this->utf8();
-    const GraphemeSegmenter current_segmenter{current};
-
-    grapheme_index = std::min(
-        grapheme_index,
-        current_segmenter.count()
-    );
-
-    const auto insertion_byte =
-        current_segmenter.byteOffset(grapheme_index);
-
-    const auto cursor_byte = insertion_byte + utf8.size();
-
-    auto updated = current;
-    updated.insert(insertion_byte, utf8);
-
-    const GraphemeSegmenter updated_segmenter{updated};
-
-    const auto updated_count = updated_segmenter.count();
-
-    rebuild(updated);
-
-    for (std::size_t index = 0; index <= updated_count; ++index) {
-        if (updated_segmenter.byteOffset(index) >= cursor_byte) {
-            return index;
-        }
+    if (utf8.empty()) {
+        return grapheme_index;
     }
 
-    return updated_count;
+    auto updated = utf8_;
+    updated.insert(insertion_byte, utf8);
+
+    const auto cursor_byte = insertion_byte + utf8.size();
+    rebuild(std::move(updated));
+
+    return graphemeIndexAtOrAfterByte(cursor_byte);
 }
 
-void GraphemeText::erase(
-    std::size_t grapheme_index,
-    std::size_t grapheme_count
-) {
+void GraphemeText::erase(size_type grapheme_index, size_type grapheme_count) {
     replace(grapheme_index, grapheme_count, {});
 }
 
-void GraphemeText::replace(
-    std::size_t grapheme_index,
-    std::size_t grapheme_count,
-    std::string_view replacement
-) {
-    auto current = this->utf8();
+void GraphemeText::replace(size_type grapheme_index, size_type grapheme_count,
+                           std::string_view replacement) {
+    const auto begin_byte = checkedByteOffset(grapheme_index);
+    const auto remaining = segmenter_.count() - grapheme_index;
 
-    const GraphemeSegmenter segmenter{current};
+    if (grapheme_count > remaining) {
+        throw std::out_of_range("GraphemeText replace range exceeds the text");
+    }
 
-    const auto begin_index = std::min(
-        grapheme_index,
-        segmenter.count()
-    );
+    const auto end_byte = segmenter_.byteOffset(grapheme_index + grapheme_count);
 
-    const auto end_index = std::min(
-        begin_index + grapheme_count,
-        segmenter.count()
-    );
+    if (begin_byte == end_byte && replacement.empty()) {
+        return;
+    }
 
-    const auto begin_byte = segmenter.byteOffset(begin_index);
-    const auto end_byte = segmenter.byteOffset(end_index);
+    auto updated = utf8_;
+    updated.replace(begin_byte, end_byte - begin_byte, replacement);
 
-    current.replace(
-        begin_byte,
-        end_byte - begin_byte,
-        replacement
-    );
-
-    rebuild(current);
+    rebuild(std::move(updated));
 }
 
 void GraphemeText::clear() {
-    encoded_.clear();
-    grapheme_count_ = 0;
+    rebuild(std::string{});
 }
 
-//------------------------------------------------------------------------------
-//  Internal implementation.
-//------------------------------------------------------------------------------
+auto GraphemeText::grapheme(size_type grapheme_index) const -> std::string_view {
+    const auto begin = checkedByteOffset(grapheme_index);
+    const auto end = segmenter_.byteOffset(grapheme_index + 1);
 
-auto GraphemeText::byteOffset(
-    std::string_view utf8,
-    std::size_t index
-) const -> std::size_t {
-    const GraphemeSegmenter segmenter{utf8};
-
-    return segmenter.byteOffset(
-        std::min(index, segmenter.count())
-    );
-}
-
-void GraphemeText::rebuild(std::string_view utf8) {
-    const GraphemeSegmenter segmenter{utf8};
-
-    std::vector<GlyphReference> references;
-    references.reserve(segmenter.count());
-
-    for (std::size_t i = 0; i < segmenter.count(); ++i) {
-        const auto begin = segmenter.byteOffset(i);
-        const auto end = segmenter.byteOffset(i + 1);
-
-        const auto grapheme = utf8.substr(begin, end - begin);
-
-        references.push_back(dictionary_->intern(grapheme));
+    if (end == npos) {
+        throw std::out_of_range("GraphemeText grapheme index is out of range");
     }
 
-    auto encoded = GlyphEncoder::encode(references);
+    return {utf8_.data() + begin, end - begin};
+}
 
-    encoded_ = std::move(encoded);
-    grapheme_count_ = segmenter.count();
+auto GraphemeText::checkedByteOffset(size_type grapheme_index) const -> size_type {
+    const auto offset = segmenter_.byteOffset(grapheme_index);
+
+    if (offset == npos) {
+        throw std::out_of_range("GraphemeText grapheme index is out of range");
+    }
+
+    return offset;
+}
+
+auto GraphemeText::graphemeIndexAtOrAfterByte(size_type byte_offset) const noexcept -> size_type {
+    if (byte_offset >= utf8_.size()) {
+        return segmenter_.count();
+    }
+
+    const auto& offsets = segmenter_.boundaries();
+    const auto iterator = std::lower_bound(offsets.begin(), offsets.end(), byte_offset);
+
+    return static_cast<size_type>(std::distance(offsets.begin(), iterator));
+}
+
+void GraphemeText::rebuild(std::string updated) {
+    GraphemeSegmenter segmenter{updated};
+
+    static_assert(std::is_nothrow_move_assignable_v<std::string>);
+    static_assert(std::is_nothrow_move_assignable_v<GraphemeSegmenter>);
+
+    // Both assignments are non-throwing. Until this point, any validation or
+    // allocation failure leaves the original text and its boundaries untouched.
+    utf8_ = std::move(updated);
+    segmenter_ = std::move(segmenter);
 }
 
 } // namespace Grain::Text

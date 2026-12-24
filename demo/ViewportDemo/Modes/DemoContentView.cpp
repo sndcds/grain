@@ -29,19 +29,17 @@ auto createDemoDocument() -> Text::TextDocument {
 
     TextDocument document;
 
-    document.assign(
-        "A closer look at typography\n"
-        "One small document, several text features\n"
-        "This first paragraph uses a compact 11-point body style. It introduces "
-        "the editor as a place to write, revise and explore how text is laid out.\n"
-        "Unicode belongs in everyday writing, too: 👋 😀 🌍 🚀. These emoji "
-        "include a range of symbols and pictographs, and the editor keeps each "
-        "grapheme together when moving the caret or selecting text.\n"
-        "Ligatures are another useful typography detail. Try words such as "
-        "office, affine, efficient, flower and first; the letter pairs fi, fl, "
-        "ffi and ffl can be shaped as typographic ligatures when the font and "
-        "text renderer support them."
-    );
+    document.assign("A closer look at typography\n"
+                    "One small document, several text features\n"
+                    "This first paragraph uses a compact 11-point body style. It introduces "
+                    "the editor as a place to write, revise and explore how text is laid out.\n"
+                    "Unicode belongs in everyday writing, too: 👋 😀 🌍 🚀. These emoji "
+                    "include a range of symbols and pictographs, and the editor keeps each "
+                    "grapheme together when moving the caret or selecting text.\n"
+                    "Ligatures are another useful typography detail. Try words such as "
+                    "office, affine, efficient, flower and first; the letter pairs fi, fl, "
+                    "ffi and ffl can be shaped as typographic ligatures when the font and "
+                    "text renderer support them.");
 
     ParagraphStyle headline_style;
     headline_style.font_family = "Helvetica";
@@ -49,8 +47,7 @@ auto createDemoDocument() -> Text::TextDocument {
     headline_style.line_height = 27.6;
     headline_style.space_after = 8.0;
 
-    const auto headline_id =
-        document.addParagraphStyle(headline_style);
+    const auto headline_id = document.addParagraphStyle(headline_style);
 
     ParagraphStyle subhead_style;
     subhead_style.font_family = "Helvetica";
@@ -58,8 +55,7 @@ auto createDemoDocument() -> Text::TextDocument {
     subhead_style.line_height = 20.0;
     subhead_style.space_after = 18.0;
 
-    const auto subhead_id =
-        document.addParagraphStyle(subhead_style);
+    const auto subhead_id = document.addParagraphStyle(subhead_style);
 
     ParagraphStyle body_style;
     body_style.font_family = "Helvetica";
@@ -67,8 +63,7 @@ auto createDemoDocument() -> Text::TextDocument {
     body_style.line_height = 15.4;
     body_style.space_after = 14.0;
 
-    const auto body_id =
-        document.addParagraphStyle(body_style);
+    const auto body_id = document.addParagraphStyle(body_style);
 
     (void)document.setParagraphStyle(0, headline_id);
     (void)document.setParagraphStyle(1, subhead_id);
@@ -76,14 +71,16 @@ auto createDemoDocument() -> Text::TextDocument {
     (void)document.setParagraphStyle(3, body_id);
     (void)document.setParagraphStyle(4, body_id);
 
+    // Preserve the previous 900 logical pixels of text width and add demo tab stops.
+    document.setFormat(Text::TextDocumentFormat{948.0, 24.0, 24.0, {200.0, 400.0, 600.0}});
+
     return document;
 }
 
 } // namespace
 
 DemoContentView::DemoContentView() {
-    text_editor_view_ =
-        &addChild<TextEditorView>(900.0);
+    text_editor_view_ = &addChild<TextEditorView>();
 
     text_editor_view_->setStyle(textEditorViewStyle());
     text_editor_view_->setVisible(false);
@@ -94,8 +91,7 @@ DemoContentView::DemoContentView() {
 void DemoContentView::setMode(std::unique_ptr<DemoMode> mode) {
     mode_ = std::move(mode);
 
-    const bool use_editor =
-        mode_ && mode_->usesTextEditorView();
+    const bool use_editor = mode_ && mode_->usesTextEditorView();
 
     text_editor_view_->setVisible(use_editor);
 
@@ -110,18 +106,12 @@ auto DemoContentView::contentSize() const -> Sized {
     return mode_->contentSize();
 }
 
-void DemoContentView::drawContent(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
+void DemoContentView::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
     if (!mode_) {
         return;
     }
 
-    const Sized size{
-        bounds().width,
-        bounds().height
-    };
+    const Sized size{bounds().width, bounds().height};
 
     if (!mode_->usesTextEditorView()) {
         mode_->draw(gc, dirty_rect, size);

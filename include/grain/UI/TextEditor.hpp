@@ -41,6 +41,17 @@ public:
         return controller_;
     }
 
+    [[nodiscard]]
+    auto toggleFormatting(
+        Text::TextFormatField field,
+        Text::TextColor color = {}
+    ) -> bool;
+
+    [[nodiscard]]
+    auto setParagraphAlignment(
+        Text::TextAlignment alignment
+    ) -> bool;
+
     auto layoutPositioning(const Rectd& bounds)
         -> LayoutResult& override;
 
@@ -63,6 +74,7 @@ private:
     double auto_scroll_last_time_ = 0.0;
 
     void updateDocumentLayout();
+    void synchronizeAfterDocumentEdit();
     void updateDragSelection();
     void updateAutoScroll();
     void stopAutoScroll();

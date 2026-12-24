@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <grain/Text/Font.hpp>
 #include <grain/Text/Paragraph.hpp>
 #include <grain/Text/ParagraphLayout.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
-#include <grain/Text/Font.hpp>
 
 #include <cmath>
 #include <limits>
@@ -21,7 +21,6 @@ auto makeFont() -> Font {
 
 } // namespace
 
-
 TEST_CASE("ParagraphLayout handles empty paragraphs", "[ParagraphLayout]") {
     auto font = makeFont();
     const Paragraph paragraph{};
@@ -34,7 +33,6 @@ TEST_CASE("ParagraphLayout handles empty paragraphs", "[ParagraphLayout]") {
     CHECK(layout.lines()[0].length == 0);
     CHECK(layout.lines()[0].width == 0.0);
 }
-
 
 TEST_CASE("ParagraphLayout keeps short paragraphs on one line", "[ParagraphLayout]") {
     auto font = makeFont();
@@ -49,7 +47,6 @@ TEST_CASE("ParagraphLayout keeps short paragraphs on one line", "[ParagraphLayou
     CHECK(layout.lines()[0].width > 0.0);
     CHECK(layout.lines()[0].width <= 400.0);
 }
-
 
 TEST_CASE("ParagraphLayout hard breaks long words at grapheme boundaries", "[ParagraphLayout]") {
     auto font = makeFont();
@@ -82,7 +79,6 @@ TEST_CASE("ParagraphLayout hard breaks long words at grapheme boundaries", "[Par
     }
 }
 
-
 TEST_CASE("ParagraphLayout preserves consecutive whitespace", "[ParagraphLayout]") {
     auto font = makeFont();
     const Paragraph paragraph{"AA  AA"};
@@ -91,10 +87,7 @@ TEST_CASE("ParagraphLayout preserves consecutive whitespace", "[ParagraphLayout]
 
     REQUIRE(advances.size() == 6);
 
-    const double max_width =
-        advances[0] +
-        advances[1] +
-        advances[2];
+    const double max_width = advances[0] + advances[1] + advances[2];
 
     const ParagraphLayout layout{paragraph, font, max_width};
 
@@ -110,7 +103,6 @@ TEST_CASE("ParagraphLayout preserves consecutive whitespace", "[ParagraphLayout]
 
     CHECK(next_start == paragraph.graphemeCount());
 }
-
 
 TEST_CASE("ParagraphLayout handles a grapheme wider than the line", "[ParagraphLayout]") {
     auto font = makeFont();
@@ -134,7 +126,6 @@ TEST_CASE("ParagraphLayout handles a grapheme wider than the line", "[ParagraphL
     CHECK(layout.lines()[0].width > max_width);
 }
 
-
 TEST_CASE("ParagraphLayout respects exact width boundaries", "[ParagraphLayout]") {
     auto font = makeFont();
     const Paragraph paragraph{"WW"};
@@ -154,7 +145,6 @@ TEST_CASE("ParagraphLayout respects exact width boundaries", "[ParagraphLayout]"
     CHECK(layout.lines()[0].width <= max_width);
 }
 
-
 TEST_CASE("ParagraphLayout preserves UTF-8 grapheme boundaries", "[ParagraphLayout]") {
     auto font = makeFont();
     const Paragraph paragraph{"A👨‍👩‍👧‍👦B"};
@@ -171,45 +161,27 @@ TEST_CASE("ParagraphLayout preserves UTF-8 grapheme boundaries", "[ParagraphLayo
     }
 }
 
-
 TEST_CASE("ParagraphLayout rejects invalid maximum widths", "[ParagraphLayout]") {
     auto font = makeFont();
     const Paragraph paragraph{"Hello"};
 
     SECTION("zero width") {
-        CHECK_THROWS_AS(
-            (ParagraphLayout{paragraph, font, 0.0}),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((ParagraphLayout{paragraph, font, 0.0}), std::invalid_argument);
     }
 
     SECTION("negative width") {
-        CHECK_THROWS_AS(
-            (ParagraphLayout{paragraph, font, -100.0}),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((ParagraphLayout{paragraph, font, -100.0}), std::invalid_argument);
     }
 
     SECTION("infinite width") {
-        CHECK_THROWS_AS(
-            (ParagraphLayout{
-                paragraph,
-                font,
-                std::numeric_limits<double>::infinity()
-            }),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((ParagraphLayout{paragraph, font, std::numeric_limits<double>::infinity()}),
+                        std::invalid_argument);
     }
 
     SECTION("NaN width") {
         CHECK_THROWS_AS(
-            (ParagraphLayout{
-                paragraph,
-                font,
-                std::numeric_limits<double>::quiet_NaN()
-            }),
-            std::invalid_argument
-        );
+            (ParagraphLayout{paragraph, font, std::numeric_limits<double>::quiet_NaN()}),
+            std::invalid_argument);
     }
 }
 
@@ -248,13 +220,9 @@ TEST_CASE("ParagraphLayout line widths match CoreText", "[ParagraphLayout]") {
         const auto byte_start = segmenter.byteOffset(line.start);
         const auto byte_end = segmenter.byteOffset(line.end());
 
-        const std::string line_text{
-            utf8.data() + byte_start,
-            byte_end - byte_start
-        };
+        const std::string line_text{utf8.data() + byte_start, byte_end - byte_start};
 
-        const auto expected_width =
-            font.textDimension(line_text.c_str()).width;
+        const auto expected_width = font.textDimension(line_text.c_str()).width;
 
         INFO("Line start: " << line.start);
         INFO("Line length: " << line.length);
@@ -276,26 +244,14 @@ TEST_CASE("ParagraphLayout applies first-line indentation", "[ParagraphLayout]")
     const double max_width = advances[0] * 3.0;
     const double first_line_indent = advances[0];
 
-    const ParagraphLayout normal_layout{
-        paragraph,
-        font,
-        max_width
-    };
+    const ParagraphLayout normal_layout{paragraph, font, max_width};
 
-    const ParagraphLayout indented_layout{
-        paragraph,
-        font,
-        max_width,
-        first_line_indent
-    };
+    const ParagraphLayout indented_layout{paragraph, font, max_width, first_line_indent};
 
     REQUIRE(indented_layout.lines().size() > 1);
 
     CHECK(indented_layout.lines()[0].indent == first_line_indent);
-    CHECK(
-        indented_layout.lines()[0].length <
-        normal_layout.lines()[0].length
-    );
+    CHECK(indented_layout.lines()[0].length < normal_layout.lines()[0].length);
 
     for (std::size_t i = 1; i < indented_layout.lines().size(); ++i) {
         CHECK(indented_layout.lines()[i].indent == 0.0);
@@ -315,17 +271,11 @@ TEST_CASE("ParagraphLayout calculates horizontal alignment offsets", "[Paragraph
 
     const double max_width = text_width + 100.0;
 
-    const ParagraphLayout left_layout{
-        paragraph, font, max_width, 0.0, TextAlignment::Left
-    };
+    const ParagraphLayout left_layout{paragraph, font, max_width, 0.0, TextAlignment::Left};
 
-    const ParagraphLayout center_layout{
-        paragraph, font, max_width, 0.0, TextAlignment::Center
-    };
+    const ParagraphLayout center_layout{paragraph, font, max_width, 0.0, TextAlignment::Center};
 
-    const ParagraphLayout right_layout{
-        paragraph, font, max_width, 0.0, TextAlignment::Right
-    };
+    const ParagraphLayout right_layout{paragraph, font, max_width, 0.0, TextAlignment::Right};
 
     REQUIRE(left_layout.lines().size() == 1);
     REQUIRE(center_layout.lines().size() == 1);
@@ -344,20 +294,9 @@ TEST_CASE("ParagraphLayout calculates justification spacing", "[ParagraphLayout]
 
     // Force the paragraph to wrap after the second word.
     const double max_width =
-        advances[0] +
-        advances[1] +
-        advances[2] +
-        advances[3] +
-        advances[4] +
-        20.0;
+        advances[0] + advances[1] + advances[2] + advances[3] + advances[4] + 20.0;
 
-    const ParagraphLayout layout{
-        paragraph,
-        font,
-        max_width,
-        0.0,
-        TextAlignment::Justified
-    };
+    const ParagraphLayout layout{paragraph, font, max_width, 0.0, TextAlignment::Justified};
 
     REQUIRE(layout.lines().size() > 1);
 
@@ -375,16 +314,12 @@ TEST_CASE("ParagraphLayout calculates justification spacing", "[ParagraphLayout]
 
 TEST_CASE("ParagraphLayout breaks at soft hyphens", "[ParagraphLayout]") {
     auto font = makeFont();
-    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+    const Paragraph paragraph{"ab\xC2\xAD"
+                              "cd"};
 
-    const double max_width =
-        font.textDimension("ab-").width;
+    const double max_width = font.textDimension("ab-").width;
 
-    const ParagraphLayout layout{
-        paragraph,
-        font,
-        max_width
-    };
+    const ParagraphLayout layout{paragraph, font, max_width};
 
     REQUIRE(layout.lines().size() == 2);
 
@@ -403,49 +338,88 @@ TEST_CASE("ParagraphLayout breaks at soft hyphens", "[ParagraphLayout]") {
 
 TEST_CASE("ParagraphLayout hides unused soft hyphens", "[ParagraphLayout]") {
     auto font = makeFont();
-    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+    const Paragraph paragraph{"ab\xC2\xAD"
+                              "cd"};
 
-    const auto expected_width =
-        font.textDimension("abcd").width;
+    const auto expected_width = font.textDimension("abcd").width;
 
-    const ParagraphLayout layout{
-        paragraph,
-        font,
-        400.0
-    };
+    const ParagraphLayout layout{paragraph, font, 400.0};
 
     REQUIRE(layout.lines().size() == 1);
 
     CHECK_FALSE(layout.lines()[0].ends_with_soft_hyphen);
-    CHECK(std::abs(
-        layout.lines()[0].width - expected_width
-    ) < 0.01);
+    CHECK(std::abs(layout.lines()[0].width - expected_width) < 0.01);
 }
 
 TEST_CASE("ParagraphLayout rejects soft hyphen breaks that do not fit", "[ParagraphLayout]") {
     auto font = makeFont();
-    const Paragraph paragraph{"ab\xC2\xAD" "cd"};
+    const Paragraph paragraph{"ab\xC2\xAD"
+                              "cd"};
 
-    const double prefix_width =
-        font.textDimension("ab").width;
+    const double prefix_width = font.textDimension("ab").width;
 
-    const double hyphenated_width =
-        font.textDimension("ab-").width;
+    const double hyphenated_width = font.textDimension("ab-").width;
 
     REQUIRE(hyphenated_width > prefix_width);
 
     // Enough room for "ab", but not for "ab-".
-    const double max_width =
-        (prefix_width + hyphenated_width) * 0.5;
+    const double max_width = (prefix_width + hyphenated_width) * 0.5;
 
-    const ParagraphLayout layout{
-        paragraph,
-        font,
-        max_width
-    };
+    const ParagraphLayout layout{paragraph, font, max_width};
 
     REQUIRE(layout.lines().size() >= 2);
 
     CHECK_FALSE(layout.lines()[0].ends_with_soft_hyphen);
     CHECK(layout.lines()[0].width <= max_width);
+}
+
+TEST_CASE("ParagraphLayout applies tab stops from the left text edge", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"A\tB"};
+
+    std::vector<double> advances;
+    paragraph.graphemeAdvances(font, advances, true);
+    REQUIRE(advances.size() == 3);
+
+    constexpr double left_indent = 10.0;
+    constexpr double first_line_indent = 5.0;
+    constexpr double tab_stop = 100.0;
+
+    const ParagraphLayout layout{paragraph,           font,        400.0,     first_line_indent,
+                                 TextAlignment::Left, left_indent, {tab_stop}};
+
+    REQUIRE(layout.lines().size() == 1);
+
+    const auto& line = layout.lines()[0];
+    REQUIRE(line.grapheme_offsets.size() == 4);
+
+    CHECK(std::abs(line.grapheme_offsets[0]) < 0.001);
+    CHECK(std::abs(line.grapheme_offsets[1] - advances[0]) < 0.001);
+
+    const auto expected_after_tab = tab_stop - left_indent - first_line_indent;
+
+    CHECK(std::abs(line.grapheme_offsets[2] - expected_after_tab) < 0.001);
+
+    const auto caret = layout.caretPosition(paragraph, font, 2);
+    CHECK(std::abs(caret.x + left_indent - tab_stop) < 0.001);
+}
+
+TEST_CASE("ParagraphLayout validates tab stops and provides line offsets", "[ParagraphLayout]") {
+    auto font = makeFont();
+    const Paragraph paragraph{"A\tB"};
+    const std::vector<double> invalid_tab_stops{200.0, 100.0};
+
+    REQUIRE_THROWS_AS(
+        ParagraphLayout(paragraph, font, 400.0, 0.0, TextAlignment::Left, 0.0, invalid_tab_stops),
+        std::invalid_argument);
+
+    const ParagraphLayout layout{paragraph, font, 400.0};
+    REQUIRE(layout.lines().size() == 1);
+
+    const auto& line = layout.lines()[0];
+    REQUIRE(line.grapheme_offsets.size() == line.length + 1);
+
+    for (std::size_t index = 1; index < line.grapheme_offsets.size(); ++index) {
+        CHECK(line.grapheme_offsets[index] >= line.grapheme_offsets[index - 1]);
+    }
 }

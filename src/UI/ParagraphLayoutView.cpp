@@ -1,7 +1,5 @@
 #include <grain/UI/ParagraphLayoutView.hpp>
 
-#include <grain/Text/Unicode/GraphemeSegmenter.hpp>
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -9,6 +7,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace Grain {
 
@@ -16,43 +15,122 @@ using namespace Text;
 
 namespace {
 
-constexpr double left_margin = 24.0;
 constexpr double top_margin = 24.0;
 constexpr double estimated_paragraph_height = 32.0;
 
-const Color line_color{1.0f, 0.0f, 0.0f, 0.1f};
-const Color grapheme_color{0.0f, 0.75f, 0.0f, 0.1f};
 const Color text_color{0.1f, 0.1f, 0.1f, 1.0f};
-const Color baseline_color{1.0f, 0.0f, 0.7f, 0.1f};
 const Color selection_color{0.25f, 0.45f, 0.85f, 0.3f};
 
-auto lineText(
-    const Paragraph& paragraph,
-    GraphemeIndex start,
-    GraphemeIndex length
-) -> std::string {
+[[nodiscard]] auto visualLineHeight(const ParagraphLine& line, double fallback) noexcept -> double {
+    return line.height > 0.0 ? line.height : fallback;
+}
 
-    const auto utf8 = paragraph.text().utf8();
+[[nodiscard]] auto visualLineTop(const std::vector<ParagraphLine>& lines, std::size_t line_index,
+                                 double fallback) noexcept -> double {
+    double top = 0.0;
 
-    const GraphemeSegmenter segmenter{utf8};
+    for (std::size_t index = 0; index < line_index; ++index) {
+        top += visualLineHeight(lines[index], fallback);
+    }
 
-    const auto end = static_cast<GraphemeIndex>(
-        start + length
-    );
+    return top;
+}
 
+[[nodiscard]] auto hasVisibleInlineObjectAt(const Paragraph& paragraph, GraphemeIndex position)
+    -> bool {
+    for (const auto& object : paragraph.inlineObjects()) {
+        if (object.visible() && object.position == position) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+[[nodiscard]] auto hasCustomPositions(const Paragraph& paragraph, const ParagraphLine& line)
+    -> bool {
+    for (const auto& object : paragraph.inlineObjects()) {
+        if (object.visible() && object.position >= line.start && object.position < line.end()) {
+            return true;
+        }
+    }
+
+    for (auto index = line.start; index < line.end(); ++index) {
+        if (paragraph.text().grapheme(index) == "\t") {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+[[nodiscard]] auto lineHasCustomFormatting(const ParagraphLayout& layout, const ParagraphLine& line)
+    -> bool {
+    for (const auto& run : layout.formattingRuns()) {
+        if (run.end() <= line.start) {
+            continue;
+        }
+        if (run.range.start >= line.end()) {
+            break;
+        }
+        if (run.formatting != TextFormatting{}) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+[[nodiscard]] auto toColor(const TextColor& color) noexcept -> Color {
+    return {color.r, color.g, color.b, color.a};
+}
+
+[[nodiscard]] auto formattingForeground(const TextFormatting* formatting,
+                                        const Color& fallback) noexcept -> Color {
+    if (formatting != nullptr && formatting->foreground.has_value()) {
+        return toColor(*formatting->foreground);
+    }
+
+    return fallback;
+}
+
+void drawTextDecorations(GraphicContext& gc, const TextFormatting& formatting, const Font& font,
+                         const Color& color, double x, double baseline_y, double width) {
+    if (width <= 0.0) {
+        return;
+    }
+
+    const auto draw_line = [&](double y, double thickness) {
+        if (!std::isfinite(y) || !std::isfinite(thickness)) {
+            return;
+        }
+
+        gc.setStrokeColor(color);
+        gc.setStrokeWidth(std::max(1.0, thickness));
+        gc.beginPath();
+        gc.moveTo({x, y});
+        gc.lineTo({x + width, y});
+        gc.strokePath();
+    };
+
+    if (formatting.underline) {
+        draw_line(baseline_y - font.underlinePosition(), font.underlineThickness());
+    }
+
+    if (formatting.strikethrough) {
+        draw_line(baseline_y - font.xHeight() * 0.5, font.underlineThickness());
+    }
+}
+
+auto lineText(const Paragraph& paragraph, GraphemeIndex start, GraphemeIndex length)
+    -> std::string {
+    const auto end = static_cast<GraphemeIndex>(start + length);
     std::string result;
 
     for (auto index = start; index < end; ++index) {
-        const auto byte_start = segmenter.byteOffset(index);
-        const auto byte_end = segmenter.byteOffset(index + 1);
+        const auto grapheme = paragraph.text().grapheme(index);
 
-        const std::string_view grapheme(
-            utf8.data() + byte_start,
-            byte_end - byte_start
-        );
-
-        // Soft hyphens are invisible unless the line
-        // explicitly ends with one.
+        // Soft hyphens are invisible unless the line explicitly ends with one.
         if (grapheme != "\xC2\xAD") {
             result.append(grapheme);
         }
@@ -61,17 +139,12 @@ auto lineText(
     return result;
 }
 
-auto graphemeText(
-    const Paragraph& paragraph,
-    GraphemeIndex index
-) -> std::string {
+auto graphemeText(const Paragraph& paragraph, GraphemeIndex index) -> std::string {
 
     return lineText(paragraph, index, 1);
 }
 
-auto isJustificationWhitespace(
-    std::string_view grapheme
-) -> bool {
+auto isJustificationWhitespace(std::string_view grapheme) -> bool {
 
     if (grapheme.empty()) {
         return false;
@@ -79,12 +152,9 @@ auto isJustificationWhitespace(
 
     // ASCII whitespace: U+0009 through U+000D and U+0020.
     if (grapheme.size() == 1) {
-        const auto character =
-            static_cast<unsigned char>(grapheme.front());
+        const auto character = static_cast<unsigned char>(grapheme.front());
 
-        return
-            (character >= 0x09 && character <= 0x0D) ||
-            character == 0x20;
+        return (character >= 0x09 && character <= 0x0D) || character == 0x20;
     }
 
     // CRLF is a single extended grapheme cluster.
@@ -94,47 +164,38 @@ auto isJustificationWhitespace(
 
     // Unicode White_Space property.
     static constexpr std::string_view unicode_whitespace[] = {
-        "\xC2\x85",       // U+0085 NEXT LINE
-        "\xC2\xA0",       // U+00A0 NO-BREAK SPACE
-        "\xE1\x9A\x80",   // U+1680 OGHAM SPACE MARK
+        "\xC2\x85",     // U+0085 NEXT LINE
+        "\xC2\xA0",     // U+00A0 NO-BREAK SPACE
+        "\xE1\x9A\x80", // U+1680 OGHAM SPACE MARK
 
-        "\xE2\x80\x80",   // U+2000 EN QUAD
-        "\xE2\x80\x81",   // U+2001 EM QUAD
-        "\xE2\x80\x82",   // U+2002 EN SPACE
-        "\xE2\x80\x83",   // U+2003 EM SPACE
-        "\xE2\x80\x84",   // U+2004 THREE-PER-EM SPACE
-        "\xE2\x80\x85",   // U+2005 FOUR-PER-EM SPACE
-        "\xE2\x80\x86",   // U+2006 SIX-PER-EM SPACE
-        "\xE2\x80\x87",   // U+2007 FIGURE SPACE
-        "\xE2\x80\x88",   // U+2008 PUNCTUATION SPACE
-        "\xE2\x80\x89",   // U+2009 THIN SPACE
-        "\xE2\x80\x8A",   // U+200A HAIR SPACE
+        "\xE2\x80\x80", // U+2000 EN QUAD
+        "\xE2\x80\x81", // U+2001 EM QUAD
+        "\xE2\x80\x82", // U+2002 EN SPACE
+        "\xE2\x80\x83", // U+2003 EM SPACE
+        "\xE2\x80\x84", // U+2004 THREE-PER-EM SPACE
+        "\xE2\x80\x85", // U+2005 FOUR-PER-EM SPACE
+        "\xE2\x80\x86", // U+2006 SIX-PER-EM SPACE
+        "\xE2\x80\x87", // U+2007 FIGURE SPACE
+        "\xE2\x80\x88", // U+2008 PUNCTUATION SPACE
+        "\xE2\x80\x89", // U+2009 THIN SPACE
+        "\xE2\x80\x8A", // U+200A HAIR SPACE
 
-        "\xE2\x80\xA8",   // U+2028 LINE SEPARATOR
-        "\xE2\x80\xA9",   // U+2029 PARAGRAPH SEPARATOR
-        "\xE2\x80\xAF",   // U+202F NARROW NO-BREAK SPACE
-        "\xE2\x81\x9F",   // U+205F MEDIUM MATHEMATICAL SPACE
-        "\xE3\x80\x80"    // U+3000 IDEOGRAPHIC SPACE
+        "\xE2\x80\xA8", // U+2028 LINE SEPARATOR
+        "\xE2\x80\xA9", // U+2029 PARAGRAPH SEPARATOR
+        "\xE2\x80\xAF", // U+202F NARROW NO-BREAK SPACE
+        "\xE2\x81\x9F", // U+205F MEDIUM MATHEMATICAL SPACE
+        "\xE3\x80\x80"  // U+3000 IDEOGRAPHIC SPACE
     };
 
-    return std::find(
-        std::begin(unicode_whitespace),
-        std::end(unicode_whitespace),
-        grapheme
-    ) != std::end(unicode_whitespace);
+    return std::find(std::begin(unicode_whitespace), std::end(unicode_whitespace), grapheme) !=
+           std::end(unicode_whitespace);
 }
 
 } // namespace
 
-ParagraphLayoutView::ParagraphLayoutView(
-    double layout_width
-)
-    : layout_width_(layout_width) {
-}
+ParagraphLayoutView::ParagraphLayoutView() = default;
 
-void ParagraphLayoutView::setDocument(
-    const Text::TextDocument& document
-) {
+void ParagraphLayoutView::setDocument(Text::TextDocument& document) {
     document_ = &document;
 
     rebuildLayout();
@@ -143,14 +204,21 @@ void ParagraphLayoutView::setDocument(
 }
 
 void ParagraphLayoutView::setLayoutWidth(double width) {
-    if (width <= 0.0 || width == layout_width_) {
+    if (document_ == nullptr || !std::isfinite(width) || width <= 0.0) {
         return;
     }
 
-    layout_width_ = width;
+    auto format = document_->format();
+
+    if (width == format.contentWidth()) {
+        return;
+    }
+
+    format.setPageWidth(width + format.marginLeft() + format.marginRight());
+
+    document_->setFormat(std::move(format));
 
     rebuildLayout();
-
     requestRedraw();
 }
 
@@ -162,14 +230,11 @@ auto ParagraphLayoutView::contentSize() const -> Sized {
         layout_->layoutAllParagraphs();
     }
 
-    const auto height = layout_
-        ? layout_->totalHeight()
-        : 0.0;
+    const auto height = layout_ ? layout_->totalHeight() : 0.0;
 
-    return {
-        layout_width_ + left_margin * 2.0,
-        height + top_margin * 2.0
-    };
+    const auto width = layout_ ? layout_->pageWidth() : 0.0;
+
+    return {width, height + top_margin * 2.0};
 }
 
 void ParagraphLayoutView::rebuildLayout() {
@@ -181,53 +246,35 @@ void ParagraphLayoutView::rebuildLayout() {
         return;
     }
 
-    layout_ = std::make_unique<TextDocumentLayout>(
-        *document_,
-        layout_width_,
-        estimated_paragraph_height
-    );
+    layout_ = std::make_unique<TextDocumentLayout>(*document_, estimated_paragraph_height);
 }
 
-void ParagraphLayoutView::drawContent(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
+void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
     if (document_ == nullptr || layout_ == nullptr) {
         return;
     }
 
     const auto previous_revision = layout_->layoutRevision();
 
-    layout_->laidOutParagraphs(
-        std::max(0.0, dirty_rect.y - top_margin),
-        dirty_rect.height,
-        visible_paragraphs_
-    );
+    layout_->laidOutParagraphs(std::max(0.0, dirty_rect.y - top_margin), dirty_rect.height,
+                               visible_paragraphs_);
 
 #ifdef GRAIN_DEBUG_TEXT_LAYOUT
-    std::cerr
-        << "[ParagraphLayoutView] "
-        << "dirty_y=" << dirty_rect.y
-        << ", dirty_height=" << dirty_rect.height
-        << ", total_height=" << layout_->totalHeight();
+    std::cerr << "[ParagraphLayoutView] "
+              << "dirty_y=" << dirty_rect.y << ", dirty_height=" << dirty_rect.height
+              << ", total_height=" << layout_->totalHeight();
 
     if (visible_paragraphs_.empty()) {
         std::cerr << ", visible=empty\n";
-    }
-    else {
-        std::cerr
-            << ", first=" << visible_paragraphs_.front().index
-            << ", last=" << visible_paragraphs_.back().index
-            << ", count=" << visible_paragraphs_.size()
-            << '\n';
+    } else {
+        std::cerr << ", first=" << visible_paragraphs_.front().index
+                  << ", last=" << visible_paragraphs_.back().index
+                  << ", count=" << visible_paragraphs_.size() << '\n';
     }
 
 #endif
 
-    if (
-        layout_->layoutRevision() != previous_revision &&
-        layout_changed_callback_
-    ) {
+    if (layout_->layoutRevision() != previous_revision && layout_changed_callback_) {
         layout_changed_callback_();
     }
 
@@ -240,13 +287,9 @@ void ParagraphLayoutView::drawContent(
         selection_start = selection_->anchor;
         selection_end = selection_->focus;
 
-        if (
-            selection_end->paragraph < selection_start->paragraph ||
-            (
-                selection_end->paragraph == selection_start->paragraph &&
-                selection_end->grapheme < selection_start->grapheme
-            )
-        ) {
+        if (selection_end->paragraph < selection_start->paragraph ||
+            (selection_end->paragraph == selection_start->paragraph &&
+             selection_end->grapheme < selection_start->grapheme)) {
             std::swap(selection_start, selection_end);
         }
     }
@@ -266,287 +309,232 @@ void ParagraphLayoutView::drawContent(
             continue;
         }
 
-        const auto* style =
-            document_->paragraphStyle(paragraph->styleId());
+        const auto* style = document_->paragraphStyle(paragraph->styleId());
 
-        const auto* font =
-            document_->font(paragraph->styleId());
+        const auto* font = document_->font(paragraph->styleId());
 
         if (font == nullptr) {
             continue;
         }
 
-        const Color foreground =
-            style != nullptr
-                ? Color{
-                    style->foreground.r,
-                    style->foreground.g,
-                    style->foreground.b,
-                    style->foreground.a
-                }
-                : text_color;
+        const Color foreground = style != nullptr ? Color{style->foreground.r, style->foreground.g,
+                                                          style->foreground.b, style->foreground.a}
+                                                  : text_color;
 
         const double line_height =
-            style != nullptr && style->line_height > 0.0
-                ? style->line_height
-                : font->lineHeight();
+            style != nullptr && style->line_height > 0.0 ? style->line_height : font->lineHeight();
 
-        const double space_before =
-            style != nullptr
-                ? std::max(0.0, style->space_before)
-                : 0.0;
+        const double space_before = style != nullptr ? std::max(0.0, style->space_before) : 0.0;
 
-        const double indent_left =
-            style != nullptr
-                ? style->indent_left
-                : 0.0;
+        const double indent_left = style != nullptr ? style->indent_left : 0.0;
 
-        const double paragraph_x =
-            left_margin + indent_left;
+        const double paragraph_x = layout_->marginLeft() + indent_left;
 
-        std::vector<double> advances;
-
-        paragraph->graphemeAdvances(
-            *font,
-            advances,
-            true
-        );
-
-        double line_y =
-            top_margin +
-            data.geometry.top +
-            space_before;
+        double line_y = top_margin + data.geometry.top + space_before;
 
         // Calculate the selection range for this paragraph
 
-        const bool paragraph_is_selected =
-            selection_start.has_value() &&
-            data.index >= selection_start->paragraph &&
-            data.index <= selection_end->paragraph;
+        const bool paragraph_is_selected = selection_start.has_value() &&
+                                           data.index >= selection_start->paragraph &&
+                                           data.index <= selection_end->paragraph;
 
         const GraphemeIndex selected_start =
-            paragraph_is_selected &&
-            data.index == selection_start->paragraph
+            paragraph_is_selected && data.index == selection_start->paragraph
                 ? static_cast<GraphemeIndex>(selection_start->grapheme)
                 : 0;
 
         const GraphemeIndex selected_end =
-            paragraph_is_selected &&
-            data.index == selection_end->paragraph
+            paragraph_is_selected && data.index == selection_end->paragraph
                 ? static_cast<GraphemeIndex>(selection_end->grapheme)
                 : paragraph->graphemeCount();
 
         for (const auto& line : data.layout->lines()) {
+            const double current_line_height = visualLineHeight(line, line_height);
 
-            const double line_x =
-                paragraph_x +
-                line.indent +
-                line.alignment_offset;
+            const double line_x = paragraph_x + line.indent + line.alignment_offset;
 
             const bool justified =
                 style != nullptr &&
-                style->alignment == TextAlignment::Justified &&
+                paragraph->effectiveAlignment(*style) == TextAlignment::Justified &&
                 line.justification_extra > 0.0;
 
-            // Draw selection
+            const bool has_inline_or_tab = hasCustomPositions(*paragraph, line);
+            const bool custom_formatting = lineHasCustomFormatting(*data.layout, line);
+            const bool custom_positions = has_inline_or_tab || custom_formatting;
+
+            // Marker backgrounds sit below the selection and the text.
+            for (const auto& run : data.layout->formattingRuns()) {
+                if (!run.formatting.background.has_value()) {
+                    continue;
+                }
+
+                const auto range_start = std::max(run.range.start, line.start);
+                const auto range_end = std::min(run.end(), line.end());
+
+                if (range_start >= range_end) {
+                    continue;
+                }
+
+                const auto start_offset = static_cast<std::size_t>(range_start - line.start);
+                const auto end_offset = static_cast<std::size_t>(range_end - line.start);
+                const double x1 = line_x + line.grapheme_offsets.at(start_offset);
+                const double x2 = line_x + line.grapheme_offsets.at(end_offset);
+
+                if (x2 > x1) {
+                    gc.setFillColor(toColor(*run.formatting.background));
+                    gc.fillRect({x1, line_y, x2 - x1, current_line_height});
+                }
+            }
 
             if (paragraph_is_selected) {
-                const auto range_start = std::max(
-                    selected_start,
-                    line.start
-                );
+                const auto range_start = std::max(selected_start, line.start);
 
-                const auto range_end = std::min(
-                    selected_end,
-                    line.end()
-                );
+                const auto range_end = std::min(selected_end, line.end());
 
                 if (range_start < range_end) {
-                    const bool justified =
-                        style != nullptr &&
-                        style->alignment == TextAlignment::Justified &&
-                        line.justification_extra > 0.0;
-
                     auto x_for_grapheme = [&](GraphemeIndex position) {
-                        double x = line.indent + line.alignment_offset;
+                        const auto clamped = std::clamp(position, line.start, line.end());
 
-                        for (GraphemeIndex i = line.start; i < position; ++i) {
-                            if (i >= advances.size()) {
-                                break;
-                            }
+                        const auto index = static_cast<std::size_t>(clamped - line.start);
 
-                            x += advances[i];
-
-                            if (justified &&
-                                isJustificationWhitespace(graphemeText(*paragraph, i))) {
-                                x += line.justification_extra;
-                                }
-                        }
-
-                        return x;
+                        return line.indent + line.alignment_offset +
+                               line.grapheme_offsets.at(index);
                     };
 
                     const double x1 = x_for_grapheme(range_start);
                     const double x2 = x_for_grapheme(range_end);
 
                     gc.setFillColor(selection_color);
-                    gc.fillRect({
-                        left_margin + indent_left + x1,
-                        line_y,
-                        std::max(1.0, x2 - x1),
-                        line_height
-                    });
+                    gc.fillRect(
+                        {paragraph_x + x1, line_y, std::max(1.0, x2 - x1), current_line_height});
                 }
             }
 
-            //------------------------------------------------------------------
-            //  Draw text
-            //------------------------------------------------------------------
+            const double line_baseline = line.baseline > 0.0 ? line.baseline : font->ascent();
 
-            if (!justified) {
-                const auto text = lineText(
-                    *paragraph,
-                    line.start,
-                    line.length
-                );
+            if (!justified && !custom_positions) {
+                const auto text = lineText(*paragraph, line.start, line.length);
 
-                gc.drawText(
-                    String{text},
-                    {line_x, line_y},
-                    font,
-                    foreground
-                );
+                gc.drawText(String{text}, {line_x, line_y}, font, foreground);
+            } else if (custom_formatting && !justified && !has_inline_or_tab) {
+                for (const auto& run : data.layout->formattingRuns()) {
+                    const auto range_start = std::max(run.range.start, line.start);
+                    const auto range_end = std::min(run.end(), line.end());
 
-                if (line.ends_with_soft_hyphen) {
-                    gc.drawText(
-                        String{"-"},
-                        {
-                            line_x + line.width -
-                                font->glyphAdvanceWidth("-"),
-                            line_y
-                        },
-                        font,
-                        foreground
-                    );
+                    if (range_start >= range_end) {
+                        continue;
+                    }
+
+                    const auto text = lineText(*paragraph, range_start, range_end - range_start);
+
+                    if (text.empty()) {
+                        continue;
+                    }
+
+                    const auto* run_font = run.font != nullptr ? run.font : font;
+                    const Color run_foreground = formattingForeground(&run.formatting, foreground);
+                    const auto start_offset = static_cast<std::size_t>(range_start - line.start);
+                    const auto end_offset = static_cast<std::size_t>(range_end - line.start);
+                    const double x1 = line_x + line.grapheme_offsets.at(start_offset);
+                    const double x2 = line_x + line.grapheme_offsets.at(end_offset);
+                    const double y = line_y + line_baseline - run_font->ascent();
+
+                    gc.drawText(String{text}, {x1, y}, run_font, run_foreground);
+                    drawTextDecorations(gc, run.formatting, *run_font, run_foreground, x1,
+                                        line_y + line_baseline, x2 - x1);
                 }
-
             } else {
-                double x = line_x;
-
-                for (GraphemeIndex i = line.start; i < line.end(); ++i) {
-                    if (i >= advances.size()) {
-                        break;
+                for (auto index = line.start; index < line.end(); ++index) {
+                    if (hasVisibleInlineObjectAt(*paragraph, index)) {
+                        continue;
                     }
 
-                    const auto text = graphemeText(
-                        *paragraph,
-                        i
-                    );
+                    const auto grapheme = paragraph->text().grapheme(index);
 
-                    // Soft hyphens are invisible unless this line breaks here.
-                    if (text != "\xC2\xAD") {
-                        gc.drawText(
-                            String{text},
-                            {x, line_y},
-                            font,
-                            foreground
-                        );
+                    if (grapheme == "\xC2\xAD") {
+                        continue;
                     }
 
-                    x += advances[i];
+                    const auto offset_index = static_cast<std::size_t>(index - line.start);
+                    const auto* run = data.layout->formatRunAt(index);
+                    const auto* run_font =
+                        run != nullptr && run->font != nullptr ? run->font : font;
+                    const auto* run_formatting = run != nullptr ? &run->formatting : nullptr;
+                    const Color run_foreground = formattingForeground(run_formatting, foreground);
 
-                    if (isJustificationWhitespace(text)) {
-                        x += line.justification_extra;
-                    }
-     }
+                    const double x = line_x + line.grapheme_offsets.at(offset_index);
+                    const double next_x = line_x + line.grapheme_offsets.at(offset_index + 1);
+                    const double y = line_y + line_baseline - run_font->ascent();
 
-                if (line.ends_with_soft_hyphen) {
-                    gc.drawText(
-                        String{"-"},
-                        {x, line_y},
-                        font,
-                        foreground
-                    );
-                }
-            }
+                    gc.drawText(String{std::string{grapheme}}, {x, y}, run_font, run_foreground);
 
-			if (false) {
-                // Red: complete visual line.
-			    gc.setStrokeColor(line_color);
-                gc.strokeRect({
-                    line_x,
-                    line_y,
-                    line.width + (
-                        justified
-                            ? line.justification_extra
-                            : 0.0
-                    ),
-                    line_height
-                });
-
-                // Pink: font baseline.
-                const double baseline_y =
-                    line_y + font->ascent();
-
-                const double glyph_top =
-                    baseline_y - font->ascent();
-
-                const double glyph_bottom =
-                    baseline_y + font->descent();
-
-                const double glyph_height =
-                    glyph_bottom - glyph_top;
-
-                gc.setStrokeColor(baseline_color);
-                gc.beginPath();
-                gc.moveTo({line_x, baseline_y});
-                gc.lineTo({line_x + line.width, baseline_y});
-                gc.strokePath();
-
-                // Green: individual grapheme bounds.
-                gc.setStrokeColor(grapheme_color);
-
-                double x = line_x;
-
-                for (GraphemeIndex i = line.start;
-                     i < line.end();
-                     ++i) {
-
-                    if (i >= advances.size()) {
-                        break;
-                    }
-
-                    const double advance = advances[i];
-
-                    gc.strokeRect({
-                        x,
-                        glyph_top,
-                        advance,
-                        glyph_height
-                    });
-
-                    x += advance;
-
-                    if (justified) {
-                        const auto text = graphemeText(*paragraph, i);
-
-                        if (isJustificationWhitespace(text)) {
-                            x += line.justification_extra;
-                        }
+                    if (run_formatting != nullptr) {
+                        drawTextDecorations(gc, *run_formatting, *run_font, run_foreground, x,
+                                            line_y + line_baseline, next_x - x);
                     }
                 }
             }
 
-            // Always advance to the next visual line.
-            line_y += line_height;
+            if (line.ends_with_soft_hyphen) {
+                const auto* run =
+                    line.length > 0 ? data.layout->formatRunAt(line.end() - 1) : nullptr;
+                const auto* hyphen_font = run != nullptr && run->font != nullptr ? run->font : font;
+                const auto* run_formatting = run != nullptr ? &run->formatting : nullptr;
+                const Color run_foreground = formattingForeground(run_formatting, foreground);
+                const double hyphen_width = line.trailing_hyphen_width > 0.0
+                                                ? line.trailing_hyphen_width
+                                                : font->glyphAdvanceWidth("-");
+                const double x = line_x + line.width - hyphen_width;
+                const double y = line_y + line_baseline - hyphen_font->ascent();
+
+                gc.drawText(String{"-"}, {x, y}, hyphen_font, run_foreground);
+
+                if (run_formatting != nullptr) {
+                    drawTextDecorations(gc, *run_formatting, *hyphen_font, run_foreground, x,
+                                        line_y + line_baseline, hyphen_width);
+                }
+            }
+
+            for (const auto& object : paragraph->inlineObjects()) {
+                if (!object.visible() || object.image == nullptr || object.position < line.start ||
+                    object.position >= line.end()) {
+                    continue;
+                }
+
+                const auto offset_index = static_cast<std::size_t>(object.position - line.start);
+
+                const double x = line_x + line.grapheme_offsets.at(offset_index);
+
+                double y = line_y;
+
+                switch (object.vertical_alignment) {
+                case InlineVerticalAlignment::Center:
+                    y += (current_line_height - object.height) * 0.5;
+                    break;
+
+                case InlineVerticalAlignment::Top:
+                    break;
+
+                case InlineVerticalAlignment::Bottom:
+                    y += current_line_height - object.height;
+                    break;
+
+                case InlineVerticalAlignment::Baseline:
+                default:
+                    y += current_line_height - line_height + line_baseline - object.height -
+                         object.baseline_offset;
+                    break;
+                }
+
+                gc.drawImage(*object.image, {x, y, object.width, object.height});
+            }
+
+            line_y += current_line_height;
         }
     }
 
     if (cursor_position_.has_value()) {
-        const auto rect = cursorRect(
-            *cursor_position_,
-            cursor_affinity_
-        );
+        const auto rect = cursorRect(*cursor_position_, cursor_affinity_);
 
         gc.setFillColor(text_color);
         gc.fillRect(rect);
@@ -555,22 +543,16 @@ void ParagraphLayoutView::drawContent(
     gc.restore();
 }
 
-void ParagraphLayoutView::setCursorPosition(
-    Text::TextPosition position,
-    TextEditorState::CursorAffinity affinity
-) {
+void ParagraphLayoutView::setCursorPosition(Text::TextPosition position,
+                                            TextEditorState::CursorAffinity affinity) {
     cursor_position_ = position;
     cursor_affinity_ = affinity;
     requestRedraw();
 }
 
-auto ParagraphLayoutView::textPositionAt(
-    const Vec2d& position
-) -> Text::TextPosition {
+auto ParagraphLayoutView::textPositionAt(const Vec2d& position) -> Text::TextPosition {
 
-    if (document_ == nullptr ||
-        layout_ == nullptr ||
-        document_->paragraphCount() == 0) {
+    if (document_ == nullptr || layout_ == nullptr || document_->paragraphCount() == 0) {
         return {};
     }
 
@@ -583,8 +565,7 @@ auto ParagraphLayoutView::textPositionAt(
 
     if (document_y >= document_height) {
         paragraph_index = paragraph_count - 1;
-    }
-    else if (document_y > 0.0) {
+    } else if (document_y > 0.0) {
         const auto index = layout_->paragraphAt(document_y);
 
         if (index.has_value()) {
@@ -592,169 +573,111 @@ auto ParagraphLayoutView::textPositionAt(
         }
     }
 
-    const auto* paragraph =
-        document_->paragraph(paragraph_index);
+    const auto* paragraph = document_->paragraph(paragraph_index);
 
     if (paragraph == nullptr) {
         return {};
     }
 
-    const auto* style =
-        document_->paragraphStyle(paragraph->styleId());
+    const auto* style = document_->paragraphStyle(paragraph->styleId());
 
-    const auto* font =
-        document_->font(paragraph->styleId());
+    const auto* font = document_->font(paragraph->styleId());
 
-    const auto* paragraph_layout =
-        layout_->paragraphLayout(paragraph_index);
+    const auto* paragraph_layout = layout_->paragraphLayout(paragraph_index);
 
-    if (font == nullptr ||
-        paragraph_layout == nullptr ||
-        paragraph_layout->lines().empty()) {
+    if (font == nullptr || paragraph_layout == nullptr || paragraph_layout->lines().empty()) {
         return {paragraph_index, 0};
     }
 
     const auto& lines = paragraph_layout->lines();
 
     const double line_height =
-        style != nullptr && style->line_height > 0.0
-            ? style->line_height
-            : font->lineHeight();
+        style != nullptr && style->line_height > 0.0 ? style->line_height : font->lineHeight();
 
-    const double space_before =
-        style != nullptr
-            ? std::max(0.0, style->space_before)
-            : 0.0;
+    const double space_before = style != nullptr ? std::max(0.0, style->space_before) : 0.0;
 
-    const double indent_left =
-        style != nullptr
-            ? style->indent_left
-            : 0.0;
+    const double indent_left = style != nullptr ? style->indent_left : 0.0;
 
-    const auto geometry =
-        layout_->paragraphGeometry(paragraph_index);
+    const auto geometry = layout_->paragraphGeometry(paragraph_index);
 
     // Determine the visual line from the vertical click position.
-    const double text_y =
-        position.y -
-        top_margin -
-        geometry.top -
-        space_before;
+    const double text_y = position.y - top_margin - geometry.top - space_before;
 
-    const auto raw_line_index = static_cast<long long>(
-        std::floor(text_y / line_height)
-    );
+    std::size_t line_index = 0;
+    double line_top = 0.0;
 
-    const auto line_index = static_cast<std::size_t>(
-        std::clamp(
-            raw_line_index,
-            0LL,
-            static_cast<long long>(lines.size() - 1)
-        )
-    );
+    for (; line_index + 1 < lines.size(); ++line_index) {
+        const auto current_height = visualLineHeight(lines[line_index], line_height);
+
+        if (text_y < line_top + current_height) {
+            break;
+        }
+
+        line_top += current_height;
+    }
 
     const auto& line = lines[line_index];
 
-    // Measure grapheme advances using the same data as cursor layout.
-    std::vector<double> advances;
-
-    paragraph->graphemeAdvances(
-        *font,
-        advances,
-        true
-    );
-
-    const double line_x =
-        left_margin +
-        indent_left +
-        line.indent +
-        line.alignment_offset;
+    const double line_x = layout_->marginLeft() + indent_left + line.indent + line.alignment_offset;
 
     const double target_x = position.x - line_x;
 
-    double current_x = 0.0;
-    double best_distance = std::abs(target_x);
-
+    double current_x = line.grapheme_offsets.front();
+    double best_distance = std::abs(target_x - current_x);
     auto best_grapheme = line.start;
 
-    const bool justified =
-        style != nullptr &&
-        style->alignment == TextAlignment::Justified &&
-        line.justification_extra > 0.0;
+    for (std::size_t offset_index = 1; offset_index < line.grapheme_offsets.size();
+         ++offset_index) {
+        current_x = line.grapheme_offsets[offset_index];
 
-    // Find the closest grapheme boundary on this visual line.
-    for (GraphemeIndex index = line.start;
-         index < line.end() && index < advances.size();
-         ++index) {
-
-        current_x += advances[index];
-
-        if (justified &&
-            isJustificationWhitespace(graphemeText(*paragraph, index))) {
-            current_x += line.justification_extra;
-        }
-
-        const double distance =
-            std::abs(target_x - current_x);
+        const double distance = std::abs(target_x - current_x);
 
         if (distance < best_distance) {
             best_distance = distance;
-            best_grapheme = index + 1;
+            best_grapheme = static_cast<GraphemeIndex>(line.start + offset_index);
         }
     }
 
-    if (line.ends_with_soft_hyphen) {
-        current_x += font->glyphAdvanceWidth("-");
+    current_x = line.grapheme_offsets.back();
 
-        const double distance =
-            std::abs(target_x - current_x);
+    if (line.ends_with_soft_hyphen) {
+        current_x += line.trailing_hyphen_width > 0.0 ? line.trailing_hyphen_width
+                                                      : font->glyphAdvanceWidth("-");
+
+        const double distance = std::abs(target_x - current_x);
 
         if (distance < best_distance) {
             best_grapheme = line.end();
         }
     }
 
-    return {
-        paragraph_index,
-        best_grapheme
-    };
+    return {paragraph_index, best_grapheme};
 }
 
-auto ParagraphLayoutView::moveCursorHorizontally(
-    Text::TextPosition position,
-    int direction,
-    TextEditorState::CursorAffinity affinity,
-    TextEditorState::CursorAffinity& result_affinity
-) -> Text::TextPosition {
+auto ParagraphLayoutView::moveCursorHorizontally(Text::TextPosition position, int direction,
+                                                 TextEditorState::CursorAffinity affinity,
+                                                 TextEditorState::CursorAffinity& result_affinity)
+    -> Text::TextPosition {
 
     result_affinity = affinity;
 
-    if (document_ == nullptr ||
-        layout_ == nullptr ||
-        document_->paragraphCount() == 0 ||
+    if (document_ == nullptr || layout_ == nullptr || document_->paragraphCount() == 0 ||
         direction == 0) {
         return position;
     }
 
-    position.paragraph = std::min(
-        position.paragraph,
-        document_->paragraphCount() - 1
-    );
+    position.paragraph = std::min(position.paragraph, document_->paragraphCount() - 1);
 
-    const auto* paragraph =
-        document_->paragraph(position.paragraph);
+    const auto* paragraph = document_->paragraph(position.paragraph);
 
     if (paragraph == nullptr) {
         return position;
     }
 
-    position.grapheme = std::min(
-        position.grapheme,
-        static_cast<std::size_t>(paragraph->graphemeCount())
-    );
+    position.grapheme =
+        std::min(position.grapheme, static_cast<std::size_t>(paragraph->graphemeCount()));
 
-    const auto* paragraph_layout =
-        layout_->paragraphLayout(position.paragraph);
+    const auto* paragraph_layout = layout_->paragraphLayout(position.paragraph);
 
     if (paragraph_layout == nullptr) {
         return position;
@@ -765,33 +688,23 @@ auto ParagraphLayoutView::moveCursorHorizontally(
     // Find whether the current position is shared by two
     // consecutive visual lines.
     for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
-        if (
-            lines[index].end() != position.grapheme ||
-            lines[index + 1].start != position.grapheme
-        ) {
+        if (lines[index].end() != position.grapheme ||
+            lines[index + 1].start != position.grapheme) {
             continue;
         }
 
         // Right: move from the end of the preceding line
         // to the beginning of the following line.
-        if (
-            direction > 0 &&
-            affinity == TextEditorState::CursorAffinity::Upstream
-        ) {
-            result_affinity =
-                TextEditorState::CursorAffinity::Downstream;
+        if (direction > 0 && affinity == TextEditorState::CursorAffinity::Upstream) {
+            result_affinity = TextEditorState::CursorAffinity::Downstream;
 
             return position;
         }
 
         // Left: move from the beginning of the following line
         // to the end of the preceding line.
-        if (
-            direction < 0 &&
-            affinity == TextEditorState::CursorAffinity::Downstream
-        ) {
-            result_affinity =
-                TextEditorState::CursorAffinity::Upstream;
+        if (direction < 0 && affinity == TextEditorState::CursorAffinity::Downstream) {
+            result_affinity = TextEditorState::CursorAffinity::Upstream;
 
             return position;
         }
@@ -803,29 +716,19 @@ auto ParagraphLayoutView::moveCursorHorizontally(
     if (direction < 0) {
         if (position.grapheme > 0) {
             --position.grapheme;
-        }
-        else if (position.paragraph > 0) {
+        } else if (position.paragraph > 0) {
             --position.paragraph;
 
-            const auto* previous =
-                document_->paragraph(position.paragraph);
+            const auto* previous = document_->paragraph(position.paragraph);
 
             if (previous != nullptr) {
                 position.grapheme = previous->graphemeCount();
             }
         }
-    }
-    else {
-        if (
-            position.grapheme <
-            static_cast<std::size_t>(paragraph->graphemeCount())
-        ) {
+    } else {
+        if (position.grapheme < static_cast<std::size_t>(paragraph->graphemeCount())) {
             ++position.grapheme;
-        }
-        else if (
-            position.paragraph + 1 <
-            document_->paragraphCount()
-        ) {
+        } else if (position.paragraph + 1 < document_->paragraphCount()) {
             ++position.paragraph;
             position.grapheme = 0;
         }
@@ -833,29 +736,19 @@ auto ParagraphLayoutView::moveCursorHorizontally(
 
     // When entering a wrapped-line boundary, remember which
     // visual side the cursor arrived from.
-    result_affinity =
-        TextEditorState::CursorAffinity::Downstream;
+    result_affinity = TextEditorState::CursorAffinity::Downstream;
 
     if (position.paragraph < document_->paragraphCount()) {
-        const auto* target_layout =
-            layout_->paragraphLayout(position.paragraph);
+        const auto* target_layout = layout_->paragraphLayout(position.paragraph);
 
         if (target_layout != nullptr) {
             const auto& target_lines = target_layout->lines();
 
-            for (
-                std::size_t index = 0;
-                index + 1 < target_lines.size();
-                ++index
-            ) {
-                if (
-                    target_lines[index].end() == position.grapheme &&
-                    target_lines[index + 1].start == position.grapheme
-                ) {
-                    result_affinity =
-                        direction > 0
-                            ? TextEditorState::CursorAffinity::Upstream
-                            : TextEditorState::CursorAffinity::Downstream;
+            for (std::size_t index = 0; index + 1 < target_lines.size(); ++index) {
+                if (target_lines[index].end() == position.grapheme &&
+                    target_lines[index + 1].start == position.grapheme) {
+                    result_affinity = direction > 0 ? TextEditorState::CursorAffinity::Upstream
+                                                    : TextEditorState::CursorAffinity::Downstream;
 
                     break;
                 }
@@ -866,61 +759,42 @@ auto ParagraphLayoutView::moveCursorHorizontally(
     return position;
 }
 
-auto ParagraphLayoutView::moveCursorVertically(
-    Text::TextPosition position,
-    int direction,
-    double preferred_x,
-    TextEditorState::CursorAffinity affinity,
-    TextEditorState::CursorAffinity& result_affinity
-) -> Text::TextPosition {
+auto ParagraphLayoutView::moveCursorVertically(Text::TextPosition position, int direction,
+                                               double preferred_x,
+                                               TextEditorState::CursorAffinity affinity,
+                                               TextEditorState::CursorAffinity& result_affinity)
+    -> Text::TextPosition {
 
-    result_affinity =
-        TextEditorState::CursorAffinity::Downstream;
+    result_affinity = TextEditorState::CursorAffinity::Downstream;
 
-    if (document_ == nullptr ||
-        layout_ == nullptr ||
-        document_->paragraphCount() == 0 ||
+    if (document_ == nullptr || layout_ == nullptr || document_->paragraphCount() == 0 ||
         direction == 0) {
         return position;
     }
 
-    position.paragraph = std::min(
-        position.paragraph,
-        document_->paragraphCount() - 1
-    );
+    position.paragraph = std::min(position.paragraph, document_->paragraphCount() - 1);
 
-    const auto* paragraph =
-        document_->paragraph(position.paragraph);
+    const auto* paragraph = document_->paragraph(position.paragraph);
 
     if (paragraph == nullptr) {
         return position;
     }
 
-    const auto* style =
-        document_->paragraphStyle(paragraph->styleId());
+    const auto* style = document_->paragraphStyle(paragraph->styleId());
 
-    const auto* font =
-        document_->font(paragraph->styleId());
+    const auto* font = document_->font(paragraph->styleId());
 
-    const auto* current_layout =
-        layout_->paragraphLayout(position.paragraph);
+    const auto* current_layout = layout_->paragraphLayout(position.paragraph);
 
-    if (font == nullptr ||
-        current_layout == nullptr ||
-        current_layout->lines().empty()) {
+    if (font == nullptr || current_layout == nullptr || current_layout->lines().empty()) {
         return position;
     }
 
-    position.grapheme = std::min(
-        position.grapheme,
-        static_cast<std::size_t>(paragraph->graphemeCount())
-    );
+    position.grapheme =
+        std::min(position.grapheme, static_cast<std::size_t>(paragraph->graphemeCount()));
 
-    const auto caret = current_layout->caretPosition(
-        *paragraph,
-        *font,
-        static_cast<GraphemeIndex>(position.grapheme)
-    );
+    const auto caret = current_layout->caretPosition(*paragraph, *font,
+                                                     static_cast<GraphemeIndex>(position.grapheme));
 
     std::size_t current_line = caret.line_index;
 
@@ -928,10 +802,8 @@ auto ParagraphLayoutView::moveCursorVertically(
         const auto& lines = current_layout->lines();
 
         for (std::size_t index = 0; index + 1 < lines.size(); ++index) {
-            if (
-                lines[index].end() == position.grapheme &&
-                lines[index + 1].start == position.grapheme
-            ) {
+            if (lines[index].end() == position.grapheme &&
+                lines[index + 1].start == position.grapheme) {
                 current_line = index;
                 break;
             }
@@ -943,14 +815,9 @@ auto ParagraphLayoutView::moveCursorVertically(
 
     if (direction < 0 && target_line > 0) {
         --target_line;
-    }
-    else if (
-        direction > 0 &&
-        target_line + 1 < current_layout->lines().size()
-    ) {
+    } else if (direction > 0 && target_line + 1 < current_layout->lines().size()) {
         ++target_line;
-    }
-    else {
+    } else {
         // Move to the adjacent paragraph's nearest visual line.
         bool found = false;
 
@@ -959,107 +826,76 @@ auto ParagraphLayoutView::moveCursorVertically(
         while (!found) {
             index += direction;
 
-            if (index < 0 ||
-                index >= static_cast<long long>(
-                    document_->paragraphCount()
-                )) {
+            if (index < 0 || index >= static_cast<long long>(document_->paragraphCount())) {
                 return position;
             }
 
-            const auto candidate_index =
-                static_cast<std::size_t>(index);
+            const auto candidate_index = static_cast<std::size_t>(index);
 
-            const auto* candidate =
-                document_->paragraph(candidate_index);
+            const auto* candidate = document_->paragraph(candidate_index);
 
             if (candidate == nullptr) {
                 continue;
             }
 
-            const auto* candidate_layout =
-                layout_->paragraphLayout(candidate_index);
+            const auto* candidate_layout = layout_->paragraphLayout(candidate_index);
 
-            if (candidate_layout == nullptr ||
-                candidate_layout->lines().empty()) {
+            if (candidate_layout == nullptr || candidate_layout->lines().empty()) {
                 continue;
             }
 
             target_paragraph = candidate_index;
 
-            target_line = direction < 0
-                ? candidate_layout->lines().size() - 1
-                : 0;
+            target_line = direction < 0 ? candidate_layout->lines().size() - 1 : 0;
 
             found = true;
         }
     }
 
-    const auto* target =
-        document_->paragraph(target_paragraph);
+    const auto* target = document_->paragraph(target_paragraph);
 
     const auto* target_style =
-        target != nullptr
-            ? document_->paragraphStyle(target->styleId())
-            : nullptr;
+        target != nullptr ? document_->paragraphStyle(target->styleId()) : nullptr;
 
-    const auto* target_font =
-        target != nullptr
-            ? document_->font(target->styleId())
-            : nullptr;
+    const auto* target_font = target != nullptr ? document_->font(target->styleId()) : nullptr;
 
     if (target == nullptr || target_font == nullptr) {
         return position;
     }
 
-    const auto* target_layout =
-        layout_->paragraphLayout(target_paragraph);
+    const auto* target_layout = layout_->paragraphLayout(target_paragraph);
 
-    if (target_layout == nullptr ||
-        target_line >= target_layout->lines().size()) {
+    if (target_layout == nullptr || target_line >= target_layout->lines().size()) {
         return position;
     }
 
-    const double line_height =
-        target_style != nullptr &&
-        target_style->line_height > 0.0
-            ? target_style->line_height
-            : target_font->lineHeight();
+    const double line_height = target_style != nullptr && target_style->line_height > 0.0
+                                   ? target_style->line_height
+                                   : target_font->lineHeight();
 
     const double space_before =
-        target_style != nullptr
-            ? std::max(0.0, target_style->space_before)
-            : 0.0;
+        target_style != nullptr ? std::max(0.0, target_style->space_before) : 0.0;
 
-    const auto geometry =
-        layout_->paragraphGeometry(target_paragraph);
+    const auto geometry = layout_->paragraphGeometry(target_paragraph);
 
-    const double target_y =
-        top_margin +
-        geometry.top +
-        space_before +
-        static_cast<double>(target_line) * line_height +
-        line_height * 0.5;
+    const auto& target_lines = target_layout->lines();
+    const double target_line_height = visualLineHeight(target_lines[target_line], line_height);
 
-    const auto result = textPositionAt({
-        preferred_x,
-        target_y
-    });
+    const double target_y = top_margin + geometry.top + space_before +
+                            visualLineTop(target_lines, target_line, line_height) +
+                            target_line_height * 0.5;
+
+    const auto result = textPositionAt({preferred_x, target_y});
 
     // If the resulting position is the shared boundary between
     // this visual line and the following one, keep it on this line.
     if (result.paragraph == target_paragraph) {
-        const auto& target_lines = target_layout->lines();
-
         if (target_line + 1 < target_lines.size()) {
             const auto& line = target_lines[target_line];
             const auto& next_line = target_lines[target_line + 1];
 
-            if (
-                line.end() == result.grapheme &&
-                next_line.start == result.grapheme
-            ) {
-                result_affinity =
-                    TextEditorState::CursorAffinity::Upstream;
+            if (line.end() == result.grapheme && next_line.start == result.grapheme) {
+                result_affinity = TextEditorState::CursorAffinity::Upstream;
             }
         }
     }
@@ -1067,208 +903,108 @@ auto ParagraphLayoutView::moveCursorVertically(
     return result;
 }
 
-auto ParagraphLayoutView::cursorRect(
-    Text::TextPosition position,
-    TextEditorState::CursorAffinity affinity
-) const -> Rectd {
+auto ParagraphLayoutView::cursorRect(Text::TextPosition position,
+                                     TextEditorState::CursorAffinity affinity) const -> Rectd {
 
-    if (document_ == nullptr ||
-        layout_ == nullptr ||
-        document_->paragraphCount() == 0) {
+    if (document_ == nullptr || layout_ == nullptr || document_->paragraphCount() == 0) {
         return {};
     }
 
-    position.paragraph = std::min(
-        position.paragraph,
-        document_->paragraphCount() - 1
-    );
+    position.paragraph = std::min(position.paragraph, document_->paragraphCount() - 1);
 
-    const auto* paragraph =
-        document_->paragraph(position.paragraph);
+    const auto* paragraph = document_->paragraph(position.paragraph);
 
     if (paragraph == nullptr) {
         return {};
     }
 
-    const auto* style =
-        document_->paragraphStyle(paragraph->styleId());
+    const auto* style = document_->paragraphStyle(paragraph->styleId());
 
-    const auto* font =
-        document_->font(paragraph->styleId());
+    const auto* font = document_->font(paragraph->styleId());
 
     if (font == nullptr) {
         return {};
     }
 
-    const auto* paragraph_layout =
-        layout_->paragraphLayout(position.paragraph);
+    const auto* paragraph_layout = layout_->paragraphLayout(position.paragraph);
 
-    if (paragraph_layout == nullptr ||
-        paragraph_layout->lines().empty()) {
+    if (paragraph_layout == nullptr || paragraph_layout->lines().empty()) {
         return {};
     }
 
-    position.grapheme = std::min(
-        position.grapheme,
-        static_cast<std::size_t>(paragraph->graphemeCount())
-    );
+    position.grapheme =
+        std::min(position.grapheme, static_cast<std::size_t>(paragraph->graphemeCount()));
 
     const auto caret = paragraph_layout->caretPosition(
-        *paragraph,
-        *font,
-        static_cast<GraphemeIndex>(position.grapheme),
-        affinity == TextEditorState::CursorAffinity::Upstream
-    );
+        *paragraph, *font, static_cast<GraphemeIndex>(position.grapheme),
+        affinity == TextEditorState::CursorAffinity::Upstream);
 
-    const auto& line =
-        paragraph_layout->lines()[caret.line_index];
+    const auto& lines = paragraph_layout->lines();
+    const auto& line = lines[caret.line_index];
 
-    std::vector<double> advances;
-
-    paragraph->graphemeAdvances(
-        *font,
-        advances,
-        true
-    );
-
-    double caret_x =
-        line.indent +
-        line.alignment_offset;
-
-    const auto end = std::min(
-        static_cast<std::size_t>(line.end()),
-        position.grapheme
-    );
-
-    for (
-        auto index = static_cast<std::size_t>(line.start);
-        index < end && index < advances.size();
-        ++index
-    ) {
-        caret_x += advances[index];
-
-        if (
-            line.justification_extra > 0.0 &&
-            isJustificationWhitespace(
-                graphemeText(
-                    *paragraph,
-                    static_cast<GraphemeIndex>(index)
-                )
-            )
-        ) {
-            caret_x += line.justification_extra;
-        }
-    }
-
-    if (
-        line.ends_with_soft_hyphen &&
-        position.grapheme == line.end()
-    ) {
-        caret_x += font->glyphAdvanceWidth("-");
-    }
-
-    const auto geometry =
-        layout_->paragraphGeometry(position.paragraph);
+    const auto geometry = layout_->paragraphGeometry(position.paragraph);
 
     const double line_height =
-        style != nullptr && style->line_height > 0.0
-            ? style->line_height
-            : font->lineHeight();
+        style != nullptr && style->line_height > 0.0 ? style->line_height : font->lineHeight();
 
-    const double space_before =
-        style != nullptr
-            ? std::max(0.0, style->space_before)
-            : 0.0;
+    const double space_before = style != nullptr ? std::max(0.0, style->space_before) : 0.0;
 
-    const double indent_left =
-        style != nullptr
-            ? style->indent_left
-            : 0.0;
+    const double indent_left = style != nullptr ? style->indent_left : 0.0;
 
-    const double x =
-        left_margin +
-        indent_left +
-        caret_x;
+    const double current_line_height = visualLineHeight(line, line_height);
 
-    const double y =
-        top_margin +
-        geometry.top +
-        space_before +
-        (static_cast<double>(caret.line_index) * line_height);
+    const double x = layout_->marginLeft() + indent_left + caret.x;
 
-    return {x, y, 1.0, line_height};
+    const double y = top_margin + geometry.top + space_before +
+                     visualLineTop(lines, caret.line_index, line_height);
+
+    return {x, y, 1.0, current_line_height};
 }
 
-void ParagraphLayoutView::setSelection(
-    Text::TextSelection selection
-) {
-    selection_ = selection.isEmpty()
-        ? std::nullopt
-        : std::optional<Text::TextSelection>{selection};
+void ParagraphLayoutView::setSelection(Text::TextSelection selection) {
+    selection_ = selection.isEmpty() ? std::nullopt : std::optional<Text::TextSelection>{selection};
 
     requestRedraw();
 }
 
-auto ParagraphLayoutView::positionAtVisualLineBoundary(
-    Text::TextPosition position,
-    bool end
-) -> Text::TextPosition {
+auto ParagraphLayoutView::positionAtVisualLineBoundary(Text::TextPosition position, bool end)
+    -> Text::TextPosition {
 
-    if (document_ == nullptr ||
-        layout_ == nullptr ||
-        document_->paragraphCount() == 0) {
+    if (document_ == nullptr || layout_ == nullptr || document_->paragraphCount() == 0) {
         return position;
-        }
+    }
 
-    position.paragraph = std::min(
-        position.paragraph,
-        document_->paragraphCount() - 1
-    );
+    position.paragraph = std::min(position.paragraph, document_->paragraphCount() - 1);
 
-    const auto* paragraph =
-        document_->paragraph(position.paragraph);
+    const auto* paragraph = document_->paragraph(position.paragraph);
 
     if (paragraph == nullptr) {
         return position;
     }
 
-    const auto* font =
-        document_->font(paragraph->styleId());
+    const auto* font = document_->font(paragraph->styleId());
 
-    const auto* paragraph_layout =
-        layout_->paragraphLayout(position.paragraph);
+    const auto* paragraph_layout = layout_->paragraphLayout(position.paragraph);
 
-    if (font == nullptr ||
-        paragraph_layout == nullptr ||
-        paragraph_layout->lines().empty()) {
+    if (font == nullptr || paragraph_layout == nullptr || paragraph_layout->lines().empty()) {
         return position;
-        }
+    }
 
-    position.grapheme = std::min(
-        position.grapheme,
-        static_cast<std::size_t>(paragraph->graphemeCount())
-    );
+    position.grapheme =
+        std::min(position.grapheme, static_cast<std::size_t>(paragraph->graphemeCount()));
 
     const auto caret = paragraph_layout->caretPosition(
-        *paragraph,
-        *font,
-        static_cast<GraphemeIndex>(position.grapheme)
-    );
+        *paragraph, *font, static_cast<GraphemeIndex>(position.grapheme));
 
-    const auto& line =
-        paragraph_layout->lines()[caret.line_index];
+    const auto& line = paragraph_layout->lines()[caret.line_index];
 
     if (end) {
         auto grapheme = line.end();
 
         while (grapheme > line.start) {
-            const auto previous = static_cast<GraphemeIndex>(
-                grapheme - 1
-            );
+            const auto previous = static_cast<GraphemeIndex>(grapheme - 1);
 
-            if (!isJustificationWhitespace(
-                graphemeText(*paragraph, previous)
-            )) {
+            if (!isJustificationWhitespace(graphemeText(*paragraph, previous))) {
                 break;
             }
 
@@ -1276,8 +1012,7 @@ auto ParagraphLayoutView::positionAtVisualLineBoundary(
         }
 
         position.grapheme = grapheme;
-    }
-    else {
+    } else {
         position.grapheme = line.start;
     }
 

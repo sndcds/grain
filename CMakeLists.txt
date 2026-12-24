@@ -289,6 +289,7 @@ target_sources(
         src/String/StringUtf8.cpp
         src/String/Character.cpp
 
+        src/Text/TextDocumentFormat.cpp
         src/Text/TextDocument.cpp
         src/Text/TextDocumentLayout.cpp
         src/Text/TextWordLayout.cpp
@@ -498,6 +499,7 @@ target_sources(
 
         include/grain/Text/Font.hpp
         include/grain/Text/FontPath.hpp
+        include/grain/Text/TextDocumentFormat.hpp
         include/grain/Text/TextDocument.hpp
         include/grain/Text/TextWordLayout.hpp
         include/grain/Text/TextLayout.hpp

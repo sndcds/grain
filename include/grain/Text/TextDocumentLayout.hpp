@@ -17,8 +17,7 @@ struct ParagraphRange {
     std::size_t first = 0;
     std::size_t last = 0; // Exclusive
 
-    [[nodiscard]]
-    auto empty() const noexcept -> bool {
+    [[nodiscard]] auto empty() const noexcept -> bool {
         return first >= last;
     }
 };
@@ -36,80 +35,70 @@ struct LaidOutParagraph {
 };
 
 class TextDocumentLayout {
-public:
+  public:
     using size_type = std::size_t;
 
-    TextDocumentLayout(
-        const TextDocument& document,
-        double width,
-        double estimated_paragraph_height
-    );
+    TextDocumentLayout(const TextDocument& document, double estimated_paragraph_height);
 
-    [[nodiscard]]
-    auto width() const noexcept -> double;
+    // Compatibility constructor with an explicit content-width override.
+    TextDocumentLayout(const TextDocument& document, double width,
+                       double estimated_paragraph_height);
 
-    [[nodiscard]]
-    auto paragraphCount() const -> size_type;
+    [[nodiscard]] auto width() const noexcept -> double;
 
-    [[nodiscard]]
-    auto totalHeight() const -> double;
+    [[nodiscard]] auto contentWidth() const noexcept -> double;
 
-    [[nodiscard]]
-    auto paragraphGeometry(size_type index) const -> ParagraphGeometry;
+    [[nodiscard]] auto pageWidth() const noexcept -> double;
 
-    [[nodiscard]]
-    auto paragraphTop(size_type index) const -> double;
+    [[nodiscard]] auto marginLeft() const noexcept -> double;
 
-    [[nodiscard]]
-    auto paragraphHeight(size_type index) const -> double;
+    [[nodiscard]] auto marginRight() const noexcept -> double;
 
-    [[nodiscard]]
-    auto paragraphAt(double y) const
-        -> std::optional<size_type>;
+    [[nodiscard]] auto paragraphCount() const -> size_type;
 
-    [[nodiscard]]
-    auto paragraphBottom(size_type index) const -> double;
+    [[nodiscard]] auto totalHeight() const -> double;
+
+    [[nodiscard]] auto paragraphGeometry(size_type index) const -> ParagraphGeometry;
+
+    [[nodiscard]] auto paragraphTop(size_type index) const -> double;
+
+    [[nodiscard]] auto paragraphHeight(size_type index) const -> double;
+
+    [[nodiscard]] auto paragraphAt(double y) const -> std::optional<size_type>;
+
+    [[nodiscard]] auto paragraphBottom(size_type index) const -> double;
 
     // Creates or refreshes the layout when necessary.
     // Returns nullptr for an invalid paragraph index.
-    auto paragraphLayout(size_type index)
-        -> const ParagraphLayout*;
+    auto paragraphLayout(size_type index) -> const ParagraphLayout*;
 
     // Ensures that every paragraph has an accurate layout and height.
     auto layoutAllParagraphs() -> void;
 
-    [[nodiscard]]
-    auto layoutVisibleParagraphs(
-        double viewport_top,
-        double viewport_height,
-        double overscan = 200.0
-    ) -> ParagraphRange;
+    [[nodiscard]] auto layoutVisibleParagraphs(double viewport_top, double viewport_height,
+                                               double overscan = 200.0) -> ParagraphRange;
 
-    [[nodiscard]]
-    auto laidOutParagraph(size_type index) -> LaidOutParagraph;
+    [[nodiscard]] auto laidOutParagraph(size_type index) -> LaidOutParagraph;
 
-    auto laidOutParagraphs(
-        double viewport_top,
-        double viewport_height,
-        std::vector<LaidOutParagraph>& paragraphs,
-        double overscan = 200.0
-    ) -> void;
+    auto laidOutParagraphs(double viewport_top, double viewport_height,
+                           std::vector<LaidOutParagraph>& paragraphs, double overscan = 200.0)
+        -> void;
 
-    [[nodiscard]]
-    auto layoutRevision() const noexcept -> std::uint64_t;
+    [[nodiscard]] auto layoutRevision() const noexcept -> std::uint64_t;
 
-private:
+  private:
     const TextDocument& document_;
 
     mutable std::uint64_t layout_revision_ = 0;
 
-    double width_ = 0.0;
+    std::optional<double> width_override_;
     double estimated_paragraph_height_ = 0.0;
 
     mutable ParagraphHeightIndex height_index_;
 
     mutable std::uint64_t structure_revision_ = 0;
     mutable std::uint64_t style_revision_ = 0;
+    mutable std::uint64_t format_revision_ = 0;
 
     mutable std::vector<std::uint64_t> paragraph_revisions_;
     mutable std::vector<std::unique_ptr<ParagraphLayout>> paragraph_layouts_;

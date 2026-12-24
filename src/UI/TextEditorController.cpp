@@ -463,6 +463,44 @@ auto TextEditorController::redo() -> bool {
     return true;
 }
 
+auto TextEditorController::toggleFormatting(
+    Text::TextFormatField field,
+    Text::TextColor color
+) -> bool {
+    if (document_editor_ == nullptr || !state_.hasSelection()) {
+        return false;
+    }
+
+    return document_editor_->toggleFormatting(
+        state_.selection.anchor,
+        state_.selection.focus,
+        field,
+        color
+    );
+}
+
+auto TextEditorController::setParagraphAlignment(
+    Text::TextAlignment alignment
+) -> bool {
+    if (document_editor_ == nullptr) {
+        return false;
+    }
+
+    Text::TextPosition start = state_.cursor;
+    Text::TextPosition end = state_.cursor;
+
+    if (state_.hasSelection()) {
+        start = state_.selection.anchor;
+        end = state_.selection.focus;
+    }
+
+    return document_editor_->setParagraphAlignment(
+        start,
+        end,
+        alignment
+    );
+}
+
 auto TextEditorController::insertText(
     std::string_view text
 ) -> bool {

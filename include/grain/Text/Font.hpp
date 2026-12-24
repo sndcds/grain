@@ -20,9 +20,9 @@ class GraphicCompoundPath;
 
 class Font {
 public:
-    explicit Font(float size);
-    Font(const char* name, float size);
-    Font(const String& name, float size);
+    explicit Font(float size, bool bold = false, bool italic = false);
+    Font(const char* name, float size, bool bold = false, bool italic = false);
+    Font(const String& name, float size, bool bold = false, bool italic = false);
     Font(const Font* font);
     Font(const Font* font, float size);
 
@@ -39,6 +39,8 @@ public:
 
     [[nodiscard]] auto size() const -> float;
     [[nodiscard]] auto isValid() const -> bool;
+    [[nodiscard]] auto isBold() const -> bool;
+    [[nodiscard]] auto isItalic() const -> bool;
 
     void set(const String& name, float size);
 

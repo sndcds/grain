@@ -151,7 +151,8 @@ void applyCGPathElement(
 } // namespace
 
 
-CocoaFont::CocoaFont(const String& name, float size) {
+CocoaFont::CocoaFont(const String& name, float size, bool bold, bool italic)
+    : bold_(bold), italic_(italic) {
     set(name, size);
 }
 
@@ -219,6 +220,25 @@ void CocoaFont::set(const String& name, float size) {
 
     if (!ct_font_) {
         return;
+    }
+
+    const CTFontSymbolicTraits trait_mask =
+        (bold_ ? kCTFontBoldTrait : 0) | (italic_ ? kCTFontItalicTrait : 0);
+
+    if (trait_mask != 0) {
+        CFObject<CTFontRef> styled_font(
+            CTFontCreateCopyWithSymbolicTraits(
+                ct_font_.get(),
+                font_size_,
+                nullptr,
+                trait_mask,
+                trait_mask
+            )
+        );
+
+        if (styled_font) {
+            ct_font_.reset(styled_font.release());
+        }
     }
 
     is_valid_ = true;
@@ -312,6 +332,18 @@ float CocoaFont::size() const {
 
 bool CocoaFont::isValid() const {
     return is_valid_;
+}
+
+
+bool CocoaFont::isBold() const {
+    return ct_font_ &&
+           (CTFontGetSymbolicTraits(ct_font_.get()) & kCTFontBoldTrait) != 0;
+}
+
+
+bool CocoaFont::isItalic() const {
+    return ct_font_ &&
+           (CTFontGetSymbolicTraits(ct_font_.get()) & kCTFontItalicTrait) != 0;
 }
 
 
@@ -758,8 +790,8 @@ std::vector<String> availableFontFamilies() {
 }
 
 
-std::unique_ptr<Font> createFont(const String& name, float size) {
-    return std::make_unique<CocoaFont>(name, size);
+std::unique_ptr<Font> createFont(const String& name, float size, bool bold, bool italic) {
+    return std::make_unique<CocoaFont>(name, size, bold, italic);
 }
 
 

@@ -1,7 +1,10 @@
-
 #include <grain/Text/GraphemeText.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <stdexcept>
+#include <vector>
 
 using namespace Grain::Text;
 
@@ -18,6 +21,7 @@ TEST_CASE("GraphemeText handles empty text", "[GraphemeText]") {
     REQUIRE(text.empty());
     REQUIRE(text.graphemeCount() == 0);
     REQUIRE(text.utf8().empty());
+    REQUIRE(text.byteLength() == 0);
 }
 
 TEST_CASE("GraphemeText counts grapheme clusters", "[GraphemeText]") {
@@ -29,10 +33,11 @@ TEST_CASE("GraphemeText counts grapheme clusters", "[GraphemeText]") {
 TEST_CASE("GraphemeText inserts at grapheme positions", "[GraphemeText]") {
     GraphemeText text{"ABC"};
 
-    text.insert(1, "XYZ");
+    const auto cursor = text.insert(1, "XYZ");
 
     REQUIRE(text.utf8() == "AXYZBC");
     REQUIRE(text.graphemeCount() == 6);
+    REQUIRE(cursor == 4);
 }
 
 TEST_CASE("GraphemeText erases grapheme ranges", "[GraphemeText]") {
@@ -57,14 +62,17 @@ TEST_CASE("GraphemeText resegments after insertion", "[GraphemeText]") {
     GraphemeText text{"AB"};
 
     // Insert a combining acute accent after A.
-    text.insert(1, "\xCC\x81");
+    const auto cursor = text.insert(1, "\xCC\x81");
 
-    REQUIRE(text.utf8() == "A\xCC\x81" "B");
+    REQUIRE(text.utf8() == "A\xCC\x81"
+                           "B");
     REQUIRE(text.graphemeCount() == 2);
+    REQUIRE(cursor == 1);
 }
 
 TEST_CASE("GraphemeText resegments after deletion", "[GraphemeText]") {
-    GraphemeText text{"A\xCC\x81" "B"};
+    GraphemeText text{"A\xCC\x81"
+                      "B"};
 
     REQUIRE(text.graphemeCount() == 2);
 
@@ -75,18 +83,22 @@ TEST_CASE("GraphemeText resegments after deletion", "[GraphemeText]") {
     REQUIRE(text.graphemeCount() == 2);
 }
 
-TEST_CASE("GraphemeText shares dictionaries", "[GraphemeText]") {
-    auto dictionary = std::make_shared<GlyphDictionary>();
+TEST_CASE("GraphemeText exposes cached grapheme boundaries", "[GraphemeText]") {
+    GraphemeText text{"A\xCC\x81"
+                      "B"};
+    const std::vector<std::size_t> expected{0, 3, 4};
 
-    GraphemeText first{"Hello", dictionary};
-    GraphemeText second{"World", dictionary};
-
-    REQUIRE(first.dictionary() == second.dictionary());
-
-    first.insert(5, " World");
-
-    REQUIRE(first.utf8() == "Hello World");
-    REQUIRE(second.utf8() == "World");
+    REQUIRE(text.byteLength() == 4);
+    REQUIRE(text.boundaries() == expected);
+    REQUIRE(text.byteOffset(1) == 3);
+    REQUIRE(text.byteOffset(3) == GraphemeText::npos);
+    REQUIRE(text.graphemeIndexAtByteOffset(3) == 1);
+    REQUIRE(text.graphemeIndexAtByteOffset(1) == GraphemeText::npos);
+    REQUIRE(text.isGraphemeBoundary(3));
+    REQUIRE_FALSE(text.isGraphemeBoundary(1));
+    REQUIRE(text.grapheme(0) == "A\xCC\x81");
+    REQUIRE(text.grapheme(1) == "B");
+    REQUIRE_THROWS_AS(text.grapheme(2), std::out_of_range);
 }
 
 TEST_CASE("GraphemeText copies preserve their content", "[GraphemeText]") {
@@ -98,15 +110,52 @@ TEST_CASE("GraphemeText copies preserve their content", "[GraphemeText]") {
 
     REQUIRE(original.utf8() == "Hello 👋");
     REQUIRE(copy.utf8() == "Hello 👋!");
+    REQUIRE(original.graphemeCount() == 7);
+    REQUIRE(copy.graphemeCount() == 8);
 }
 
-TEST_CASE("GraphemeText rejects malformed UTF-8", "[GraphemeText]") {
+TEST_CASE("GraphemeText supports aliased input", "[GraphemeText]") {
+    GraphemeText text{"AB"};
+
+    const auto cursor = text.insert(1, text.utf8());
+
+    REQUIRE(text.utf8() == "AABB");
+    REQUIRE(cursor == 3);
+
+    text.assign(text.utf8());
+    REQUIRE(text.utf8() == "AABB");
+}
+
+TEST_CASE("GraphemeText clears text and boundaries", "[GraphemeText]") {
     GraphemeText text{"Hello"};
 
-    REQUIRE_THROWS_AS(
-        text.assign("\xC3\x28"),
-        std::invalid_argument
-    );
+    text.clear();
+
+    REQUIRE(text.empty());
+    REQUIRE(text.graphemeCount() == 0);
+    REQUIRE(text.utf8().empty());
+    REQUIRE(text.boundaries().size() == 1);
+    REQUIRE(text.boundaries().front() == 0);
+}
+
+TEST_CASE("GraphemeText rejects malformed UTF-8 without changes", "[GraphemeText]") {
+    GraphemeText text{"Hello"};
+
+    REQUIRE_THROWS_AS(text.assign("\xC3\x28"), std::invalid_argument);
+    REQUIRE_THROWS_AS(text.insert(1, "\xC3\x28"), std::invalid_argument);
+    REQUIRE_THROWS_AS(text.replace(0, 1, "\xC3\x28"), std::invalid_argument);
 
     REQUIRE(text.utf8() == "Hello");
+    REQUIRE(text.graphemeCount() == 5);
+}
+
+TEST_CASE("GraphemeText rejects invalid grapheme ranges", "[GraphemeText]") {
+    GraphemeText text{"Hello"};
+
+    REQUIRE_THROWS_AS(text.insert(6, "X"), std::out_of_range);
+    REQUIRE_THROWS_AS(text.erase(4, 2), std::out_of_range);
+    REQUIRE_THROWS_AS(text.replace(6, 0, "X"), std::out_of_range);
+
+    REQUIRE(text.utf8() == "Hello");
+    REQUIRE(text.graphemeCount() == 5);
 }

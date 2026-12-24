@@ -70,6 +70,17 @@ public:
     auto undo() -> bool;
     auto redo() -> bool;
 
+    [[nodiscard]]
+    auto toggleFormatting(
+        Text::TextFormatField field,
+        Text::TextColor color = {}
+    ) -> bool;
+
+    [[nodiscard]]
+    auto setParagraphAlignment(
+        Text::TextAlignment alignment
+    ) -> bool;
+
     auto insertText(std::string_view text) -> bool;
     auto insertParagraphBreak() -> bool;
     auto deleteBackward() -> bool;
