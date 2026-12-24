@@ -298,12 +298,6 @@ void ParagraphLayoutView::drawContent(
             true
         );
 
-        for (GraphemeIndex i = 0; i < advances.size(); ++i) {
-            if (graphemeText(*paragraph, i) == "\xC2\xAD") {
-                advances[i] = 0.0;
-            }
-        }
-
         double line_y =
             top_margin +
             data.geometry.top +
@@ -655,12 +649,6 @@ auto ParagraphLayoutView::textPositionAt(
         advances,
         true
     );
-
-    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
-        if (graphemeText(*paragraph, i) == "\xC2\xAD") {
-            advances[i] = 0.0;
-        }
-    }
 
     const double line_x =
         left_margin +
@@ -1128,12 +1116,6 @@ auto ParagraphLayoutView::cursorRect(
         advances,
         true
     );
-
-    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
-        if (graphemeText(*paragraph, i) == "\xC2\xAD") {
-            advances[i] = 0.0;
-        }
-    }
 
     double caret_x =
         line.indent +

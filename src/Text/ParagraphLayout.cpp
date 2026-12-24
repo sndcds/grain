@@ -275,21 +275,6 @@ ParagraphLayout::ParagraphLayout(
 
     const double hyphen_width = font.glyphAdvanceWidth("-");
 
-    // Soft hyphens have no visible width unless used for a line break.
-    for (GraphemeIndex i = 0; i < grapheme_count; ++i) {
-        const auto byte_start = segmenter.byteOffset(i);
-        const auto byte_end = segmenter.byteOffset(i + 1);
-
-        const std::string_view grapheme(
-            utf8.data() + byte_start,
-            byte_end - byte_start
-        );
-
-        if (isSoftHyphen(grapheme)) {
-            advances[i] = 0.0;
-        }
-    }
-
     GraphemeIndex line_start = 0;
     GraphemeIndex index = 0;
     double line_width = 0.0;
@@ -499,22 +484,9 @@ auto ParagraphLayout::caretPosition(
         true
     );
 
+    // Still needed for detecting whitespace in justified lines.
     const auto utf8 = paragraph.text().utf8();
     const GraphemeSegmenter segmenter{utf8};
-
-    for (GraphemeIndex i = 0; i < advances.size(); ++i) {
-        const auto byte_start = segmenter.byteOffset(i);
-        const auto byte_end = segmenter.byteOffset(i + 1);
-
-        const std::string_view grapheme(
-            paragraph.text().utf8().data() + byte_start,
-            byte_end - byte_start
-        );
-
-        if (isSoftHyphen(grapheme)) {
-            advances[i] = 0.0;
-        }
-    }
 
     const auto grapheme_count =
         static_cast<GraphemeIndex>(advances.size());
@@ -523,7 +495,6 @@ auto ParagraphLayout::caretPosition(
 
     // Find the line containing the caret position.
     // At a line boundary, prefer the following line.
-    // Find the line containing the caret position.
     std::size_t line_index = lines_.size() - 1;
 
     for (std::size_t index = 0; index < lines_.size(); ++index) {
@@ -581,6 +552,14 @@ auto ParagraphLayout::caretPosition(
                 x += line.justification_extra;
             }
         }
+    }
+
+    // A visible hyphen occupies space at a soft-hyphen line break.
+    if (
+        line.ends_with_soft_hyphen &&
+        grapheme == line.end()
+    ) {
+        x += font.glyphAdvanceWidth("-");
     }
 
     return {

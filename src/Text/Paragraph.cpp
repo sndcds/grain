@@ -483,6 +483,15 @@ auto Paragraph::graphemeAdvances(const Font& font) const
 
         const auto* grapheme = utf8.data() + byte_start;
 
+        if (
+            byte_length == 2 &&
+            grapheme[0] == '\xC2' &&
+            grapheme[1] == '\xAD'
+        ) {
+            advances.push_back(0.0);
+            continue;
+        }
+
         const auto advance = font.glyphAdvanceWidth(
             grapheme,
             static_cast<std::int32_t>(byte_length)
@@ -511,6 +520,18 @@ void Paragraph::graphemeAdvances(
     for (std::size_t i = 0; i < count; ++i) {
         const auto byte_start = segmenter.byteOffset(i);
         const auto byte_end = segmenter.byteOffset(i + 1);
+
+        const auto byte_length = byte_end - byte_start;
+
+        // Soft hyphens have no ordinary advance.
+        if (
+            byte_length == 2 &&
+            utf8[byte_start] == '\xC2' &&
+            utf8[byte_start + 1] == '\xAD'
+        ) {
+            advances.push_back(0.0);
+            continue;
+        }
 
         const std::string left{
             utf8.data() + byte_start,
