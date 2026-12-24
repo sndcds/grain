@@ -11,8 +11,7 @@ namespace Grain {
 
 namespace {
 
-auto parseVertexIndex(const std::string& token, size_t vertex_count)
-    -> int64_t {
+auto parseVertexIndex(const std::string& token, size_t vertex_count) -> int64_t {
 
     const size_t slash = token.find('/');
     const std::string index_string = token.substr(0, slash);
@@ -31,8 +30,7 @@ auto parseVertexIndex(const std::string& token, size_t vertex_count)
         if (index < 0) {
             return static_cast<int64_t>(vertex_count) + index;
         }
-    }
-    catch (...) {
+    } catch (...) {
         return -1;
     }
 
@@ -49,21 +47,16 @@ auto makeEdgeKey(uint32_t a, uint32_t b) -> uint64_t {
 
 } // namespace
 
-
 //------------------------------------------------------------------------------
 //  Construction
 //------------------------------------------------------------------------------
 
-ObjMode::ObjMode()
-    : font_("SFPro-Regular", 16.0f) {
-}
+ObjMode::ObjMode() : font_("SFPro-Regular", 16.0f) {}
 
-ObjMode::ObjMode(const std::filesystem::path& file_path)
-    : ObjMode() {
+ObjMode::ObjMode(const std::filesystem::path& file_path) : ObjMode() {
 
     loadFile(file_path);
 }
-
 
 //------------------------------------------------------------------------------
 //  Content
@@ -72,7 +65,6 @@ ObjMode::ObjMode(const std::filesystem::path& file_path)
 auto ObjMode::contentSize() const -> Sized {
     return {1000.0, 800.0};
 }
-
 
 //------------------------------------------------------------------------------
 //  File loading
@@ -97,7 +89,6 @@ auto ObjMode::loadFile(const std::filesystem::path& file_path) -> bool {
     calculateBounds();
     return true;
 }
-
 
 auto ObjMode::parseFile(const std::filesystem::path& file_path) -> bool {
     std::ifstream file(file_path);
@@ -141,13 +132,9 @@ auto ObjMode::parseFile(const std::filesystem::path& file_path) -> bool {
             std::string token;
 
             while (stream >> token) {
-                const int64_t index = parseVertexIndex(
-                    token,
-                    vertices_.size()
-                );
+                const int64_t index = parseVertexIndex(token, vertices_.size());
 
-                if (index < 0 ||
-                    index >= static_cast<int64_t>(vertices_.size())) {
+                if (index < 0 || index >= static_cast<int64_t>(vertices_.size())) {
                     continue;
                 }
 
@@ -189,7 +176,6 @@ auto ObjMode::parseFile(const std::filesystem::path& file_path) -> bool {
     return true;
 }
 
-
 //------------------------------------------------------------------------------
 //  Bounds
 //------------------------------------------------------------------------------
@@ -208,19 +194,13 @@ void ObjMode::calculateBounds() {
         maximum.z = std::max(maximum.z, vertex.z);
     }
 
-    center_ = {
-        (minimum.x + maximum.x) * 0.5,
-        (minimum.y + maximum.y) * 0.5,
-        (minimum.z + maximum.z) * 0.5
-    };
+    center_ = {(minimum.x + maximum.x) * 0.5, (minimum.y + maximum.y) * 0.5,
+               (minimum.z + maximum.z) * 0.5};
 
     model_radius_ = 0.0;
 
     for (const auto& vertex : vertices_) {
-        model_radius_ = std::max(
-            model_radius_,
-            vertex.distance(center_)
-        );
+        model_radius_ = std::max(model_radius_, vertex.distance(center_));
     }
 
     if (model_radius_ < 1e-9) {
@@ -228,15 +208,11 @@ void ObjMode::calculateBounds() {
     }
 }
 
-
 //------------------------------------------------------------------------------
 //  Projection
 //------------------------------------------------------------------------------
 
-auto ObjMode::projectVertex(
-    const Vec3d& vertex,
-    const Sized& size
-) const -> Vec2d {
+auto ObjMode::projectVertex(const Vec3d& vertex, const Sized& size) const -> Vec2d {
 
     constexpr double model_scale = 0.002;
 
@@ -255,107 +231,56 @@ auto ObjMode::projectVertex(
     const double depth = camera_distance - point.z;
 
     if (depth <= 0.001) {
-        return {
-            -100000.0,
-            -100000.0
-        };
+        return {-100000.0, -100000.0};
     }
 
-    const double scale = std::min(
-        size.width,
-        size.height
-    ) * 0.38 * camera_distance / depth;
+    const double scale = std::min(size.width, size.height) * 0.38 * camera_distance / depth;
 
-    return {
-        size.width * 0.5 + point.x * scale,
-        size.height * 0.5 - point.y * scale
-    };
+    return {size.width * 0.5 + point.x * scale, size.height * 0.5 - point.y * scale};
 }
-
 
 //------------------------------------------------------------------------------
 //  Rendering
 //------------------------------------------------------------------------------
 
-void ObjMode::draw(
-    GraphicContext& gc,
-    const Rectd& dirty_rect,
-    const Sized& size
-) {
+void ObjMode::draw(GraphicContext& gc, const Rectd& dirty_rect, const Sized& size) {
     (void)dirty_rect;
 
     gc.setFillColor({0.97f, 0.97f, 0.98f, 1.0f});
-    gc.fillRect({
-        0.0,
-        0.0,
-        size.width,
-        size.height
-    });
+    gc.fillRect({0.0, 0.0, size.width, size.height});
 
     if (!error_message_.empty()) {
-        gc.drawText(
-            String(error_message_),
-            {24.0, 40.0},
-            &font_,
-            {0.8f, 0.15f, 0.15f, 1.0f}
-        );
+        gc.drawText(String(error_message_), {24.0, 40.0}, &font_, {0.8f, 0.15f, 0.15f, 1.0f});
 
-        gc.drawText(
-            "Load an OBJ file using ObjMode::loadFile(path).",
-            {24.0, 68.0},
-            &font_,
-            {0.35f, 0.35f, 0.38f, 1.0f}
-        );
+        gc.drawText("Load an OBJ file using ObjMode::loadFile(path).", {24.0, 68.0}, &font_,
+                    {0.35f, 0.35f, 0.38f, 1.0f});
 
         return;
     }
 
     if (vertices_.empty()) {
-        gc.drawText(
-            "No OBJ model loaded.",
-            {24.0, 40.0},
-            &font_,
-            {0.25f, 0.25f, 0.28f, 1.0f}
-        );
+        gc.drawText("No OBJ model loaded.", {24.0, 40.0}, &font_, {0.25f, 0.25f, 0.28f, 1.0f});
 
         return;
     }
 
     drawModel(gc, size);
 
-    gc.drawText(
-        String(file_name_),
-        {16.0, size.height - 20.0},
-        &font_,
-        {0.35f, 0.35f, 0.38f, 1.0f}
-    );
+    gc.drawText(String(file_name_), {16.0, size.height - 20.0}, &font_,
+                {0.35f, 0.35f, 0.38f, 1.0f});
 
-    gc.drawText(
-        "Drag with the left mouse button to rotate",
-        {16.0, 24.0},
-        &font_,
-        {0.35f, 0.35f, 0.38f, 1.0f}
-    );
+    gc.drawText("Drag with the left mouse button to rotate", {16.0, 24.0}, &font_,
+                {0.35f, 0.35f, 0.38f, 1.0f});
 }
 
-
-void ObjMode::drawModel(
-    GraphicContext& gc,
-    const Sized& size
-) {
+void ObjMode::drawModel(GraphicContext& gc, const Sized& size) {
     gc.setStrokeColor({0.12f, 0.22f, 0.34f, 1.0f});
     gc.setStrokeWidth(0.2f);
 
     for (const auto& edge : edges_) {
-        const Vec2d a = projectVertex(
-            vertices_[edge.a],
-            size
-        );
+        const Vec2d a = projectVertex(vertices_[edge.a], size);
 
-        const Vec2d b = projectVertex(
-            vertices_[edge.b],
-            size
-        );
+        const Vec2d b = projectVertex(vertices_[edge.b], size);
 
         if (a.x < -50000.0 || b.x < -50000.0) {
             continue;
@@ -368,24 +293,22 @@ void ObjMode::drawModel(
     }
 }
 
-
 //------------------------------------------------------------------------------
 //  Interaction
 //------------------------------------------------------------------------------
 
-void ObjMode::onMouseEvent(const Event& event) {
-    if (event.type_ == EventType::MouseButtonDown &&
-        event.mouse_button_ == MouseButton::Left) {
+auto ObjMode::onMouseEvent(const Event& event) -> bool {
+    if (event.type_ == EventType::MouseButtonDown && event.mouse_button_ == MouseButton::Left) {
 
         dragging_ = true;
-        return;
+        return true;
     }
 
-    if (event.type_ == EventType::MouseButtonUp &&
-        event.mouse_button_ == MouseButton::Left) {
+    if (event.type_ == EventType::MouseButtonUp && event.mouse_button_ == MouseButton::Left) {
 
+        const bool handled = dragging_;
         dragging_ = false;
-        return;
+        return handled;
     }
 
     if (event.type_ == EventType::MouseMove && dragging_) {
@@ -394,12 +317,16 @@ void ObjMode::onMouseEvent(const Event& event) {
         rotation_y_ += event.mouse_delta_.x * sensitivity;
         rotation_x_ += event.mouse_delta_.y * sensitivity;
 
-        rotation_x_ = std::clamp(
-            rotation_x_,
-            -1.55,
-            1.55
-        );
+        rotation_x_ = std::clamp(rotation_x_, -1.55, 1.55);
+
+        return true;
     }
+
+    return false;
+}
+
+void ObjMode::onInteractionCancelled() {
+    dragging_ = false;
 }
 
 } // namespace Grain

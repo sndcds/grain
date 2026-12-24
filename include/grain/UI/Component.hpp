@@ -14,71 +14,55 @@ class View;
 struct LayoutComponentStyle;
 
 class Component : public UIElement {
-public:
-    explicit Component(View* view = nullptr)
-        : view_(view) {
-    }
+  public:
+    explicit Component(View* view = nullptr);
 
     ~Component() override = default;
 
     Component(const Component&) = delete;
 
-    auto operator = (const Component&) -> Component& = delete;
+    auto operator=(const Component&) -> Component& = delete;
 
     Component(Component&&) = delete;
 
-    auto operator = (Component&&) -> Component& = delete;
+    auto operator=(Component&&) -> Component& = delete;
 
-    [[nodiscard]]
-    auto type() const -> UIElementType override {
-        return UIElementType::Component;
+    [[nodiscard]] auto asComponent() noexcept -> Component* override {
+        return this;
     }
 
-    [[nodiscard]]
-    auto view() const -> View* {
-        return view_;
+    [[nodiscard]] auto asComponent() const noexcept -> const Component* override {
+        return this;
     }
 
-    void setView(View* view) {
-        view_ = view;
-    }
-
-    [[nodiscard]]
-    auto bounds() const -> const Rectd& {
+    [[nodiscard]] auto bounds() const -> const Rectd& {
         return layout_result_.bounds;
     }
 
-    [[nodiscard]]
-    virtual auto contains(const Vec2d& pos) const -> bool;
+    [[nodiscard]] virtual auto contains(const Vec2d& pos) const -> bool;
 
-
-    [[nodiscard]]
-    auto enabled() const -> bool;
+    [[nodiscard]] auto enabled() const -> bool;
     virtual void setEnabled(bool enabled);
 
-    [[nodiscard]]
-    auto hovered() const -> bool { return hovered_; }
+    [[nodiscard]] auto hovered() const -> bool {
+        return hovered_;
+    }
     void setHovered(bool hovered);
 
-    [[nodiscard]]
-    auto canGetFocus() const -> bool override {
+    [[nodiscard]] auto canGetFocus() const -> bool override {
         return can_get_focus_ && enabled_ && visible_;
     }
-    void setCanGetFocus(bool can_get_focus) {
-        can_get_focus_ = can_get_focus;
-    }
+    void setCanGetFocus(bool can_get_focus);
 
     virtual void onFocusChanged(bool focused) {}
 
-    [[nodiscard]]
-    auto focused() const -> bool override {
+    [[nodiscard]] auto focused() const -> bool override {
         return focused_;
     }
 
     void setFocused(bool focused) override;
 
-    [[nodiscard]]
-    auto pressed() const -> bool {
+    [[nodiscard]] auto pressed() const -> bool {
         return pressed_;
     }
 
@@ -88,6 +72,7 @@ public:
         return visible_;
     }
 
+    // Visibility affects drawing and interaction, not layout space.
     void setVisible(bool visible);
 
     [[nodiscard]] auto editable() const -> bool {
@@ -102,13 +87,9 @@ public:
 
     virtual void setNumberMode(bool number_mode);
 
-
     // virtual void draw(GraphicContext& gc) = 0;
 
-    void draw(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override;
+    void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
     void layoutSizing() override;
     void layoutPreferredSizing() override;
@@ -116,16 +97,19 @@ public:
     auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
     void setStyle(const LayoutComponentStyle& style) {
-        style_ = &style;
+        if (&style == &style_) {
+            return;
+        }
+        style_ = style;
+        invalidateLayout();
     }
 
-    [[nodiscard]]
-    auto style() const -> const LayoutComponentStyle& {
-        return *style_;
+    [[nodiscard]] auto style() const -> const LayoutComponentStyle& {
+        return style_;
     }
 
-    auto element() -> LayoutElementStyle override {
-        return style_->element;
+    auto element() const -> LayoutElementStyle override {
+        return style_.element;
     }
 
     virtual auto handleEvent(const Event& event) -> bool {
@@ -135,11 +119,15 @@ public:
 
     Grain::Events::Emitter<bool> enabledChanged;
 
-protected:
+  protected:
     void invalidate();
-    View* view_ = nullptr;
+    void invalidateLayout();
+    void cancelInteraction();
+    virtual void onInteractionCancelled();
 
-    const LayoutComponentStyle* style_ = nullptr;
+    friend class View;
+
+    LayoutComponentStyle style_{};
 
     Component* receiver_component_ = nullptr;
 
@@ -153,4 +141,4 @@ protected:
     bool number_mode_ = false;
 };
 
-}
+} // namespace Grain

@@ -1,45 +1,47 @@
 #pragma once
 
-#include <grain/Graphics/GraphicContext.hpp>
-#include <grain/Input/Event.hpp>
+#include <grain/Events/Emitter.hpp>
 #include <grain/UI/LayoutResult.hpp>
 #include <grain/UI/LayoutStyle.hpp>
-#include <grain/Events/Emitter.hpp>
 
 #include <sigslot/signal.hpp>
 
-
-
 namespace Grain {
 
-class View;
+class Component;
+class GraphicContext;
 class LayoutEngine;
-struct LayoutElementStyle;
-
-
-enum class UIElementType : uint8_t {
-    View,
-    Component
-};
+class View;
 
 class UIElement : public sigslot::observer_st {
-public:
+  public:
     UIElement() = default;
     UIElement(const UIElement&) = delete;
     virtual ~UIElement() = default;
 
-    auto operator = (const UIElement&) -> UIElement& = delete;
+    auto operator=(const UIElement&) -> UIElement& = delete;
 
-    [[nodiscard]]
-    virtual auto type() const -> UIElementType = 0;
+    [[nodiscard]] virtual auto asView() noexcept -> View* {
+        return nullptr;
+    }
 
-    [[nodiscard]]
-    virtual auto canGetFocus() const -> bool {
+    [[nodiscard]] virtual auto asView() const noexcept -> const View* {
+        return nullptr;
+    }
+
+    [[nodiscard]] virtual auto asComponent() noexcept -> Component* {
+        return nullptr;
+    }
+
+    [[nodiscard]] virtual auto asComponent() const noexcept -> const Component* {
+        return nullptr;
+    }
+
+    [[nodiscard]] virtual auto canGetFocus() const -> bool {
         return false;
     }
 
-    [[nodiscard]]
-    virtual auto focused() const -> bool {
+    [[nodiscard]] virtual auto focused() const -> bool {
         return false;
     }
 
@@ -47,31 +49,33 @@ public:
         (void)focused;
     }
 
-    [[nodiscard]]
-    auto parent() const -> UIElement* {
+    [[nodiscard]] auto parent() noexcept -> UIElement* {
         return parent_;
     }
 
-    [[nodiscard]]
-    auto parentView() const -> View*;
+    [[nodiscard]] auto parent() const noexcept -> const UIElement* {
+        return parent_;
+    }
 
-    virtual void draw(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) = 0;
+    [[nodiscard]] auto parentView() noexcept -> View*;
+    [[nodiscard]] auto parentView() const noexcept -> const View*;
 
+    virtual void draw(GraphicContext& gc, const Rectd& dirty_rect) = 0;
+
+    // LayoutEngine calls sizing and preferred sizing once per element and
+    // layout pass, in post-order (children before parents).
     virtual void layoutSizing() = 0;
     virtual void layoutPreferredSizing() = 0;
     virtual void layoutGrow() = 0;
 
     virtual auto layoutPositioning(const Rectd& bounds) -> LayoutResult& = 0;
 
-    virtual auto element() -> LayoutElementStyle = 0;
+    [[nodiscard]] virtual auto element() const -> LayoutElementStyle = 0;
 
     Grain::Events::Emitter<> focusGained;
     Grain::Events::Emitter<> focusLost;
 
-protected:
+  protected:
     UIElement* parent_ = nullptr;
     LayoutResult layout_result_{};
 
@@ -79,4 +83,4 @@ protected:
     friend class LayoutEngine;
 };
 
-}
+} // namespace Grain

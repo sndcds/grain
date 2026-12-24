@@ -118,13 +118,26 @@ void DemoContentView::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
     }
 }
 
-void DemoContentView::onMouseEvent(const Event& event) {
+auto DemoContentView::onMouseEvent(const Event& event) -> bool {
+    bool handled = false;
+
     if (mode_ && !mode_->usesTextEditorView()) {
-        mode_->onMouseEvent(event);
+        handled = mode_->onMouseEvent(event);
     } else {
-        View::onMouseEvent(event);
+        handled = View::onMouseEvent(event);
     }
 
+    requestRedraw();
+
+    return handled;
+}
+
+void DemoContentView::onInteractionCancelled() {
+    if (mode_) {
+        mode_->onInteractionCancelled();
+    }
+
+    View::onInteractionCancelled();
     requestRedraw();
 }
 

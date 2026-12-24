@@ -1,17 +1,12 @@
 #include <grain/UI/LayoutEngine.hpp>
-#include <grain/UI/Component.hpp>
 
-#include <iostream>
-
+#include <grain/UI/View.hpp>
 
 namespace Grain {
 
-void LayoutEngine::layout(
-    View& root,
-    const Rectd& bounds
-) {
+void LayoutEngine::layout(View& root, const Rectd& bounds) {
     sizingPass(root);
-    preferredSizingPass(root);
+    allocationPass(root);
 
     root.setLayoutBounds(bounds);
 
@@ -20,52 +15,40 @@ void LayoutEngine::layout(
     roundingPass(root);
 }
 
-
 void LayoutEngine::sizingPass(View& root) {
 
-    root.traversePostOrder(
-        [](UIElement& element) -> bool {
-            element.layoutSizing();
-            return true;
-        }
-    );
+    // Compute intrinsic and preferred sizes bottom-up so parents never read
+    // stale child values during the current layout pass.
+    root.traversePostOrder([](UIElement& element) -> bool {
+        element.layoutSizing();
+        element.layoutPreferredSizing();
+        return true;
+    });
 }
 
+void LayoutEngine::allocationPass(View& root) {
 
-void LayoutEngine::preferredSizingPass(View& root) {
+    root.traverse([](UIElement& element) -> bool {
+        element.layout_result_.allocated_size = {element.layout_result_.preferred_size.width,
+                                                 element.layout_result_.preferred_size.height};
 
-    root.traverse(
-            [](UIElement& element) -> bool {
-
-                element.layoutPreferredSizing();
-
-                element.layout_result_.allocated_size = {
-                    element.layout_result_.preferred_size.width,
-                    element.layout_result_.preferred_size.height
-                };
-
-                return true;
-            }
-        );
+        return true;
+    });
 }
-
 
 void LayoutEngine::growPass(View& root) {
 
     root.layoutGrow();
 }
 
-
 void LayoutEngine::positioningPass(View& root, const Rectd& bounds) {
 
     root.layoutPositioning(bounds);
 }
 
-
 void LayoutEngine::roundingPass(View& root) {
 
     root.traverse([](UIElement& element) -> bool {
-
         auto& bounds = element.layout_result_.bounds;
 
         // Round edges, not position and size independently.
@@ -83,4 +66,4 @@ void LayoutEngine::roundingPass(View& root) {
     });
 }
 
-}
+} // namespace Grain

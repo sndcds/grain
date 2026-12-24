@@ -9,15 +9,10 @@ namespace Grain {
 namespace {
 
 class ViewportContentView : public View {
-public:
-    explicit ViewportContentView(Viewport* viewport)
-        : viewport_(viewport) {
-    }
+  public:
+    explicit ViewportContentView(Viewport* viewport) : viewport_(viewport) {}
 
-    void draw(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override {
+    void draw(GraphicContext& gc, const Rectd& dirty_rect) override {
 
         const double zoom = viewport_->zoom();
 
@@ -30,16 +25,11 @@ public:
 
         // Convert the screen-space dirty rectangle into logical
         // content coordinates.
-        const Rectd logical_dirty{
-            viewport_bounds.x +
-                (dirty_rect.x - viewport_bounds.x) / zoom,
+        const Rectd logical_dirty{viewport_bounds.x + (dirty_rect.x - viewport_bounds.x) / zoom,
 
-            viewport_bounds.y +
-                (dirty_rect.y - viewport_bounds.y) / zoom,
+                                  viewport_bounds.y + (dirty_rect.y - viewport_bounds.y) / zoom,
 
-            dirty_rect.width / zoom,
-            dirty_rect.height / zoom
-        };
+                                  dirty_rect.width / zoom, dirty_rect.height / zoom};
 
         gc.save();
 
@@ -54,20 +44,17 @@ public:
         gc.restore();
     }
 
-private:
+  private:
     Viewport* viewport_;
 };
 
 class ViewportClipView : public View {
-public:
+  public:
     void setContentView(View* view) {
         content_view_ = view;
     }
 
-    void drawChildren(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override {
+    void drawChildren(GraphicContext& gc, const Rectd& dirty_rect) override {
 
         if (content_view_ == nullptr) {
             return;
@@ -79,7 +66,7 @@ public:
         content_view_->draw(gc, dirty_rect);
     }
 
-private:
+  private:
     View* content_view_ = nullptr;
 };
 
@@ -104,10 +91,7 @@ Viewport::Viewport() {
 
 void Viewport::setContentSize(const Sized& size) {
 
-    explicit_content_size_ = Sized{
-        std::max(0.0, size.width),
-        std::max(0.0, size.height)
-    };
+    explicit_content_size_ = Sized{std::max(0.0, size.width), std::max(0.0, size.height)};
 
     updateGeometry();
     requestRedraw();
@@ -129,23 +113,13 @@ void Viewport::setScrollPosition(const Vec2d& position) {
 
     const Vec2d maximum = maximumScrollPositionInternal();
 
-    Vec2d new_position{
-        std::clamp(position.x, 0.0, maximum.x),
-        std::clamp(position.y, 0.0, maximum.y)
-    };
+    Vec2d new_position{std::clamp(position.x, 0.0, maximum.x),
+                       std::clamp(position.y, 0.0, maximum.y)};
 
     if (integer_scroll_position_enabled_) {
-        new_position.x = std::clamp(
-            std::round(position.x),
-            0.0,
-            std::floor(maximum.x)
-        );
+        new_position.x = std::clamp(std::round(position.x), 0.0, std::floor(maximum.x));
 
-        new_position.y = std::clamp(
-            std::round(position.y),
-            0.0,
-            std::floor(maximum.y)
-        );
+        new_position.y = std::clamp(std::round(position.y), 0.0, std::floor(maximum.y));
     }
 
     if (new_position == scroll_position_) {
@@ -186,10 +160,7 @@ void Viewport::scrollToTop() {
 void Viewport::scrollToBottom() {
     const Vec2d maximum = maximumScrollPositionInternal();
 
-    setScrollPosition(
-        scroll_position_.x,
-        maximum.y
-    );
+    setScrollPosition(scroll_position_.x, maximum.y);
 }
 
 auto Viewport::maximumScrollPosition() const -> Vec2d {
@@ -203,28 +174,22 @@ auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
     const double logical_width = viewport_size.width / zoom_;
     const double logical_height = viewport_size.height / zoom_;
 
-    return {
-        std::max(0.0, content_size_.width - logical_width),
-        std::max(0.0, content_size_.height - logical_height)
-    };
+    return {std::max(0.0, content_size_.width - logical_width),
+            std::max(0.0, content_size_.height - logical_height)};
 }
 
 //------------------------------------------------------------------------------
 //  Scrollbar configuration
 //------------------------------------------------------------------------------
 
-void Viewport::setHorizontalScrollBarVisibility(
-    ScrollBarVisibility visibility
-) {
+void Viewport::setHorizontalScrollBarVisibility(ScrollBarVisibility visibility) {
     horizontal_scrollbar_visibility_ = visibility;
 
     updateGeometry();
     requestRedraw();
 }
 
-void Viewport::setVerticalScrollBarVisibility(
-    ScrollBarVisibility visibility
-) {
+void Viewport::setVerticalScrollBarVisibility(ScrollBarVisibility visibility) {
     vertical_scrollbar_visibility_ = visibility;
 
     updateGeometry();
@@ -260,11 +225,7 @@ void Viewport::setZoom(double zoom) {
         return;
     }
 
-    const double new_zoom = std::clamp(
-        zoom,
-        min_zoom_,
-        max_zoom_
-    );
+    const double new_zoom = std::clamp(zoom, min_zoom_, max_zoom_);
 
     if (new_zoom == zoom_) {
         return;
@@ -272,20 +233,15 @@ void Viewport::setZoom(double zoom) {
 
     std::optional<Vec2d> preserved_center;
 
-    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter &&
-        bounds().width > 0.0 &&
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter && bounds().width > 0.0 &&
         bounds().height > 0.0) {
 
         const Sized viewport_size = contentViewportSize();
 
-        preserved_center = Vec2d{
-            scroll_position_.x +
-                viewport_size.width / (2.0 * zoom_),
+        preserved_center = Vec2d{scroll_position_.x + viewport_size.width / (2.0 * zoom_),
 
-            scroll_position_.y +
-                viewport_size.height / (2.0 * zoom_)
-        };
-        }
+                                 scroll_position_.y + viewport_size.height / (2.0 * zoom_)};
+    }
 
     zoom_ = new_zoom;
 
@@ -305,29 +261,20 @@ void Viewport::resetZoom() {
     setZoom(1.0);
 }
 
-void Viewport::zoomAt(
-    const Vec2d& position,
-    double factor
-) {
+void Viewport::zoomAt(const Vec2d& position, double factor) {
     if (!std::isfinite(factor) || factor <= 0.0) {
         return;
     }
 
-    const double new_zoom = std::clamp(
-        zoom_ * factor,
-        min_zoom_,
-        max_zoom_
-    );
+    const double new_zoom = std::clamp(zoom_ * factor, min_zoom_, max_zoom_);
 
     if (new_zoom == zoom_) {
         return;
     }
 
     // Remember the logical content position underneath the pointer.
-    const Vec2d content_position{
-        scroll_position_.x + position.x / zoom_,
-        scroll_position_.y + position.y / zoom_
-    };
+    const Vec2d content_position{scroll_position_.x + position.x / zoom_,
+                                 scroll_position_.y + position.y / zoom_};
 
     zoom_ = new_zoom;
 
@@ -335,10 +282,8 @@ void Viewport::zoomAt(
     updateGeometry();
 
     // Restore the logical position underneath the pointer.
-    setScrollPosition({
-        content_position.x - position.x / zoom_,
-        content_position.y - position.y / zoom_
-    });
+    setScrollPosition(
+        {content_position.x - position.x / zoom_, content_position.y - position.y / zoom_});
 
     requestRedraw();
 }
@@ -387,25 +332,18 @@ void Viewport::layoutGrow() {
     View::layoutGrow();
 }
 
-auto Viewport::layoutPositioning(const Rectd& bounds)
-    -> LayoutResult&
-{
+auto Viewport::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     std::optional<Vec2d> preserved_center;
 
-    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter &&
-        this->bounds().width > 0.0 &&
+    if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter && this->bounds().width > 0.0 &&
         this->bounds().height > 0.0) {
 
         const Sized old_viewport_size = contentViewportSize();
 
-        preserved_center = Vec2d{
-            scroll_position_.x +
-                old_viewport_size.width / (2.0 * zoom_),
+        preserved_center = Vec2d{scroll_position_.x + old_viewport_size.width / (2.0 * zoom_),
 
-            scroll_position_.y +
-                old_viewport_size.height / (2.0 * zoom_)
-        };
-        }
+                                 scroll_position_.y + old_viewport_size.height / (2.0 * zoom_)};
+    }
 
     // Position the viewport itself.
     View::layoutPositioning(bounds);
@@ -426,27 +364,13 @@ auto Viewport::contentViewportSize() const -> Sized {
     const Rectd& bounds = this->bounds();
 
     return {
-        std::max(
-            0.0,
-            bounds.width -
-                (vertical_scrollbar_visible_
-                    ? scrollbar_thickness_
-                    : 0.0)
-        ),
+        std::max(0.0, bounds.width - (vertical_scrollbar_visible_ ? scrollbar_thickness_ : 0.0)),
 
-        std::max(
-            0.0,
-            bounds.height -
-                (horizontal_scrollbar_visible_
-                    ? scrollbar_thickness_
-                    : 0.0)
-        )
-    };
+        std::max(0.0,
+                 bounds.height - (horizontal_scrollbar_visible_ ? scrollbar_thickness_ : 0.0))};
 }
 
-void Viewport::updateGeometry(
-    const std::optional<Vec2d>& preserved_center
-) {
+void Viewport::updateGeometry(const std::optional<Vec2d>& preserved_center) {
     // The content View's preferred size is the natural content size.
     const Sized preferred = content_view_->preferredSize();
 
@@ -465,39 +389,22 @@ void Viewport::updateGeometry(
     for (int i = 0; i < 3; ++i) {
 
         const double available_width =
-            std::max(
-                0.0,
-                bounds.width -
-                    (vertical ? scrollbar_thickness_ : 0.0)
-            );
+            std::max(0.0, bounds.width - (vertical ? scrollbar_thickness_ : 0.0));
 
         const double available_height =
-            std::max(
-                0.0,
-                bounds.height -
-                    (horizontal ? scrollbar_thickness_ : 0.0)
-            );
+            std::max(0.0, bounds.height - (horizontal ? scrollbar_thickness_ : 0.0));
 
         const bool next_horizontal =
-            horizontal_scrollbar_visibility_ ==
-                ScrollBarVisibility::Always ||
-            (
-                horizontal_scrollbar_visibility_ ==
-                    ScrollBarVisibility::Automatic &&
-                content_size_.width * zoom_ > available_width
-            );
+            horizontal_scrollbar_visibility_ == ScrollBarVisibility::Always ||
+            (horizontal_scrollbar_visibility_ == ScrollBarVisibility::Automatic &&
+             content_size_.width * zoom_ > available_width);
 
         const bool next_vertical =
-            vertical_scrollbar_visibility_ ==
-                ScrollBarVisibility::Always ||
-            (
-                vertical_scrollbar_visibility_ ==
-                    ScrollBarVisibility::Automatic &&
-                content_size_.height * zoom_ > available_height
-            );
+            vertical_scrollbar_visibility_ == ScrollBarVisibility::Always ||
+            (vertical_scrollbar_visibility_ == ScrollBarVisibility::Automatic &&
+             content_size_.height * zoom_ > available_height);
 
-        if (next_horizontal == horizontal &&
-            next_vertical == vertical) {
+        if (next_horizontal == horizontal && next_vertical == vertical) {
             break;
         }
 
@@ -514,13 +421,9 @@ void Viewport::updateGeometry(
 
         const Sized viewport_size = contentViewportSize();
 
-        scroll_position_ = {
-            preserved_center->x -
-                viewport_size.width / (2.0 * zoom_),
+        scroll_position_ = {preserved_center->x - viewport_size.width / (2.0 * zoom_),
 
-            preserved_center->y -
-                viewport_size.height / (2.0 * zoom_)
-        };
+                            preserved_center->y - viewport_size.height / (2.0 * zoom_)};
     }
 
     // Clamp only once, using the final geometry.
@@ -536,31 +439,14 @@ void Viewport::updateScrollPosition() {
 
     if (integer_scroll_position_enabled_) {
 
-        scroll_position_.x = std::clamp(
-            std::round(scroll_position_.x),
-            0.0,
-            std::floor(maximum.x)
-        );
+        scroll_position_.x = std::clamp(std::round(scroll_position_.x), 0.0, std::floor(maximum.x));
 
-        scroll_position_.y = std::clamp(
-            std::round(scroll_position_.y),
-            0.0,
-            std::floor(maximum.y)
-        );
-    }
-    else {
+        scroll_position_.y = std::clamp(std::round(scroll_position_.y), 0.0, std::floor(maximum.y));
+    } else {
 
-        scroll_position_.x = std::clamp(
-            scroll_position_.x,
-            0.0,
-            maximum.x
-        );
+        scroll_position_.x = std::clamp(scroll_position_.x, 0.0, maximum.x);
 
-        scroll_position_.y = std::clamp(
-            scroll_position_.y,
-            0.0,
-            maximum.y
-        );
+        scroll_position_.y = std::clamp(scroll_position_.y, 0.0, maximum.y);
     }
 }
 
@@ -580,20 +466,11 @@ void Viewport::updateContentPosition() {
     const Sized visible_size = contentViewportSize();
 
     // Allocate the clipping View to the visible viewport area.
-    clip_view_->setLayoutBounds({
-        bounds.x,
-        bounds.y,
-        visible_size.width,
-        visible_size.height
-    });
+    clip_view_->setLayoutBounds({bounds.x, bounds.y, visible_size.width, visible_size.height});
 
     // Allocate the content View to its virtual content dimensions.
-    const Rectd content_bounds{
-        bounds.x - scroll_position_.x,
-        bounds.y - scroll_position_.y,
-        content_size_.width,
-        content_size_.height
-    };
+    const Rectd content_bounds{bounds.x - scroll_position_.x, bounds.y - scroll_position_.y,
+                               content_size_.width, content_size_.height};
 
     content_view_->setLayoutBounds(content_bounds);
 
@@ -605,9 +482,7 @@ void Viewport::updateContentPosition() {
 //  Scrollbar geometry
 //------------------------------------------------------------------------------
 
-auto Viewport::horizontalScrollBarGeometry() const
-    -> ScrollBarGeometry
-{
+auto Viewport::horizontalScrollBarGeometry() const -> ScrollBarGeometry {
     ScrollBarGeometry result;
 
     if (!horizontal_scrollbar_visible_) {
@@ -616,57 +491,36 @@ auto Viewport::horizontalScrollBarGeometry() const
 
     const Rectd& bounds = this->bounds();
 
-    const double width =
-        bounds.width -
-        (vertical_scrollbar_visible_ ? scrollbar_thickness_ : 0.0);
+    const double width = bounds.width - (vertical_scrollbar_visible_ ? scrollbar_thickness_ : 0.0);
 
-    const double y =
-        bounds.height - scrollbar_thickness_;
+    const double y = bounds.height - scrollbar_thickness_;
 
-    result.track = {
-        0.0,
-        y,
-        std::max(0.0, width),
-        scrollbar_thickness_
-    };
+    result.track = {0.0, y, std::max(0.0, width), scrollbar_thickness_};
 
     const double track_length = result.track.width;
 
-    if (track_length <= 0.0 ||
-        content_size_.width <= 0.0) {
+    if (track_length <= 0.0 || content_size_.width <= 0.0) {
         return result;
     }
 
     const double viewport_width = contentViewportSize().width / zoom_;
 
-    const double thumb_length = std::clamp(
-        track_length * viewport_width / content_size_.width,
-        std::min(minimum_thumb_size_, track_length),
-        track_length
-    );
+    const double thumb_length =
+        std::clamp(track_length * viewport_width / content_size_.width,
+                   std::min(minimum_thumb_size_, track_length), track_length);
 
-    const double maximum_scroll =
-        maximumScrollPositionInternal().x;
+    const double maximum_scroll = maximumScrollPositionInternal().x;
 
     const double thumb_offset =
-        maximum_scroll > 0.0
-            ? (track_length - thumb_length) *
-                scroll_position_.x / maximum_scroll
-            : 0.0;
+        maximum_scroll > 0.0 ? (track_length - thumb_length) * scroll_position_.x / maximum_scroll
+                             : 0.0;
 
-    result.thumb = {
-        thumb_offset,
-        y,
-        thumb_length,
-        scrollbar_thickness_
-    };
+    result.thumb = {thumb_offset, y, thumb_length, scrollbar_thickness_};
 
     return result;
 }
 
-auto Viewport::verticalScrollBarGeometry() const
-    -> ScrollBarGeometry
-{
+auto Viewport::verticalScrollBarGeometry() const -> ScrollBarGeometry {
     ScrollBarGeometry result;
 
     if (!vertical_scrollbar_visible_) {
@@ -675,50 +529,32 @@ auto Viewport::verticalScrollBarGeometry() const
 
     const Rectd& bounds = this->bounds();
 
-    const double x =
-        bounds.width - scrollbar_thickness_;
+    const double x = bounds.width - scrollbar_thickness_;
 
     const double height =
-        bounds.height -
-        (horizontal_scrollbar_visible_ ? scrollbar_thickness_ : 0.0);
+        bounds.height - (horizontal_scrollbar_visible_ ? scrollbar_thickness_ : 0.0);
 
-    result.track = {
-        x,
-        0.0,
-        scrollbar_thickness_,
-        std::max(0.0, height)
-    };
+    result.track = {x, 0.0, scrollbar_thickness_, std::max(0.0, height)};
 
     const double track_length = result.track.height;
 
-    if (track_length <= 0.0 ||
-        content_size_.height <= 0.0) {
+    if (track_length <= 0.0 || content_size_.height <= 0.0) {
         return result;
     }
 
     const double viewport_height = contentViewportSize().height / zoom_;
 
-    const double thumb_length = std::clamp(
-        track_length * viewport_height / content_size_.height,
-        std::min(minimum_thumb_size_, track_length),
-        track_length
-    );
+    const double thumb_length =
+        std::clamp(track_length * viewport_height / content_size_.height,
+                   std::min(minimum_thumb_size_, track_length), track_length);
 
-    const double maximum_scroll =
-        maximumScrollPositionInternal().y;
+    const double maximum_scroll = maximumScrollPositionInternal().y;
 
     const double thumb_offset =
-        maximum_scroll > 0.0
-            ? (track_length - thumb_length) *
-                scroll_position_.y / maximum_scroll
-            : 0.0;
+        maximum_scroll > 0.0 ? (track_length - thumb_length) * scroll_position_.y / maximum_scroll
+                             : 0.0;
 
-    result.thumb = {
-        x,
-        thumb_offset,
-        scrollbar_thickness_,
-        thumb_length
-    };
+    result.thumb = {x, thumb_offset, scrollbar_thickness_, thumb_length};
 
     return result;
 }
@@ -727,10 +563,7 @@ auto Viewport::verticalScrollBarGeometry() const
 //  Drawing
 //------------------------------------------------------------------------------
 
-void Viewport::drawScrollBar(
-    GraphicContext& gc,
-    const ScrollBarGeometry& geometry
-) {
+void Viewport::drawScrollBar(GraphicContext& gc, const ScrollBarGeometry& geometry) {
     if (!geometry.track.isValid()) {
         return;
     }
@@ -739,85 +572,63 @@ void Viewport::drawScrollBar(
     gc.fillRect(geometry.track);
 
     if (geometry.thumb.isValid()) {
-        gc.setFillColor(
-            drag_axis_ != DragAxis::None
-                ? scrollbar_thumb_hover_color_
-                : scrollbar_thumb_color_
-        );
+        gc.setFillColor(drag_axis_ != DragAxis::None ? scrollbar_thumb_hover_color_
+                                                     : scrollbar_thumb_color_);
 
         gc.fillRect(geometry.thumb);
     }
 }
 
-void Viewport::drawContent(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
+void Viewport::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
     (void)dirty_rect;
 
-    drawScrollBar(
-        gc,
-        horizontalScrollBarGeometry()
-    );
+    drawScrollBar(gc, horizontalScrollBarGeometry());
 
-    drawScrollBar(
-        gc,
-        verticalScrollBarGeometry()
-    );
+    drawScrollBar(gc, verticalScrollBarGeometry());
 }
 
 //------------------------------------------------------------------------------
 //  Scrollbar interaction
 //------------------------------------------------------------------------------
 
-void Viewport::handleScrollBarMouseDown(const Event& event) {
+auto Viewport::handleScrollBarMouseDown(const Event& event) -> bool {
 
     const Vec2d pos = event.mouse_pos_;
 
     const auto horizontal = horizontalScrollBarGeometry();
     const auto vertical = verticalScrollBarGeometry();
 
-    if (horizontal_scrollbar_visible_ &&
-        horizontal.track.contains(pos)) {
+    if (horizontal_scrollbar_visible_ && horizontal.track.contains(pos)) {
 
         if (horizontal.thumb.contains(pos)) {
             drag_axis_ = DragAxis::Horizontal;
 
-            drag_pointer_offset_ =
-                pos.x - horizontal.thumb.x;
-        }
-        else {
-            const double direction =
-                pos.x < horizontal.thumb.x ? -1.0 : 1.0;
+            drag_pointer_offset_ = pos.x - horizontal.thumb.x;
+        } else {
+            const double direction = pos.x < horizontal.thumb.x ? -1.0 : 1.0;
 
-            scrollBy({
-                direction * contentViewportSize().width / zoom_ * 0.9,
-                0.0
-            });
+            scrollBy({direction * contentViewportSize().width / zoom_ * 0.9, 0.0});
         }
 
-        return;
+        return true;
     }
 
-    if (vertical_scrollbar_visible_ &&
-        vertical.track.contains(pos)) {
+    if (vertical_scrollbar_visible_ && vertical.track.contains(pos)) {
 
         if (vertical.thumb.contains(pos)) {
             drag_axis_ = DragAxis::Vertical;
 
-            drag_pointer_offset_ =
-                pos.y - vertical.thumb.y;
-        }
-        else {
-            const double direction =
-                pos.y < vertical.thumb.y ? -1.0 : 1.0;
+            drag_pointer_offset_ = pos.y - vertical.thumb.y;
+        } else {
+            const double direction = pos.y < vertical.thumb.y ? -1.0 : 1.0;
 
-            scrollBy({
-                0.0,
-                direction * contentViewportSize().height / zoom_ * 0.9
-            });
+            scrollBy({0.0, direction * contentViewportSize().height / zoom_ * 0.9});
         }
+
+        return true;
     }
+
+    return false;
 }
 
 void Viewport::handleScrollBarMouseMove(const Event& event) {
@@ -837,22 +648,14 @@ void Viewport::handleScrollBarMouseMove(const Event& event) {
             return;
         }
 
-        const double thumb_position = std::clamp(
-            pos.x - drag_pointer_offset_,
-            geometry.track.x,
-            geometry.track.right() - thumb_length
-        );
+        const double thumb_position = std::clamp(pos.x - drag_pointer_offset_, geometry.track.x,
+                                                 geometry.track.right() - thumb_length);
 
-        const double ratio =
-            (thumb_position - geometry.track.x) / travel;
+        const double ratio = (thumb_position - geometry.track.x) / travel;
 
-        const double maximum =
-            maximumScrollPositionInternal().x;
+        const double maximum = maximumScrollPositionInternal().x;
 
-        setScrollPosition(
-            ratio * maximum,
-            scroll_position_.y
-        );
+        setScrollPosition(ratio * maximum, scroll_position_.y);
     }
 
     else if (drag_axis_ == DragAxis::Vertical) {
@@ -868,22 +671,14 @@ void Viewport::handleScrollBarMouseMove(const Event& event) {
             return;
         }
 
-        const double thumb_position = std::clamp(
-            pos.y - drag_pointer_offset_,
-            geometry.track.y,
-            geometry.track.bottom() - thumb_length
-        );
+        const double thumb_position = std::clamp(pos.y - drag_pointer_offset_, geometry.track.y,
+                                                 geometry.track.bottom() - thumb_length);
 
-        const double ratio =
-            (thumb_position - geometry.track.y) / travel;
+        const double ratio = (thumb_position - geometry.track.y) / travel;
 
-        const double maximum =
-            maximumScrollPositionInternal().y;
+        const double maximum = maximumScrollPositionInternal().y;
 
-        setScrollPosition(
-            scroll_position_.x,
-            ratio * maximum
-        );
+        setScrollPosition(scroll_position_.x, ratio * maximum);
     }
 }
 
@@ -891,52 +686,60 @@ void Viewport::handleScrollBarMouseUp(const Event& event) {
     (void)event;
 
     drag_axis_ = DragAxis::None;
+    drag_pointer_offset_ = 0.0;
 
     requestRedraw();
+}
+
+void Viewport::onInteractionCancelled() {
+    if (drag_axis_ == DragAxis::None) {
+        return;
+    }
+
+    drag_axis_ = DragAxis::None;
+    drag_pointer_offset_ = 0.0;
+
+    requestRedraw();
+
+    View::onInteractionCancelled();
 }
 
 //------------------------------------------------------------------------------
 //  Events
 //------------------------------------------------------------------------------
 
-void Viewport::onMouseEvent(const Event& event) {
+auto Viewport::onMouseEvent(const Event& event) -> bool {
 
     switch (event.type_) {
-        case EventType::MouseButtonDown:
-            if (event.mouse_button_ == MouseButton::Left) {
-                handleScrollBarMouseDown(event);
-            }
-            break;
+    case EventType::MouseButtonDown:
+        return event.mouse_button_ == MouseButton::Left && handleScrollBarMouseDown(event);
 
-        case EventType::MouseMove:
-            if (drag_axis_ != DragAxis::None) {
-                handleScrollBarMouseMove(event);
-            }
-            break;
-
-        case EventType::MouseButtonUp:
-            if (event.mouse_button_ == MouseButton::Left &&
-                drag_axis_ != DragAxis::None) {
-                handleScrollBarMouseUp(event);
-            }
-            break;
-
-        case EventType::MouseWheel: {
-            const double multiplier =
-                event.mouse_wheel_is_precise_
-                    ? 1.0
-                    : scroll_step_;
-
-            scrollBy({
-                -event.mouse_wheel_.x * multiplier,
-                -event.mouse_wheel_.y * multiplier
-            });
-
-            break;
+    case EventType::MouseMove:
+        if (drag_axis_ != DragAxis::None) {
+            handleScrollBarMouseMove(event);
+            return true;
         }
 
-        default:
-            break;
+        return false;
+
+    case EventType::MouseButtonUp:
+        if (event.mouse_button_ == MouseButton::Left && drag_axis_ != DragAxis::None) {
+            handleScrollBarMouseUp(event);
+            return true;
+        }
+
+        return false;
+
+    case EventType::MouseWheel: {
+        const double multiplier = event.mouse_wheel_is_precise_ ? 1.0 : scroll_step_;
+
+        scrollBy({-event.mouse_wheel_.x * multiplier, -event.mouse_wheel_.y * multiplier});
+
+        return true;
+    }
+
+    default:
+        return false;
     }
 }
 
@@ -944,28 +747,20 @@ void Viewport::onMouseEvent(const Event& event) {
 //  Utils
 //------------------------------------------------------------------------------
 
-auto Viewport::screenToContentPosition(
-    const Vec2d& position
-) const -> Vec2d {
+auto Viewport::screenToContentPosition(const Vec2d& position) const -> Vec2d {
 
     const Rectd& viewport_bounds = bounds();
 
-    return {
-        viewport_bounds.x + ((position.x - viewport_bounds.x) / zoom_),
-        viewport_bounds.y + ((position.y - viewport_bounds.y) / zoom_)
-    };
+    return {viewport_bounds.x + ((position.x - viewport_bounds.x) / zoom_),
+            viewport_bounds.y + ((position.y - viewport_bounds.y) / zoom_)};
 }
 
-auto Viewport::contentToScreenPosition(
-    const Vec2d& position
-) const -> Vec2d {
+auto Viewport::contentToScreenPosition(const Vec2d& position) const -> Vec2d {
 
     const Rectd& viewport_bounds = bounds();
 
-    return {
-        viewport_bounds.x + ((position.x - viewport_bounds.x) * zoom_),
-        viewport_bounds.y + ((position.y - viewport_bounds.y) * zoom_)
-    };
+    return {viewport_bounds.x + ((position.x - viewport_bounds.x) * zoom_),
+            viewport_bounds.y + ((position.y - viewport_bounds.y) * zoom_)};
 }
 
 } // namespace Grain

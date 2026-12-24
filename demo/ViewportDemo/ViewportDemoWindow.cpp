@@ -4,11 +4,11 @@
 #include <grain/UI/Button.hpp>
 #include <grain/UI/Label.hpp>
 
-#include "Modes/TriangleMode.hpp"
-#include "Modes/TextMode.hpp"
 #include "Modes/ObjMode.hpp"
-#include "Modes/TreeMode.hpp"
 #include "Modes/TextEditorMode.hpp"
+#include "Modes/TextMode.hpp"
+#include "Modes/TreeMode.hpp"
+#include "Modes/TriangleMode.hpp"
 
 #include <cmath>
 #include <memory>
@@ -19,7 +19,7 @@ using namespace Grain;
 namespace {
 
 class SurfaceView : public View {
-public:
+  public:
     explicit SurfaceView(Color color) : color_(color) {}
 
     void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override {
@@ -28,24 +28,21 @@ public:
         gc.fillRect({0.0, 0.0, bounds().width, bounds().height});
     }
 
-private:
+  private:
     Color color_;
 };
 
 class DemoViewport : public Viewport {
-public:
-    void onMouseEvent(const Event& event) override {
-        if (event.type_ == EventType::MouseWheel &&
-            event.hasKeyModifier(KeyModifiers::Alt)) {
+  public:
+    auto onMouseEvent(const Event& event) -> bool override {
+        if (event.type_ == EventType::MouseWheel && event.hasKeyModifier(KeyModifiers::Alt)) {
             constexpr double zoom_sensitivity = 0.002;
-            const double factor = std::exp(
-                event.mouse_wheel_.y * zoom_sensitivity
-            );
+            const double factor = std::exp(event.mouse_wheel_.y * zoom_sensitivity);
             zoomAt(event.mouse_pos_, factor);
-            return;
+            return true;
         }
 
-        Viewport::onMouseEvent(event);
+        return Viewport::onMouseEvent(event);
     }
 };
 
@@ -170,7 +167,7 @@ void createStyles(UIStyles& styles) {
 }
 
 class PaletteSwatch : public View {
-public:
+  public:
     explicit PaletteSwatch(Color color) : color_(color) {}
 
     void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override {
@@ -183,7 +180,7 @@ public:
         gc.strokeRect(rect);
     }
 
-private:
+  private:
     Color color_;
 };
 
@@ -192,24 +189,16 @@ private:
 ViewportDemoWindow::ViewportDemoWindow(App& app) {
     createStyles(styles_);
 
-    window_ = app.addWindow(
-        "viewport_demo",
-        "Grain Viewport Demo",
-        {0, 0, 1200, 800}
-    );
+    window_ = app.addWindow("viewport_demo", "Grain Viewport Demo", {0, 0, 1200, 800});
 
     auto& root = window_->rootView();
     root.setStyle(styles_.viewStyle("root"));
 
-    auto& menu = root.addChild<SurfaceView>(
-        Color::fromRGBA32(0xE9EBEFFF)
-    );
+    auto& menu = root.addChild<SurfaceView>(Color::fromRGBA32(0xE9EBEFFF));
     menu.setStyle(styles_.viewStyle("menu"));
 
     for (const char* item : {"File", "Edit", "View", "Arrange", "Help"}) {
-        menu.addChild<Label>(item).setStyle(
-            styles_.componentStyle("menu-item")
-        );
+        menu.addChild<Label>(item).setStyle(styles_.componentStyle("menu-item"));
     }
 
     auto& triangle_button = menu.addChild<Button>("Triangle");
@@ -246,18 +235,12 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     auto& main = root.addChild<View>();
     main.setStyle(styles_.viewStyle("main"));
 
-    auto& tools = main.addChild<SurfaceView>(
-        Color::fromRGBA32(0xECEEF2FF)
-    );
+    auto& tools = main.addChild<SurfaceView>(Color::fromRGBA32(0xECEEF2FF));
     tools.setStyle(styles_.viewStyle("tools"));
-    tools.addChild<Label>("Tools").setStyle(
-        styles_.componentStyle("palette-heading")
-    );
+    tools.addChild<Label>("Tools").setStyle(styles_.componentStyle("palette-heading"));
 
     for (const char* item : {"Select", "Move", "Pen", "Line", "Triangle", "Circle"}) {
-        tools.addChild<Label>(item).setStyle(
-            styles_.componentStyle("tool-item")
-        );
+        tools.addChild<Label>(item).setStyle(styles_.componentStyle("tool-item"));
     }
 
     auto& viewport = main.addChild<DemoViewport>();
@@ -268,50 +251,35 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     content_view_ = &viewport.contentView().addChild<DemoContentView>();
     content_view_->setStyle(styles_.viewStyle("content"));
 
-    auto& palette = main.addChild<SurfaceView>(
-        Color::fromRGBA32(0xECEEF2FF)
-    );
+    auto& palette = main.addChild<SurfaceView>(Color::fromRGBA32(0xECEEF2FF));
     palette.setStyle(styles_.viewStyle("palette"));
-    palette.addChild<Label>("Palette").setStyle(
-        styles_.componentStyle("palette-heading")
-    );
+    palette.addChild<Label>("Palette").setStyle(styles_.componentStyle("palette-heading"));
 
-    for (const uint32_t color : {
-        0xE85D75FFU, 0xF2A65AFFU, 0xF2D35EFFU, 0x63B98AFFU,
-        0x55A6D9FFU, 0x8068B5FFU, 0x333B4AFFU
-    }) {
-        palette.addChild<PaletteSwatch>(
-            Color::fromRGBA32(color)
-        ).setStyle(styles_.viewStyle("swatch"));
+    for (const uint32_t color : {0xE85D75FFU, 0xF2A65AFFU, 0xF2D35EFFU, 0x63B98AFFU, 0x55A6D9FFU,
+                                 0x8068B5FFU, 0x333B4AFFU}) {
+        palette.addChild<PaletteSwatch>(Color::fromRGBA32(color))
+            .setStyle(styles_.viewStyle("swatch"));
     }
 
-    root.addChild<Label>(
-        "Alt + Mouse Wheel: Zoom at Pointer"
-        "    |    Mouse Wheel: Scroll"
-        "    |    Zoom: 10% - 800%"
-    ).setStyle(styles_.componentStyle("footer"));
+    root.addChild<Label>("Alt + Mouse Wheel: Zoom at Pointer"
+                         "    |    Mouse Wheel: Scroll"
+                         "    |    Zoom: 10% - 800%")
+        .setStyle(styles_.componentStyle("footer"));
 
-    triangle_connection_ = triangle_button.clicked.connect([this]() {
-        setMode(std::make_unique<TriangleMode>());
-    });
+    triangle_connection_ =
+        triangle_button.clicked.connect([this]() { setMode(std::make_unique<TriangleMode>()); });
 
-    text_connection_ = text_button.clicked.connect([this]() {
-        setMode(std::make_unique<TextMode>());
-    });
+    text_connection_ =
+        text_button.clicked.connect([this]() { setMode(std::make_unique<TextMode>()); });
 
-    obj_connection_ = obj_button.clicked.connect([this]() {
-        setMode(std::make_unique<ObjMode>("./test-data/obj/sydney-opera.obj"));
-    });
+    obj_connection_ = obj_button.clicked.connect(
+        [this]() { setMode(std::make_unique<ObjMode>("./test-data/obj/sydney-opera.obj")); });
 
-    tree_connection_ = tree_button.clicked.connect([this]() {
-        setMode(std::make_unique<TreeMode>(
-            "./test-data/tree-extended.json"
-        ));
-    });
+    tree_connection_ = tree_button.clicked.connect(
+        [this]() { setMode(std::make_unique<TreeMode>("./test-data/tree-extended.json")); });
 
-    text_editor_connection_ = text_editor_button.clicked.connect([this]() {
-        setMode(std::make_unique<TextEditorMode>());
-    });
+    text_editor_connection_ = text_editor_button.clicked.connect(
+        [this]() { setMode(std::make_unique<TextEditorMode>()); });
 
     zoom_out_connection_ = zoom_out.clicked.connect([this]() {
         viewport_->zoomOut();
@@ -328,12 +296,10 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
         synchronizeZoomControls();
     });
 
-    zoom_slider_connection_ = zoom_slider_->valueChanged.connect(
-        [this](double value) {
-            viewport_->setZoom(value);
-            updateZoomLabel();
-        }
-    );
+    zoom_slider_connection_ = zoom_slider_->valueChanged.connect([this](double value) {
+        viewport_->setZoom(value);
+        updateZoomLabel();
+    });
 
     setMode(std::make_unique<TriangleMode>());
 
@@ -348,9 +314,7 @@ void ViewportDemoWindow::setMode(std::unique_ptr<DemoMode> mode) {
 }
 
 void ViewportDemoWindow::updateZoomLabel() {
-    const int percentage = static_cast<int>(
-        std::round(viewport_->zoom() * 100.0)
-    );
+    const int percentage = static_cast<int>(std::round(viewport_->zoom() * 100.0));
 
     zoom_label_->setText(std::to_string(percentage) + "%");
 }

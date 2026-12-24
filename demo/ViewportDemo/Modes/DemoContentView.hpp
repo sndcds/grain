@@ -1,7 +1,7 @@
 #pragma once
 
-#include <grain/UI/View.hpp>
 #include <grain/UI/TextEditorView.hpp>
+#include <grain/UI/View.hpp>
 
 #include "DemoMode.hpp"
 
@@ -10,22 +10,21 @@
 namespace Grain {
 
 class DemoContentView : public View {
-public:
+  public:
     DemoContentView();
 
     void setMode(std::unique_ptr<DemoMode> mode);
 
-    [[nodiscard]]
-    auto contentSize() const -> Sized;
+    [[nodiscard]] auto contentSize() const -> Sized;
 
-    void drawContent(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override;
+    void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override;
 
-    void onMouseEvent(const Event& event) override;
+    auto onMouseEvent(const Event& event) -> bool override;
 
-private:
+  protected:
+    void onInteractionCancelled() override;
+
+  private:
     std::unique_ptr<DemoMode> mode_;
     TextEditorView* text_editor_view_ = nullptr;
 };

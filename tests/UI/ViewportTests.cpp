@@ -6,6 +6,18 @@
 
 using namespace Grain;
 
+namespace {
+
+auto mouseEvent(EventType type, Vec2d position, MouseButton button = MouseButton::None) -> Event {
+    Event event;
+    event.type_ = type;
+    event.mouse_pos_ = position;
+    event.mouse_button_ = button;
+    return event;
+}
+
+} // namespace
+
 TEST_CASE("Viewport zoom transforms logical content consistently", "[Viewport]") {
     Viewport viewport;
     viewport.setZoom(2.0);
@@ -39,4 +51,47 @@ TEST_CASE("Viewport clamps zoom and rejects non-finite values", "[Viewport]") {
 
     viewport.setZoom(std::numeric_limits<double>::infinity());
     CHECK(viewport.zoom() == 0.5);
+}
+
+TEST_CASE("Viewport propagates style direction to its internal views", "[Viewport][Style]") {
+    Viewport viewport;
+
+    LayoutViewStyle style;
+    style.direction = LayoutDirection::LeftToRight;
+    viewport.setStyle(style);
+
+    const auto* clip = viewport.contentView().parentView();
+    REQUIRE(clip != nullptr);
+    CHECK(clip->style().direction == LayoutDirection::LeftToRight);
+    CHECK(viewport.contentView().style().direction == LayoutDirection::LeftToRight);
+}
+
+TEST_CASE("Window focus loss cancels Viewport scrollbar dragging", "[Viewport][Lifecycle]") {
+    View root;
+    auto& viewport = root.addChild<Viewport>();
+    viewport.setHorizontalScrollBarVisibility(ScrollBarVisibility::Always);
+    viewport.setVerticalScrollBarVisibility(ScrollBarVisibility::Always);
+    viewport.setContentSize(Sized{500.0, 500.0});
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 100.0, 100.0});
+    root.updateLayoutIfNeeded();
+    viewport.layoutPositioning(Rectd{0.0, 0.0, 100.0, 100.0});
+
+    REQUIRE(viewport.verticalScrollBarVisible());
+
+    root.dispatchMouseEvent(
+        mouseEvent(EventType::MouseButtonDown, {94.0, 10.0}, MouseButton::Left));
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {94.0, 60.0}));
+
+    REQUIRE(viewport.scrollPosition().y > 0.0);
+
+    Event focus_lost;
+    focus_lost.type_ = EventType::WindowFocusLost;
+    root.handleEvent(focus_lost);
+
+    const double scroll_after_cancellation = viewport.scrollPosition().y;
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {94.0, 80.0}));
+
+    CHECK(viewport.scrollPosition().y == scroll_after_cancellation);
 }

@@ -1,8 +1,8 @@
 
 #include "grain/UI/Slider.hpp"
 
-#include "grain/Graphics/GraphicContext.hpp"
 #include "../../include/grain/UI/View.hpp"
+#include "grain/Graphics/GraphicContext.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,19 +10,12 @@
 
 namespace Grain {
 
-Slider::Slider(
-    double min,
-    double max,
-    double value
-) {
+Slider::Slider(double min, double max, double value) {
     setRange(min, max);
     setValue(value);
 }
 
-void Slider::draw(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
+void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     const auto bounds = layout_result_.bounds;
     const Rectd track = trackRect();
     const bool horizontal = orientation_ == Orientation::Horizontal;
@@ -43,27 +36,16 @@ void Slider::draw(
         rect.width = bounds.right() - handle_pos.x + 0.5;
         gc.setFillColor(track_color_);
         gc.fillRect(rect);
-    }
-    else {
+    } else {
         Rectd rect = bounds;
         rect.y = handle_pos.y - 0.5;
         rect.height = handle_pos.y - bounds.y + 0.5;
 
         gc.setFillColor(track_color_);
-        gc.fillRect({
-            bounds.x,
-            bounds.y,
-            bounds.width,
-            rect.y - bounds.y
-        });
+        gc.fillRect({bounds.x, bounds.y, bounds.width, rect.y - bounds.y});
 
         gc.setFillColor(indicator_color_);
-        gc.fillRect({
-            bounds.x,
-            rect.y,
-            bounds.width,
-            bounds.bottom() - rect.y
-        });
+        gc.fillRect({bounds.x, rect.y, bounds.width, bounds.bottom() - rect.y});
     }
 
     gc.restore();
@@ -91,6 +73,10 @@ auto Slider::handleEvent(const Event& event) -> bool {
 
     switch (event.type_) {
     case EventType::MouseButtonDown: {
+        if (event.mouse_button_ != MouseButton::Left) {
+            return false;
+        }
+
         if (!layout_result_.bounds.contains(event.mouse_pos_)) {
             return false;
         }
@@ -115,10 +101,8 @@ auto Slider::handleEvent(const Event& event) -> bool {
             return false;
         }
 
-        const Vec2d desired_center = {
-            event.mouse_pos_.x - drag_offset_.x,
-            event.mouse_pos_.y - drag_offset_.y
-        };
+        const Vec2d desired_center = {event.mouse_pos_.x - drag_offset_.x,
+                                      event.mouse_pos_.y - drag_offset_.y};
 
         updateValueFromPosition(desired_center);
         return true;
@@ -138,10 +122,15 @@ auto Slider::handleEvent(const Event& event) -> bool {
     }
 }
 
+void Slider::onInteractionCancelled() {
+    dragging_ = false;
+    drag_offset_ = {};
+
+    Component::onInteractionCancelled();
+}
+
 void Slider::setRange(double min, double max) {
-    if (!std::isfinite(min) ||
-        !std::isfinite(max) ||
-        min > max) {
+    if (!std::isfinite(min) || !std::isfinite(max) || min > max) {
         return;
     }
 
@@ -152,7 +141,6 @@ void Slider::setRange(double min, double max) {
 
     invalidate();
 }
-
 
 void Slider::setValue(double value) {
     const double new_value = clampValue(value);
@@ -167,15 +155,11 @@ void Slider::setValue(double value) {
     valueChanged.emit(value_);
 }
 
-
 void Slider::setStep(double step) {
-    step_ = std::isfinite(step)
-        ? std::max(0.0, step)
-        : 0.0;
+    step_ = std::isfinite(step) ? std::max(0.0, step) : 0.0;
 
     setValue(value_);
 }
-
 
 void Slider::setOrientation(Orientation orientation) {
     if (orientation_ == orientation) {
@@ -223,15 +207,12 @@ void Slider::setHandleColor(const Color& color) {
 }
 
 void Slider::setHandleSize(const Sized& handle_size) {
-    if (!std::isfinite(handle_size.width) ||
-        !std::isfinite(handle_size.height) ||
-        handle_size.width < 0.0 ||
-        handle_size.height < 0.0) {
+    if (!std::isfinite(handle_size.width) || !std::isfinite(handle_size.height) ||
+        handle_size.width < 0.0 || handle_size.height < 0.0) {
         return;
     }
 
-    if (handle_size_.width == handle_size.width &&
-        handle_size_.height == handle_size.height) {
+    if (handle_size_.width == handle_size.width && handle_size_.height == handle_size.height) {
         return;
     }
 
@@ -251,11 +232,7 @@ auto Slider::normalizedValue() const -> double {
         return 0.0;
     }
 
-    return std::clamp(
-        (value_ - min_) / range,
-        0.0,
-        1.0
-    );
+    return std::clamp((value_ - min_) / range, 0.0, 1.0);
 }
 
 auto Slider::orientation() const -> Slider::Orientation {
@@ -281,41 +258,27 @@ auto Slider::trackStart() const -> Vec2d {
     const auto bounds = layout_result_.bounds;
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
-    const double handle_length = horizontal
-        ? handle_size_.width
-        : handle_size_.height;
+    const double handle_length = horizontal ? handle_size_.width : handle_size_.height;
 
-    const double length = horizontal
-        ? bounds.width
-        : bounds.height;
+    const double length = horizontal ? bounds.width : bounds.height;
 
     const double inset = padding_ + (handle_length * 0.5);
     const double travel = std::max(0.0, length - 2.0 * inset);
 
     if (horizontal) {
-        return {
-            bounds.x + inset,
-            bounds.y + (bounds.height * 0.5)
-        };
+        return {bounds.x + inset, bounds.y + (bounds.height * 0.5)};
     }
 
-    return {
-        bounds.x + (bounds.width * 0.5),
-        bounds.y + bounds.height - inset
-    };
+    return {bounds.x + (bounds.width * 0.5), bounds.y + bounds.height - inset};
 }
 
 auto Slider::trackEnd() const -> Vec2d {
     const auto bounds = layout_result_.bounds;
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
-    const double handle_length = horizontal
-        ? handle_size_.width
-        : handle_size_.height;
+    const double handle_length = horizontal ? handle_size_.width : handle_size_.height;
 
-    const double length = horizontal
-        ? bounds.width
-        : bounds.height;
+    const double length = horizontal ? bounds.width : bounds.height;
 
     const double inset = padding_ + (handle_length * 0.5);
     const double travel = std::max(0.0, length - 2.0 * inset);
@@ -323,16 +286,10 @@ auto Slider::trackEnd() const -> Vec2d {
     const Vec2d start = trackStart();
 
     if (horizontal) {
-        return {
-            start.x + travel,
-            start.y
-        };
+        return {start.x + travel, start.y};
     }
 
-    return {
-        start.x,
-        start.y - travel
-    };
+    return {start.x, start.y - travel};
 }
 
 auto Slider::zeroPosition() const -> Vec2d {
@@ -348,10 +305,7 @@ auto Slider::zeroPosition() const -> Vec2d {
     const Vec2d start = trackStart();
     const Vec2d end = trackEnd();
 
-    return {
-        start.x + ((end.x - start.x) * normalized),
-        start.y + ((end.y - start.y) * normalized)
-    };
+    return {start.x + ((end.x - start.x) * normalized), start.y + ((end.y - start.y) * normalized)};
 }
 
 auto Slider::handlePosition() const -> Vec2d {
@@ -366,10 +320,7 @@ auto Slider::handlePosition() const -> Vec2d {
     const Vec2d start = trackStart();
     const Vec2d end = trackEnd();
 
-    return {
-        start.x + ((end.x - start.x) * normalized),
-        start.y + ((end.y - start.y) * normalized)
-    };
+    return {start.x + ((end.x - start.x) * normalized), start.y + ((end.y - start.y) * normalized)};
 }
 
 auto Slider::trackRect() const -> Rectd {
@@ -383,33 +334,21 @@ auto Slider::trackRect() const -> Rectd {
     const auto track_end = trackEnd();
 
     if (horizontal) {
-        return {
-            track_start.x - (track_size * 0.5),
-            track_start.y - (track_size * 0.5),
-            (track_end.x - track_start.x) + track_size,
-            track_size
-        };
+        return {track_start.x - (track_size * 0.5), track_start.y - (track_size * 0.5),
+                (track_end.x - track_start.x) + track_size, track_size};
     }
 
-    return {
-        track_start.x - (track_size * 0.5),
-        track_end.y - (track_size * 0.5),
-        track_size,
-        (track_start.y - track_end.y) + track_size
-    };
+    return {track_start.x - (track_size * 0.5), track_end.y - (track_size * 0.5), track_size,
+            (track_start.y - track_end.y) + track_size};
 }
 
 auto Slider::handleRect() const -> Rectd {
     const auto bounds = layout_result_.bounds;
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
-    const double length = horizontal
-        ? bounds.width
-        : bounds.height;
+    const double length = horizontal ? bounds.width : bounds.height;
 
-    const double handle_length = horizontal
-        ? handle_size_.width
-        : handle_size_.height;
+    const double handle_length = horizontal ? handle_size_.width : handle_size_.height;
 
     // Padding is additional to half the handle's dimension.
     // Therefore, the track can extend beyond the handle at both ends.
@@ -422,23 +361,15 @@ auto Slider::handleRect() const -> Rectd {
         const double center_x = bounds.x + inset + position;
         const double center_y = bounds.y + (bounds.height * 0.5);
 
-        return {
-            center_x - (handle_size_.width * 0.5),
-            center_y - (handle_size_.height * 0.5),
-            handle_size_.width,
-            handle_size_.height
-        };
+        return {center_x - (handle_size_.width * 0.5), center_y - (handle_size_.height * 0.5),
+                handle_size_.width, handle_size_.height};
     }
 
     const double center_x = bounds.x + (bounds.width * 0.5);
     const double center_y = bounds.y + bounds.height - inset - position;
 
-    return {
-        center_x - (handle_size_.width * 0.5),
-        center_y - (handle_size_.height * 0.5),
-        handle_size_.width,
-        handle_size_.height
-    };
+    return {center_x - (handle_size_.width * 0.5), center_y - (handle_size_.height * 0.5),
+            handle_size_.width, handle_size_.height};
 }
 
 auto Slider::handleCenter() const -> Vec2d {
@@ -449,13 +380,9 @@ auto Slider::valueFromPosition(const Vec2d& position) const -> double {
     const auto bounds = layout_result_.bounds;
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
-    const double length = horizontal
-        ? bounds.width
-        : bounds.height;
+    const double length = horizontal ? bounds.width : bounds.height;
 
-    const double handle_length = horizontal
-        ? handle_size_.width
-        : handle_size_.height;
+    const double handle_length = horizontal ? handle_size_.width : handle_size_.height;
 
     const double inset = padding_ + (handle_length * 0.5);
     const double travel = std::max(0.0, length - 2.0 * inset);
@@ -467,15 +394,10 @@ auto Slider::valueFromPosition(const Vec2d& position) const -> double {
     // The input position represents the desired handle center.
     // Horizontal values increase left to right.
     // Vertical values increase bottom to top.
-    const double offset = horizontal
-        ? position.x - (bounds.x + inset)
-        : (bounds.y + bounds.height - inset) - position.y;
+    const double offset = horizontal ? position.x - (bounds.x + inset)
+                                     : (bounds.y + bounds.height - inset) - position.y;
 
-    const double normalized = std::clamp(
-        offset / travel,
-        0.0,
-        1.0
-    );
+    const double normalized = std::clamp(offset / travel, 0.0, 1.0);
 
     return min_ + (normalized * (max_ - min_));
 }
@@ -484,4 +406,4 @@ void Slider::updateValueFromPosition(const Vec2d& position) {
     setValue(valueFromPosition(position));
 }
 
-}
+} // namespace Grain

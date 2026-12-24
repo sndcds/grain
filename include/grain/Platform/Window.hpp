@@ -1,13 +1,12 @@
 #pragma once
 
-#include <grain/Input/Event.hpp>
-#include <grain/UI/LayoutEngine.hpp>
 #include <grain/Events/Emitter.hpp>
+#include <grain/Geometry/Rect.hpp>
+#include <grain/Input/Event.hpp>
 
 #include <sigslot/signal.hpp>
 
 #include <memory>
-
 
 namespace Grain {
 
@@ -21,8 +20,7 @@ class View;
 namespace Platform {
 class Window;
 class Popup;
-}
-
+} // namespace Platform
 
 //-----------------------------------------------------------------------------
 //  Grain::Window
@@ -31,23 +29,20 @@ class Popup;
 //------------------------------------------------------------------------------
 
 class Window : public sigslot::observer_st {
-public:
+  public:
     Window(const Window&) = delete;
-    auto operator = (const Window&) -> Window& = delete;
+    auto operator=(const Window&) -> Window& = delete;
     Window(Window&&) = delete;
-    auto operator = (Window&&) -> Window& = delete;
+    auto operator=(Window&&) -> Window& = delete;
 
     virtual ~Window();
 
     [[nodiscard]] auto id() const -> uint64_t;
 
-    [[nodiscard]]
-    auto rootView() -> View&;
-    [[nodiscard]]
-    auto rootView() const -> const View&;
+    [[nodiscard]] auto rootView() -> View&;
+    [[nodiscard]] auto rootView() const -> const View&;
 
-    [[nodiscard]]
-    auto contentBounds() const -> Rectd;
+    [[nodiscard]] auto contentBounds() const -> Rectd;
 
     void show();
     void requestRedraw();
@@ -60,22 +55,16 @@ public:
     Grain::Events::Emitter<> closing;
     Grain::Events::Emitter<int32_t, int32_t> resized;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 
-    LayoutEngine layout_engine_;
-
     explicit Window(std::unique_ptr<Impl> impl);
 
-    static auto create(
-        uint64_t id,
-        std::unique_ptr<Platform::Window> platformWindow
-        ) -> std::unique_ptr<Window>;
+    static auto create(uint64_t id, std::unique_ptr<Platform::Window> platformWindow)
+        -> std::unique_ptr<Window>;
 
-
-    [[nodiscard]]
-    auto platformWindow() -> Platform::Window*;
+    [[nodiscard]] auto platformWindow() -> Platform::Window*;
 
     friend class App;
     friend class Popup;

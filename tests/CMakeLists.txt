@@ -45,7 +45,15 @@ add_executable(
         Text/ParagraphHeightIndexTests.cpp
 
         UI/ViewportTests.cpp
+        UI/ViewComponentTests.cpp
+        UI/ClassModelTests.cpp
+        UI/LayoutResultStandaloneTests.cpp
+        UI/LayoutEngineTests.cpp
+        UI/InteractionTests.cpp
+        UI/EventRoutingTests.cpp
+        UI/RenderingTests.cpp
         UI/TextEditorControllerTests.cpp
+        UI/TextEditorInteractionTests.cpp
         Input/InputTests.cpp
         DSP/FFTTests.cpp
         DSP/PartialsTests.cpp

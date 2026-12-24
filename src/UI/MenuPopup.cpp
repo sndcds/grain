@@ -55,9 +55,8 @@ public:
 
         const std::size_t index = buttons_.size();
 
-        button.clicked.connect([this, index]() {
-            activate(index);
-        });
+        click_connections_.emplace_back(
+            button.clicked.connect([this, index]() { activate(index); }));
 
         buttons_.push_back(&button);
 
@@ -124,6 +123,9 @@ private:
 
     ActivateHandler activate_handler_;
     EscapeHandler escape_handler_;
+
+    // Disconnect item slots before the handlers and View base children are destroyed.
+    std::vector<Events::Emitter<>::ScopedConnection> click_connections_;
 
     [[nodiscard]]
     auto isNavigable(std::size_t index) const -> bool {

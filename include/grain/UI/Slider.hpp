@@ -1,10 +1,10 @@
 
 #pragma once
 
-#include <grain/UI/Component.hpp>
+#include <grain/Color/Color.hpp>
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Geometry/Size.hpp>
-#include <grain/Color/Color.hpp>
+#include <grain/UI/Component.hpp>
 
 #include <grain/Events/Emitter.hpp>
 
@@ -14,17 +14,10 @@
 namespace Grain {
 
 class Slider : public Component {
-public:
-    enum class Orientation : int8_t {
-        Horizontal,
-        Vertical
-    };
+  public:
+    enum class Orientation : int8_t { Horizontal, Vertical };
 
-    explicit Slider(
-        double min = 0.0,
-        double max = 1.0,
-        double value = 0.0
-    );
+    explicit Slider(double min = 0.0, double max = 1.0, double value = 0.0);
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
     auto handleEvent(const Event& event) -> bool override;
@@ -75,7 +68,9 @@ public:
 
     Grain::Events::Emitter<double> valueChanged;
 
-private:
+  private:
+    void onInteractionCancelled() override;
+
     [[nodiscard]] auto clampValue(double value) const -> double;
 
     // Track geometry.
@@ -90,9 +85,7 @@ private:
     [[nodiscard]] auto handleCenter() const -> Vec2d;
 
     // Converts a desired handle-center position into a value.
-    [[nodiscard]] auto valueFromPosition(
-        const Vec2d& position
-    ) const -> double;
+    [[nodiscard]] auto valueFromPosition(const Vec2d& position) const -> double;
 
     void updateValueFromPosition(const Vec2d& position);
 
@@ -115,4 +108,4 @@ private:
     Color handle_color_ = {0.0f, 0.0f, 0.0f, 1.0f};
 };
 
-}
+} // namespace Grain

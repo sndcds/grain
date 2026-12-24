@@ -5,32 +5,22 @@
 
 #include <optional>
 
-
 namespace Grain {
 
-enum class ScrollBarVisibility : uint8_t {
-    Never,
-    Automatic,
-    Always
-};
+enum class ScrollBarVisibility : uint8_t { Never, Automatic, Always };
 
-enum class ViewportResizeMode : uint8_t {
-    KeepScrollPosition,
-    KeepVisibleCenter
-};
-
+enum class ViewportResizeMode : uint8_t { KeepScrollPosition, KeepVisibleCenter };
 
 class Viewport : public View {
-public:
+  public:
     Viewport();
     ~Viewport() override = default;
 
     Viewport(const Viewport&) = delete;
-    auto operator = (const Viewport&) -> Viewport& = delete;
+    auto operator=(const Viewport&) -> Viewport& = delete;
 
     Viewport(Viewport&&) = delete;
-    auto operator = (Viewport&&) -> Viewport& = delete;
-
+    auto operator=(Viewport&&) -> Viewport& = delete;
 
     //--------------------------------------------------------------------------
     //  Content
@@ -51,7 +41,6 @@ public:
         return content_size_;
     }
 
-
     //--------------------------------------------------------------------------
     //  Resize behaviour
     //--------------------------------------------------------------------------
@@ -64,15 +53,13 @@ public:
         return resize_mode_;
     }
 
-
     //--------------------------------------------------------------------------
     //  Scrolling
     //--------------------------------------------------------------------------
 
     void setIntegerScrollPositionEnabled(bool enabled);
 
-    [[nodiscard]]
-    auto integerScrollPositionEnabled() const -> bool {
+    [[nodiscard]] auto integerScrollPositionEnabled() const -> bool {
         return integer_scroll_position_enabled_;
     }
 
@@ -89,18 +76,13 @@ public:
     void scrollToTop();
     void scrollToBottom();
 
-
     //--------------------------------------------------------------------------
     //  Scrollbar configuration
     //--------------------------------------------------------------------------
 
-    void setHorizontalScrollBarVisibility(
-        ScrollBarVisibility visibility
-    );
+    void setHorizontalScrollBarVisibility(ScrollBarVisibility visibility);
 
-    void setVerticalScrollBarVisibility(
-        ScrollBarVisibility visibility
-    );
+    void setVerticalScrollBarVisibility(ScrollBarVisibility visibility);
 
     [[nodiscard]] auto horizontalScrollBarVisible() const -> bool {
         return horizontal_scrollbar_visible_;
@@ -113,7 +95,6 @@ public:
     void setScrollBarThickness(double thickness);
     void setScrollStep(double step);
     void setMinimumThumbSize(double size);
-
 
     //------------------------------------------------------------------------------
     //  Zoom
@@ -141,7 +122,6 @@ public:
         return max_zoom_;
     }
 
-
     //--------------------------------------------------------------------------
     //  Layout
     //--------------------------------------------------------------------------
@@ -151,6 +131,13 @@ public:
 
         clip_style_.direction = style.direction;
         content_style_.direction = style.direction;
+
+        if (clip_view_ != nullptr) {
+            clip_view_->setStyle(clip_style_);
+        }
+        if (content_view_ != nullptr) {
+            content_view_->setStyle(content_style_);
+        }
     }
 
     void layoutSizing() override;
@@ -158,44 +145,34 @@ public:
 
     auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
-
     //--------------------------------------------------------------------------
     //  Drawing and interaction
     //--------------------------------------------------------------------------
 
-    void drawContent(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override;
+    void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override;
 
-    void onMouseEvent(const Event& event) override;
-
+    auto onMouseEvent(const Event& event) -> bool override;
 
     //--------------------------------------------------------------------------
     //  Utils
     //--------------------------------------------------------------------------
 
-    [[nodiscard]]
-    auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
+    [[nodiscard]] auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
 
-    [[nodiscard]]
-    auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
+    [[nodiscard]] auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
 
+  protected:
+    void onInteractionCancelled() override;
 
-protected:
-    [[nodiscard]]
-    auto contentViewportSize() const -> Sized;
+    [[nodiscard]] auto contentViewportSize() const -> Sized;
 
-private:
+  private:
     struct ScrollBarGeometry {
         Rectd track;
         Rectd thumb;
     };
 
-
-    void updateGeometry(
-        const std::optional<Vec2d>& preserved_center = std::nullopt
-    );
+    void updateGeometry(const std::optional<Vec2d>& preserved_center = std::nullopt);
 
     void updateContentBounds();
 
@@ -203,23 +180,17 @@ private:
 
     void updateScrollPosition();
 
-    [[nodiscard]] auto horizontalScrollBarGeometry() const
-        -> ScrollBarGeometry;
+    [[nodiscard]] auto horizontalScrollBarGeometry() const -> ScrollBarGeometry;
 
-    [[nodiscard]] auto verticalScrollBarGeometry() const
-        -> ScrollBarGeometry;
+    [[nodiscard]] auto verticalScrollBarGeometry() const -> ScrollBarGeometry;
 
     [[nodiscard]] auto maximumScrollPositionInternal() const -> Vec2d;
 
-    void drawScrollBar(
-        GraphicContext& gc,
-        const ScrollBarGeometry& geometry
-    );
+    void drawScrollBar(GraphicContext& gc, const ScrollBarGeometry& geometry);
 
-    void handleScrollBarMouseDown(const Event& event);
+    auto handleScrollBarMouseDown(const Event& event) -> bool;
     void handleScrollBarMouseMove(const Event& event);
     void handleScrollBarMouseUp(const Event& event);
-
 
     // Internal Views
     View* clip_view_ = nullptr;
@@ -228,11 +199,9 @@ private:
     LayoutViewStyle clip_style_;
     LayoutViewStyle content_style_;
 
-
     // Content dimensions
     Sized content_size_{};
     std::optional<Sized> explicit_content_size_;
-
 
     // Scrolling
     Vec2d scroll_position_{};
@@ -245,11 +214,9 @@ private:
     double max_zoom_ = 20.0;
 
     // Scrollbars
-    ScrollBarVisibility horizontal_scrollbar_visibility_ =
-        ScrollBarVisibility::Automatic;
+    ScrollBarVisibility horizontal_scrollbar_visibility_ = ScrollBarVisibility::Automatic;
 
-    ScrollBarVisibility vertical_scrollbar_visibility_ =
-        ScrollBarVisibility::Automatic;
+    ScrollBarVisibility vertical_scrollbar_visibility_ = ScrollBarVisibility::Automatic;
 
     bool horizontal_scrollbar_visible_ = false;
     bool vertical_scrollbar_visible_ = false;
@@ -260,16 +227,11 @@ private:
     ViewportResizeMode resize_mode_ = ViewportResizeMode::KeepScrollPosition;
 
     // Scrollbar interaction
-    enum class DragAxis : uint8_t {
-        None,
-        Horizontal,
-        Vertical
-    };
+    enum class DragAxis : uint8_t { None, Horizontal, Vertical };
 
     DragAxis drag_axis_ = DragAxis::None;
 
     double drag_pointer_offset_ = 0.0;
-
 
     // Scrollbar appearance
     Color scrollbar_track_color_{0.0f, 0.0f, 0.0f, 0.06f};

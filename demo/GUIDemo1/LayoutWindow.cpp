@@ -9,7 +9,6 @@
 
 using namespace Grain;
 
-
 //------------------------------------------------------------------------------
 //  Styles
 //------------------------------------------------------------------------------
@@ -29,7 +28,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineViewStyle("root", root);
 
-
     //--------------------------------------------------------------------------
     //  Content: horizontal layout (left + center + right)
     //--------------------------------------------------------------------------
@@ -44,7 +42,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineViewStyle("content", content);
 
-
     //--------------------------------------------------------------------------
     //  Center view: fills available space
     //--------------------------------------------------------------------------
@@ -58,7 +55,6 @@ inline auto create(UIStyles& styles) -> void {
     center_view.element.sizing.width.min_value = 200;
 
     styles.defineViewStyle("center-view", center_view);
-
 
     //--------------------------------------------------------------------------
     //  Left panel: 200–300 px wide
@@ -77,7 +73,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineViewStyle("left-panel", left_panel);
 
-
     //--------------------------------------------------------------------------
     //  Right panel: 200 px wide
     //--------------------------------------------------------------------------
@@ -94,7 +89,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineViewStyle("right-panel", right_panel);
 
-
     //--------------------------------------------------------------------------
     //  Footer: 40 px high
     //--------------------------------------------------------------------------
@@ -110,7 +104,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineComponentStyle("footer", footer);
 
-
     //--------------------------------------------------------------------------
     //  Left panel components
     //--------------------------------------------------------------------------
@@ -123,7 +116,6 @@ inline auto create(UIStyles& styles) -> void {
 
     styles.defineComponentStyle("panel-label", panel_label);
 
-
     //--------------------------------------------------------------------------
     //  Right panel label
     //--------------------------------------------------------------------------
@@ -132,7 +124,6 @@ inline auto create(UIStyles& styles) -> void {
     right_label.element.padding = {4, 4, 4, 4};
 
     styles.defineComponentStyle("right-label", right_label);
-
 
     //--------------------------------------------------------------------------
     //  Popup buttons
@@ -152,20 +143,15 @@ inline auto create(UIStyles& styles) -> void {
 
 } // namespace LayoutStyles
 
-
 //------------------------------------------------------------------------------
 //  DrawingView
 //------------------------------------------------------------------------------
 
 class DrawingView : public View {
-public:
-
+  public:
     DrawingView() = default;
 
-    void drawContent(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override {
+    void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override {
 
         (void)dirty_rect;
 
@@ -180,10 +166,7 @@ public:
         gc.strokeRect(rect);
 
         // Draw a circle in the center.
-        const Vec2d center{
-            rect.x + rect.width * 0.5,
-            rect.y + rect.height * 0.5
-        };
+        const Vec2d center{rect.x + rect.width * 0.5, rect.y + rect.height * 0.5};
 
         double radius = std::min(rect.width, rect.height) * 30.2;
 
@@ -202,56 +185,44 @@ public:
     }
 };
 
-
 //------------------------------------------------------------------------------
 //  TextWordLayoutView
 //------------------------------------------------------------------------------
 
 class TextWordLayoutView : public View {
-public:
-
+  public:
     TextWordLayoutView();
     ~TextWordLayoutView() override = default;
 
-    void drawContent(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override;
+    void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override;
 
-    void onMouseEvent(const Event& event) override;
+    auto onMouseEvent(const Event& event) -> bool override;
 
-	void onButtonClicked();
+    void onButtonClicked();
 
-	void setTextWidth(double width) {
-		std::cout << width << std::endl;
-	    rect_.width = std::max(min_width_, width);
-    	requestRedraw();
-	}
+    void onPopupSelected(std::uint64_t tag);
+
+    void setTextWidth(double width) {
+        std::cout << width << std::endl;
+        rect_.width = std::max(min_width_, width);
+        requestRedraw();
+    }
 
     void setRotation(double degrees) {
-	    rotation_degrees_ = degrees;
-	    requestRedraw();
-	}
+        rotation_degrees_ = degrees;
+        requestRedraw();
+    }
 
-    void setContextMenuHandler(
-        std::function<void(const Vec2d&)> handler
-    ) {
-	    context_menu_handler_ = std::move(handler);
-	}
+    void setContextMenuHandler(std::function<void(const Vec2d&)> handler) {
+        context_menu_handler_ = std::move(handler);
+    }
 
+    auto toLocalPosition(const Vec2d& view_position) const -> Vec2d;
 
-    auto toLocalPosition(
-        const Vec2d& view_position
-    ) const -> Vec2d;
+  protected:
+    enum class DragMode : uint8_t { None, Move, Resize };
 
-
-protected:
-
-    enum class DragMode : uint8_t {
-        None,
-        Move,
-        Resize
-    };
+    void onInteractionCancelled() override;
 
     static constexpr double handle_radius_ = 6.0;
     static constexpr double min_width_ = 80.0;
@@ -264,7 +235,7 @@ protected:
 
     Rectd rect_ = {20, 20, 640, 480};
 
-	std::uint32_t click_count_ = 0;
+    std::uint32_t click_count_ = 0;
     double rotation_degrees_ = 0.0;
 
     std::function<void(const Vec2d&)> context_menu_handler_;
@@ -272,22 +243,15 @@ protected:
     DragMode drag_mode_ = DragMode::None;
     Vec2d drag_offset_{};
 
-    [[nodiscard]]
-    auto topLeftHandle() const -> Vec2d;
+    [[nodiscard]] auto topLeftHandle() const -> Vec2d;
 
-    [[nodiscard]]
-    auto bottomRightHandle() const -> Vec2d;
+    [[nodiscard]] auto bottomRightHandle() const -> Vec2d;
 
-    [[nodiscard]]
-    auto handleContains(
-        const Vec2d& handle,
-        const Vec2d& position
-    ) const -> bool;
+    [[nodiscard]] auto handleContains(const Vec2d& handle, const Vec2d& position) const -> bool;
 
     void moveRectangle(const Vec2d& position);
     void resizeRectangle(const Vec2d& position);
 };
-
 
 //------------------------------------------------------------------------------
 //  Constructor
@@ -301,7 +265,6 @@ TextWordLayoutView::TextWordLayoutView() {
     layout_.setText("The Bubble Exists Straight Behind You II");
 }
 
-
 //------------------------------------------------------------------------------
 //  Handles
 //------------------------------------------------------------------------------
@@ -310,43 +273,27 @@ auto TextWordLayoutView::topLeftHandle() const -> Vec2d {
     return rect_.topLeft();
 }
 
-
 auto TextWordLayoutView::bottomRightHandle() const -> Vec2d {
-    return {
-        rect_.x + rect_.width,
-        rect_.y + rect_.height
-    };
+    return {rect_.x + rect_.width, rect_.y + rect_.height};
 }
 
-
-auto TextWordLayoutView::handleContains(
-    const Vec2d& handle,
-    const Vec2d& position
-) const -> bool {
+auto TextWordLayoutView::handleContains(const Vec2d& handle, const Vec2d& position) const -> bool {
 
     return handle.distance(position) <= handle_radius_;
 }
-
 
 //------------------------------------------------------------------------------
 //  Drawing
 //------------------------------------------------------------------------------
 
-void TextWordLayoutView::drawContent(
-    GraphicContext& gc,
-    const Rectd& dirty_rect
-) {
+void TextWordLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
 
     (void)dirty_rect;
 
-    const Color text_color   = {0.05f, 0.0f, 0.35f, 1.0f};
+    const Color text_color = {0.05f, 0.0f, 0.35f, 1.0f};
     const Color shadow_color = {1.0f, 0.2f, 0.6f, 0.6f};
 
-
-    const Vec2d center{
-        bounds().width * 0.5,
-        bounds().height * 0.5
-    };
+    const Vec2d center{bounds().width * 0.5, bounds().height * 0.5};
 
     gc.save();
 
@@ -357,7 +304,6 @@ void TextWordLayoutView::drawContent(
     gc.translate(center.x, center.y);
     gc.rotate(rotation_degrees_ * std::numbers::pi / 180.0);
     gc.translate(-center.x, -center.y);
-
 
     // Text layout
     layout_.layout(rect_.width, rect_.height);
@@ -382,30 +328,17 @@ void TextWordLayoutView::drawContent(
                 continue;
             }
 
-            const Vec2d position{
-                std::round(rect_.x + word->x),
-                std::round(rect_.y + word->y)
-            };
+            const Vec2d position{std::round(rect_.x + word->x), std::round(rect_.y + word->y)};
 
             const String text(word->text);
 
             // Shadow.
             gc.setBlendMode(ColorBlendMode::Multiply);
-            gc.drawText(
-                text,
-                position + Vec2d(6, 12),
-                font_.get(),
-                shadow_color
-            );
+            gc.drawText(text, position + Vec2d(6, 12), font_.get(), shadow_color);
 
             // Main text.
             gc.setBlendMode(ColorBlendMode::Multiply);
-            gc.drawText(
-                text,
-                position,
-                font_.get(),
-                text_color
-            );
+            gc.drawText(text, position, font_.get(), text_color);
 
             gc.setBlendMode(ColorBlendMode::Normal);
         }
@@ -419,10 +352,7 @@ void TextWordLayoutView::drawContent(
     // Draw handles
     const Vec2d top_left = rect_.topLeft();
 
-    const Vec2d bottom_right{
-        rect_.x + rect_.width,
-        rect_.y + rect_.height
-    };
+    const Vec2d bottom_right{rect_.x + rect_.width, rect_.y + rect_.height};
 
     gc.setFillColor({1.0f, 0.0f, 0.0f, 0.5f});
     gc.fillCircle(top_left, 5.0);
@@ -454,7 +384,6 @@ void TextWordLayoutView::drawContent(
     gc.restore();
 }
 
-
 //------------------------------------------------------------------------------
 //  Move rectangle
 //------------------------------------------------------------------------------
@@ -466,7 +395,6 @@ void TextWordLayoutView::moveRectangle(const Vec2d& position) {
     requestRedraw();
 }
 
-
 //------------------------------------------------------------------------------
 //  Resize rectangle
 //------------------------------------------------------------------------------
@@ -475,15 +403,9 @@ void TextWordLayoutView::resizeRectangle(const Vec2d& position) {
 
     const Vec2d top_left = rect_.topLeft();
 
-    const double width = std::max(
-        min_width_,
-        position.x - top_left.x
-    );
+    const double width = std::max(min_width_, position.x - top_left.x);
 
-    const double height = std::max(
-        min_height_,
-        position.y - top_left.y
-    );
+    const double height = std::max(min_height_, position.y - top_left.y);
 
     rect_.width = width;
     rect_.height = height;
@@ -491,119 +413,140 @@ void TextWordLayoutView::resizeRectangle(const Vec2d& position) {
     requestRedraw();
 }
 
-
 //------------------------------------------------------------------------------
 //  Mouse events
 //------------------------------------------------------------------------------
 
-void TextWordLayoutView::onMouseEvent(const Event& event) {
+auto TextWordLayoutView::onMouseEvent(const Event& event) -> bool {
 
     switch (event.type_) {
 
-        case EventType::MouseButtonDown: {
+    case EventType::MouseButtonDown: {
 
-            // Right-click opens the context popup.
-            if (event.mouse_button_ == MouseButton::Right) {
+        // Right-click opens the context popup.
+        if (event.mouse_button_ == MouseButton::Right) {
 
-                if (context_menu_handler_) {
-                    context_menu_handler_(event.mouse_pos_);
-                }
-
-                break;
+            if (context_menu_handler_) {
+                context_menu_handler_(event.mouse_pos_);
+                return true;
             }
 
-            if (event.mouse_button_ != MouseButton::Left) {
-                break;
-            }
-
-            const Vec2d position = toLocalPosition(event.mouse_pos_);
-
-            // Check resize handle first.
-            if (handleContains(bottomRightHandle(), position)) {
-                drag_mode_ = DragMode::Resize;
-                break;
-            }
-
-            // Check move handle.
-            if (handleContains(topLeftHandle(), position)) {
-                drag_mode_ = DragMode::Move;
-                drag_offset_ = position - topLeftHandle();
-                break;
-            }
-
-            break;
+            return false;
         }
 
-        case EventType::MouseButtonUp: {
-
-            if (event.mouse_button_ == MouseButton::Left) {
-                drag_mode_ = DragMode::None;
-            }
-
-            break;
+        if (event.mouse_button_ != MouseButton::Left) {
+            return false;
         }
 
-        case EventType::MouseMove: {
+        const Vec2d position = toLocalPosition(event.mouse_pos_);
 
-            const Vec2d position = toLocalPosition(event.mouse_pos_);
-
-            switch (drag_mode_) {
-
-                case DragMode::Move:
-                    moveRectangle(position);
-                    break;
-
-                case DragMode::Resize:
-                    resizeRectangle(position);
-                    break;
-
-                case DragMode::None:
-                    break;
-            }
-
-            break;
+        // Check resize handle first.
+        if (handleContains(bottomRightHandle(), position)) {
+            drag_mode_ = DragMode::Resize;
+            return true;
         }
 
-        default:
-            break;
+        // Check move handle.
+        if (handleContains(topLeftHandle(), position)) {
+            drag_mode_ = DragMode::Move;
+            drag_offset_ = position - topLeftHandle();
+            return true;
+        }
+
+        return false;
+    }
+
+    case EventType::MouseButtonUp: {
+
+        if (event.mouse_button_ == MouseButton::Left) {
+            const bool handled = drag_mode_ != DragMode::None;
+            drag_mode_ = DragMode::None;
+            drag_offset_ = {};
+            return handled;
+        }
+
+        return false;
+    }
+
+    case EventType::MouseMove: {
+
+        const Vec2d position = toLocalPosition(event.mouse_pos_);
+
+        if (drag_mode_ == DragMode::Move) {
+            moveRectangle(position);
+            return true;
+        }
+
+        if (drag_mode_ == DragMode::Resize) {
+            resizeRectangle(position);
+            return true;
+        }
+
+        return false;
+    }
+
+    default:
+        return false;
     }
 }
 
+void TextWordLayoutView::onInteractionCancelled() {
+    if (drag_mode_ == DragMode::None) {
+        return;
+    }
+
+    drag_mode_ = DragMode::None;
+    drag_offset_ = {};
+
+    requestRedraw();
+
+    View::onInteractionCancelled();
+}
 
 void TextWordLayoutView::onButtonClicked() {
 
     ++click_count_;
 
-    const std::string message =
-        "Button clicks received: " + std::to_string(click_count_);
+    const std::string message = "Button clicks received: " + std::to_string(click_count_);
 
     layout_.setText(message.c_str());
 
     requestRedraw();
 }
 
+void TextWordLayoutView::onPopupSelected(std::uint64_t tag) {
 
-auto TextWordLayoutView::toLocalPosition(
-    const Vec2d& view_position
-) const -> Vec2d {
+    switch (tag) {
+    case 1:
+        onButtonClicked();
+        break;
 
-    const Vec2d center{
-        bounds().width * 0.5,
-        bounds().height * 0.5
-    };
+    case 2:
+        setRotation(0.0);
+        break;
 
-    const double radians =
-        -rotation_degrees_ * std::numbers::pi / 180.0;
+    case 3:
+        std::cout << "Snap to guides toggled\n";
+        break;
+
+    default:
+        break;
+    }
+}
+
+auto TextWordLayoutView::toLocalPosition(const Vec2d& view_position) const -> Vec2d {
+
+    const Vec2d center{bounds().width * 0.5, bounds().height * 0.5};
+
+    const double radians = -rotation_degrees_ * std::numbers::pi / 180.0;
 
     const double cosine = std::cos(radians);
     const double sine = std::sin(radians);
 
     const Vec2d offset = view_position - center;
 
-    return {
-        center.x + offset.x * cosine - offset.y * sine,
-        center.y + offset.x * sine + offset.y * cosine
-    };
+    return {center.x + offset.x * cosine - offset.y * sine,
+            center.y + offset.x * sine + offset.y * cosine};
 }
 
 //------------------------------------------------------------------------------
@@ -616,25 +559,20 @@ LayoutWindow::LayoutWindow(App& app) {
 
     LayoutStyles::create(styles_);
 
-    window_ = app.addWindow(
-        "layout_demo",
-        "Grain Layout Demo",
-        {0, 0, 1200, 800}
-    );
+    window_ = app.addWindow("layout_demo", "Grain Layout Demo", {0, 0, 1200, 800});
 
     auto& root = window_->rootView();
     root.setStyle(styles_.viewStyle("root"));
 
     //--------------------------------------------------------------------------
-	//  Content Row
+    //  Content Row
     //--------------------------------------------------------------------------
 
     auto& content = root.addChild<View>();
     content.setStyle(styles_.viewStyle("content"));
 
-
     //--------------------------------------------------------------------------
-	//  Left panel
+    //  Left panel
     //--------------------------------------------------------------------------
 
     auto& left = content.addChild<View>();
@@ -649,115 +587,79 @@ LayoutWindow::LayoutWindow(App& app) {
 
         if (random.chance(0.5)) {
 
-            left.addChild<Label>(
-                "Left label " + std::to_string(i)
-            ).setStyle(
-                styles_.componentStyle("panel-label")
-            );
+            left.addChild<Label>("Left label " + std::to_string(i))
+                .setStyle(styles_.componentStyle("panel-label"));
 
         } else if (random.chance(0.7)) {
 
-            auto& button = left.addChild<Button>(
-                "Left button " + std::to_string(i)
-            );
+            auto& button = left.addChild<Button>("Left button " + std::to_string(i));
 
             buttons.push_back(&button);
 
-            button.setStyle(
-                styles_.componentStyle("panel-label")
-            );
+            button.setStyle(styles_.componentStyle("panel-label"));
 
         } else if (random.chance(0.5)) {
 
-            left.addChild<Slider>().setStyle(
-                styles_.componentStyle("panel-label")
-            );
+            left.addChild<Slider>().setStyle(styles_.componentStyle("panel-label"));
 
         } else {
 
-            left.addChild<TextField>().setStyle(
-                styles_.componentStyle("panel-label")
-            );
+            left.addChild<TextField>().setStyle(styles_.componentStyle("panel-label"));
         }
     }
 
     // Dedicated slider for controlling the text layout width.
-	// auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
-	auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
-    width_slider.setStyle(
-        styles_.componentStyle("panel-label")
-    );
+    // auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
+    auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
+    width_slider.setStyle(styles_.componentStyle("panel-label"));
 
-    left.addChild<Label>("View rotation").setStyle(
-        styles_.componentStyle("panel-label")
-    );
+    left.addChild<Label>("View rotation").setStyle(styles_.componentStyle("panel-label"));
 
-    auto& rotation_slider = left.addChild<Slider>(
-        0.0, 360.0, 0.0
-    );
-    rotation_slider.setStyle(
-        styles_.componentStyle("panel-label")
-    );
-
+    auto& rotation_slider = left.addChild<Slider>(0.0, 360.0, 0.0);
+    rotation_slider.setStyle(styles_.componentStyle("panel-label"));
 
     //--------------------------------------------------------------------------
-	//  Center view
+    //  Center view
     //--------------------------------------------------------------------------
 
     auto& drawing_view = content.addChild<TextWordLayoutView>();
-    drawing_view.setStyle(
-        styles_.viewStyle("center-view")
-    );
+    drawing_view.setStyle(styles_.viewStyle("center-view"));
 
-    width_slider.valueChanged.connect(
-        &TextWordLayoutView::setTextWidth,
-        &drawing_view
-    );
+    // Observer-tracked connections manage their own lifetimes. Their returned
+    // connections are non-RAII, so there is no need to store them here.
+    static_cast<void>(
+        width_slider.valueChanged.connect(&TextWordLayoutView::setTextWidth, &drawing_view));
 
     // Connect all buttons to the drawing view.
     for (auto* button : buttons) {
-        button->clicked.connect(
-            &TextWordLayoutView::onButtonClicked,
-            &drawing_view
-        );
+        static_cast<void>(
+            button->clicked.connect(&TextWordLayoutView::onButtonClicked, &drawing_view));
     }
 
-    rotation_slider.valueChanged.connect(
-        &TextWordLayoutView::setRotation,
-        &drawing_view
-    );
-
-
+    static_cast<void>(
+        rotation_slider.valueChanged.connect(&TextWordLayoutView::setRotation, &drawing_view));
 
     //--------------------------------------------------------------------------
-	//  Right panel
+    //  Right panel
     //--------------------------------------------------------------------------
 
     auto& right = content.addChild<View>();
     right.setStyle(styles_.viewStyle("right-panel"));
 
-    right.addChild<Label>("Right").setStyle(
-        styles_.componentStyle("right-label")
-    );
-
+    right.addChild<Label>("Right").setStyle(styles_.componentStyle("right-label"));
 
     //--------------------------------------------------------------------------
-	//  Footer
+    //  Footer
     //--------------------------------------------------------------------------
 
-    root.addChild<Label>("Footer").setStyle(
-        styles_.componentStyle("footer")
-    );
-
+    root.addChild<Label>("Footer").setStyle(styles_.componentStyle("footer"));
 
     //--------------------------------------------------------------------------
-	//  Layout and show
+    //  Layout and show
     //--------------------------------------------------------------------------
 
     window_->updateLayout();
     window_->show();
-
-
 
     //--------------------------------------------------------------------------
     //  Context menu
@@ -772,80 +674,30 @@ LayoutWindow::LayoutWindow(App& app) {
     options.accepts_keyboard_focus = true;
 
     std::vector<PopupItem> menu_items{
-        {
-            .label = "Update text",
-            .tag = 1
-        },
-        {
-            .label = "Reset rotation",
-            .tag = 2
-        },
-        {
-            .type = PopupItemType::Separator
-        },
-        {
-            .label = "Snap to guides",
-            .status = PopupItemStatus::Selectable |
-                      PopupItemStatus::Selected,
-            .tag = 3
-        },
-        {
-            .label = "Unavailable action",
-            .status = PopupItemStatus::Disabled,
-            .tag = 4
-        }
-    };
+        {.label = "Update text", .tag = 1},
+        {.label = "Reset rotation", .tag = 2},
+        {.type = PopupItemType::Separator},
+        {.label = "Snap to guides",
+         .status = PopupItemStatus::Selectable | PopupItemStatus::Selected,
+         .tag = 3},
+        {.label = "Unavailable action", .status = PopupItemStatus::Disabled, .tag = 4}};
 
-    popup_ = std::make_unique<MenuPopup>(
-        *window_,
-        std::move(menu_items),
-        Rectd{0, 0, 1, 1},
-        Sized{240, 180},
-        MenuPopupLayout{},
-        options
-    );
+    popup_ = std::make_unique<MenuPopup>(*window_, std::move(menu_items), Rectd{0, 0, 1, 1},
+                                         Sized{240, 180}, MenuPopupLayout{}, options);
 
-    popup_->selected.connect(
-        [&drawing_view](std::uint64_t tag) {
-
-            switch (tag) {
-                case 1:
-                    drawing_view.onButtonClicked();
-                    break;
-
-                case 2:
-                    drawing_view.setRotation(0.0);
-                    break;
-
-                case 3:
-                    std::cout << "Snap to guides toggled\n";
-                    break;
-
-                default:
-                    break;
-            }
-        }
-    );
+    static_cast<void>(
+        popup_->selected.connect(&TextWordLayoutView::onPopupSelected, &drawing_view));
 
     // Right-click opens the context menu.
-    drawing_view.setContextMenuHandler(
-        [this, &drawing_view](const Vec2d& position) {
+    drawing_view.setContextMenuHandler([this, &drawing_view](const Vec2d& position) {
+        const Rectd& view_bounds = drawing_view.bounds();
 
-            const Rectd& view_bounds = drawing_view.bounds();
+        // Convert drawing-view coordinates into window coordinates.
+        const Rectd anchor{view_bounds.x + position.x, view_bounds.y + position.y, 1.0, 1.0};
 
-            // Convert drawing-view coordinates into window coordinates.
-            const Rectd anchor{
-                view_bounds.x + position.x,
-                view_bounds.y + position.y,
-                1.0,
-                1.0
-            };
-
-            popup_->reposition(anchor);
-            popup_->show();
-        }
-    );
-
+        popup_->reposition(anchor);
+        popup_->show();
+    });
 }
 
 } // namespace Demo

@@ -13,30 +13,26 @@
 namespace Grain {
 
 class ObjMode : public DemoMode {
-public:
+  public:
     ObjMode();
 
     explicit ObjMode(const std::filesystem::path& file_path);
 
-    [[nodiscard]]
-    auto contentSize() const -> Sized override;
+    [[nodiscard]] auto contentSize() const -> Sized override;
 
-    void draw(
-        GraphicContext& gc,
-        const Rectd& dirty_rect,
-        const Sized& size
-    ) override;
+    void draw(GraphicContext& gc, const Rectd& dirty_rect, const Sized& size) override;
 
-    void onMouseEvent(const Event& event) override;
+    auto onMouseEvent(const Event& event) -> bool override;
 
     auto loadFile(const std::filesystem::path& file_path) -> bool;
 
-    [[nodiscard]]
-    auto errorMessage() const -> const std::string& {
+    [[nodiscard]] auto errorMessage() const -> const std::string& {
         return error_message_;
     }
 
-private:
+  private:
+    void onInteractionCancelled() override;
+
     struct Edge {
         uint32_t a = 0;
         uint32_t b = 0;
@@ -49,8 +45,7 @@ private:
     void calculateBounds();
     void drawModel(GraphicContext& gc, const Sized& size);
 
-    [[nodiscard]]
-    auto projectVertex(const Vec3d& vertex, const Sized& size) const -> Vec2d;
+    [[nodiscard]] auto projectVertex(const Vec3d& vertex, const Sized& size) const -> Vec2d;
 
     std::vector<Vec3d> vertices_;
     std::vector<Edge> edges_;

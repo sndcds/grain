@@ -7,9 +7,7 @@
 
 using namespace Grain;
 
-
 namespace {
-
 
 //------------------------------------------------------------------------------
 //  TriangleGeometry
@@ -30,7 +28,6 @@ struct TriangleGeometry {
     double perimeter = 0.0;
 
     bool valid = false;
-
 
     auto calculate() -> void {
 
@@ -53,14 +50,11 @@ struct TriangleGeometry {
 
         centroid = (a + b + c) / 3.0;
 
-        valid =
-            area > 1.0e-8 &&
-            perimeter > 1.0e-8;
+        valid = area > 1.0e-8 && perimeter > 1.0e-8;
 
         if (!valid) {
             return;
         }
-
 
         //----------------------------------------------------------------------
         //  Circumcenter
@@ -72,37 +66,21 @@ struct TriangleGeometry {
         const double b2 = b.dot(b);
         const double c2 = c.dot(c);
 
-        const double ux =
-            (
-                a2 * (b.y - c.y) +
-                b2 * (c.y - a.y) +
-                c2 * (a.y - b.y)
-            ) / denominator;
+        const double ux = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / denominator;
 
-        const double uy =
-            (
-                a2 * (c.x - b.x) +
-                b2 * (a.x - c.x) +
-                c2 * (b.x - a.x)
-            ) / denominator;
+        const double uy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / denominator;
 
         circumcenter = {ux, uy};
 
         circumradius = circumcenter.distance(a);
 
-
         //----------------------------------------------------------------------
         //  Incenter
         //----------------------------------------------------------------------
 
-        incenter = (
-            a * side_a +
-            b * side_b +
-            c * side_c
-        ) / perimeter;
+        incenter = (a * side_a + b * side_b + c * side_c) / perimeter;
 
         inradius = (2.0 * area) / perimeter;
-
 
         //----------------------------------------------------------------------
         //  Orthocenter
@@ -110,25 +88,19 @@ struct TriangleGeometry {
 
         // H = A + B + C - 2O
 
-        orthocenter =
-            a + b + c - circumcenter * 2.0;
+        orthocenter = a + b + c - circumcenter * 2.0;
     }
 };
-
 
 //------------------------------------------------------------------------------
 //  TriangleView
 //------------------------------------------------------------------------------
 
 class TriangleView : public View {
-public:
-
+  public:
     TriangleView() = default;
 
-    void drawContent(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override {
+    void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override {
 
         (void)dirty_rect;
 
@@ -143,19 +115,12 @@ public:
         gc.save();
         gc.clip({0.0, 0.0, bounds().width, bounds().height});
 
-
         //----------------------------------------------------------------------
         //  Background
         //----------------------------------------------------------------------
 
         gc.setFillColor({0.97f, 0.97f, 0.96f, 1.0f});
-        gc.fillRect({
-            0.0,
-            0.0,
-            bounds().width,
-            bounds().height
-        });
-
+        gc.fillRect({0.0, 0.0, bounds().width, bounds().height});
 
         //----------------------------------------------------------------------
         //  Circumcircle
@@ -166,11 +131,7 @@ public:
             gc.setStrokeColor({0.25f, 0.48f, 0.85f, 0.75f});
             gc.setStrokeWidth(1.5);
 
-            gc.strokeCircle(
-                geometry.circumcenter,
-                geometry.circumradius
-            );
-
+            gc.strokeCircle(geometry.circumcenter, geometry.circumradius);
 
             //------------------------------------------------------------------
             //  Incircle
@@ -179,24 +140,14 @@ public:
             gc.setStrokeColor({0.12f, 0.65f, 0.40f, 0.95f});
             gc.setStrokeWidth(2.0);
 
-            gc.strokeCircle(
-                geometry.incenter,
-                geometry.inradius
-            );
-
+            gc.strokeCircle(geometry.incenter, geometry.inradius);
 
             //------------------------------------------------------------------
             //  Euler line
             //------------------------------------------------------------------
 
-            drawLine(
-                gc,
-                geometry.circumcenter,
-                geometry.orthocenter,
-                {0.85f, 0.35f, 0.25f, 0.9f},
-                1.5
-            );
-
+            drawLine(gc, geometry.circumcenter, geometry.orthocenter, {0.85f, 0.35f, 0.25f, 0.9f},
+                     1.5);
 
             //------------------------------------------------------------------
             //  Triangle
@@ -216,35 +167,18 @@ public:
             gc.setStrokeWidth(2.5);
             gc.strokePath();
 
-
             //------------------------------------------------------------------
             //  Medians
             //------------------------------------------------------------------
 
-            drawLine(
-                gc,
-                points[0],
-                (points[1] + points[2]) * 0.5,
-                {0.55f, 0.55f, 0.55f, 0.55f},
-                1.0
-            );
+            drawLine(gc, points[0], (points[1] + points[2]) * 0.5, {0.55f, 0.55f, 0.55f, 0.55f},
+                     1.0);
 
-            drawLine(
-                gc,
-                points[1],
-                (points[2] + points[0]) * 0.5,
-                {0.55f, 0.55f, 0.55f, 0.55f},
-                1.0
-            );
+            drawLine(gc, points[1], (points[2] + points[0]) * 0.5, {0.55f, 0.55f, 0.55f, 0.55f},
+                     1.0);
 
-            drawLine(
-                gc,
-                points[2],
-                (points[0] + points[1]) * 0.5,
-                {0.55f, 0.55f, 0.55f, 0.55f},
-                1.0
-            );
-
+            drawLine(gc, points[2], (points[0] + points[1]) * 0.5, {0.55f, 0.55f, 0.55f, 0.55f},
+                     1.0);
 
             //------------------------------------------------------------------
             //  Altitudes
@@ -254,54 +188,29 @@ public:
             drawAltitude(gc, points[1], points[2], points[0]);
             drawAltitude(gc, points[2], points[0], points[1]);
 
-
             //------------------------------------------------------------------
             //  Centroid
             //------------------------------------------------------------------
 
-            drawPoint(
-                gc,
-                geometry.centroid,
-                5.0,
-                {0.95f, 0.55f, 0.10f, 1.0f}
-            );
-
+            drawPoint(gc, geometry.centroid, 5.0, {0.95f, 0.55f, 0.10f, 1.0f});
 
             //------------------------------------------------------------------
             //  Orthocenter
             //------------------------------------------------------------------
 
-            drawPoint(
-                gc,
-                geometry.orthocenter,
-                5.0,
-                {0.85f, 0.25f, 0.20f, 1.0f}
-            );
-
+            drawPoint(gc, geometry.orthocenter, 5.0, {0.85f, 0.25f, 0.20f, 1.0f});
 
             //------------------------------------------------------------------
             //  Circumcenter
             //------------------------------------------------------------------
 
-            drawPoint(
-                gc,
-                geometry.circumcenter,
-                5.0,
-                {0.20f, 0.40f, 0.90f, 1.0f}
-            );
-
+            drawPoint(gc, geometry.circumcenter, 5.0, {0.20f, 0.40f, 0.90f, 1.0f});
 
             //------------------------------------------------------------------
             //  Incenter
             //------------------------------------------------------------------
 
-            drawPoint(
-                gc,
-                geometry.incenter,
-                5.0,
-                {0.10f, 0.60f, 0.35f, 1.0f}
-            );
-
+            drawPoint(gc, geometry.incenter, 5.0, {0.10f, 0.60f, 0.35f, 1.0f});
 
             //------------------------------------------------------------------
             //  Labels
@@ -313,56 +222,40 @@ public:
             drawLabel(gc, "I", geometry.incenter + Vec2d(8, -8));
         }
 
-
         //----------------------------------------------------------------------
         //  Triangle vertices
         //----------------------------------------------------------------------
 
         for (int i = 0; i < 3; ++i) {
 
-            drawPoint(
-                gc,
-                points[i],
-                selected_point_ == i ? 9.0 : 7.0,
-                selected_point_ == i
-                    ? Color{0.95f, 0.35f, 0.15f, 1.0f}
-                    : Color{0.10f, 0.12f, 0.18f, 1.0f}
-            );
+            drawPoint(gc, points[i], selected_point_ == i ? 9.0 : 7.0,
+                      selected_point_ == i ? Color{0.95f, 0.35f, 0.15f, 1.0f}
+                                           : Color{0.10f, 0.12f, 0.18f, 1.0f});
 
-            drawLabel(
-                gc,
-                vertexNames_[i],
-                points[i] + Vec2d(10, 16)
-            );
+            drawLabel(gc, vertexNames_[i], points[i] + Vec2d(10, 16));
         }
-
 
         //----------------------------------------------------------------------
         //  Information
         //----------------------------------------------------------------------
 
-        drawLabel(
-            gc,
-            "Drag the triangle vertices to change the geometry.",
-            {16.0, 24.0}
-        );
+        drawLabel(gc, "Drag the triangle vertices to change the geometry.", {16.0, 24.0});
 
         gc.restore();
     }
-
 
     //--------------------------------------------------------------------------
     //  Mouse events
     //--------------------------------------------------------------------------
 
-    void onMouseEvent(const Event& event) override {
+    auto onMouseEvent(const Event& event) -> bool override {
 
         switch (event.type_) {
 
         case EventType::MouseButtonDown: {
 
             if (event.mouse_button_ != MouseButton::Left) {
-                break;
+                return false;
             }
 
             initializePoints();
@@ -376,8 +269,7 @@ public:
 
             for (int i = 0; i < 3; ++i) {
 
-                const double distance =
-                    points[i].distance(position);
+                const double distance = points[i].distance(position);
 
                 if (distance < nearest_distance) {
                     nearest_distance = distance;
@@ -385,45 +277,53 @@ public:
                 }
             }
 
-            break;
+            return selected_point_ >= 0;
         }
-
 
         case EventType::MouseMove: {
 
             if (selected_point_ < 0) {
-                break;
+                return false;
             }
 
             // Convert view coordinates to triangle-local coordinates.
-            local_points_[selected_point_] =
-                event.mouse_pos_ - viewCenter();
+            local_points_[selected_point_] = event.mouse_pos_ - viewCenter();
 
             requestRedraw();
 
-            break;
+            return true;
         }
-
 
         case EventType::MouseButtonUp: {
 
             if (event.mouse_button_ == MouseButton::Left) {
+                const bool handled = selected_point_ >= 0;
                 selected_point_ = -1;
                 requestRedraw();
+                return handled;
             }
 
-            break;
+            return false;
         }
 
-
         default:
-            break;
+            return false;
         }
     }
 
+  protected:
+    void onInteractionCancelled() override {
+        if (selected_point_ < 0) {
+            return;
+        }
 
-private:
+        selected_point_ = -1;
+        requestRedraw();
 
+        View::onInteractionCancelled();
+    }
+
+  private:
     //--------------------------------------------------------------------------
     //  State
     //--------------------------------------------------------------------------
@@ -437,10 +337,7 @@ private:
 
     static constexpr double handle_radius_ = 14.0;
 
-    static constexpr std::array<const char*, 3> vertexNames_ = {
-        "A", "B", "C"
-    };
-
+    static constexpr std::array<const char*, 3> vertexNames_ = {"A", "B", "C"};
 
     //--------------------------------------------------------------------------
     //  Initialization
@@ -458,36 +355,22 @@ private:
         points_initialized_ = true;
     }
 
-
     [[nodiscard]] auto viewCenter() const -> Vec2d {
-        return {
-            bounds().width * 0.5,
-            bounds().height * 0.5
-        };
+        return {bounds().width * 0.5, bounds().height * 0.5};
     }
 
     [[nodiscard]] auto trianglePoints() const -> std::array<Vec2d, 3> {
         const Vec2d center = viewCenter();
 
-        return {
-            center + local_points_[0],
-            center + local_points_[1],
-            center + local_points_[2]
-        };
+        return {center + local_points_[0], center + local_points_[1], center + local_points_[2]};
     }
-
 
     //--------------------------------------------------------------------------
     //  Drawing helpers
     //--------------------------------------------------------------------------
 
-    static void drawLine(
-        GraphicContext& gc,
-        const Vec2d& a,
-        const Vec2d& b,
-        const Color& color,
-        double width
-    ) {
+    static void drawLine(GraphicContext& gc, const Vec2d& a, const Vec2d& b, const Color& color,
+                         double width) {
 
         gc.beginPath();
         gc.moveTo(a);
@@ -498,13 +381,8 @@ private:
         gc.strokePath();
     }
 
-
-    static void drawPoint(
-        GraphicContext& gc,
-        const Vec2d& position,
-        double radius,
-        const Color& color
-    ) {
+    static void drawPoint(GraphicContext& gc, const Vec2d& position, double radius,
+                          const Color& color) {
 
         gc.setFillColor(Color::white());
         gc.fillCircle(position, radius + 2.0);
@@ -513,34 +391,19 @@ private:
         gc.fillCircle(position, radius);
     }
 
-
-    static void drawLabel(
-        GraphicContext& gc,
-        const char* text,
-        const Vec2d& position
-    ) {
+    static void drawLabel(GraphicContext& gc, const char* text, const Vec2d& position) {
 
         static Font font("SFPro-Regular", 13.0f);
 
-        gc.drawText(
-            String(text),
-            position,
-            &font,
-            {0.12f, 0.14f, 0.20f, 1.0f}
-        );
+        gc.drawText(String(text), position, &font, {0.12f, 0.14f, 0.20f, 1.0f});
     }
-
 
     //--------------------------------------------------------------------------
     //  Altitude
     //--------------------------------------------------------------------------
 
-    static void drawAltitude(
-        GraphicContext& gc,
-        const Vec2d& vertex,
-        const Vec2d& side_a,
-        const Vec2d& side_b
-    ) {
+    static void drawAltitude(GraphicContext& gc, const Vec2d& vertex, const Vec2d& side_a,
+                             const Vec2d& side_b) {
 
         const Vec2d side = side_b - side_a;
 
@@ -550,33 +413,17 @@ private:
             return;
         }
 
-        const double t = std::clamp(
-            (vertex - side_a).dot(side) / length_squared,
-            0.0,
-            1.0
-        );
+        const double t = std::clamp((vertex - side_a).dot(side) / length_squared, 0.0, 1.0);
 
         const Vec2d foot = side_a + side * t;
 
-        drawLine(
-            gc,
-            vertex,
-            foot,
-            {0.85f, 0.35f, 0.25f, 0.55f},
-            1.0
-        );
+        drawLine(gc, vertex, foot, {0.85f, 0.35f, 0.25f, 0.55f}, 1.0);
 
-        drawPoint(
-            gc,
-            foot,
-            2.5,
-            {0.85f, 0.35f, 0.25f, 0.8f}
-        );
+        drawPoint(gc, foot, 2.5, {0.85f, 0.35f, 0.25f, 0.8f});
     }
 };
 
 } // namespace
-
 
 //------------------------------------------------------------------------------
 //  TriangleWindow
@@ -598,36 +445,27 @@ TriangleWindow::TriangleWindow(App& app) {
 
     styles_.defineViewStyle("root", root_style);
 
-
     LayoutViewStyle triangle_view_style;
 
     triangle_view_style.direction = LayoutDirection::TopToBottom;
 
     triangle_view_style.element.padding = {0, 0, 0, 0};
 
-    triangle_view_style.element.sizing.width.type =
-        LayoutSizingType::Grow;
+    triangle_view_style.element.sizing.width.type = LayoutSizingType::Grow;
 
-    triangle_view_style.element.sizing.height.type =
-        LayoutSizingType::Grow;
+    triangle_view_style.element.sizing.height.type = LayoutSizingType::Grow;
 
     styles_.defineViewStyle("triangle-view", triangle_view_style);
-
 
     //----------------------------------------------------------------------
     //  Window
     //----------------------------------------------------------------------
 
-    window_ = app.addWindow(
-        "triangle_demo",
-        "Grain Triangle Demo",
-        {0, 0, 1100, 800}
-    );
+    window_ = app.addWindow("triangle_demo", "Grain Triangle Demo", {0, 0, 1100, 800});
 
     auto& root = window_->rootView();
 
     root.setStyle(styles_.viewStyle("root"));
-
 
     //----------------------------------------------------------------------
     //  Triangle view
@@ -635,10 +473,7 @@ TriangleWindow::TriangleWindow(App& app) {
 
     auto& triangle_view = root.addChild<TriangleView>();
 
-    triangle_view.setStyle(
-        styles_.viewStyle("triangle-view")
-    );
-
+    triangle_view.setStyle(styles_.viewStyle("triangle-view"));
 
     //----------------------------------------------------------------------
     //  Show

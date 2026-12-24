@@ -163,9 +163,13 @@ void TextEditor::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
     Viewport::drawContent(gc, dirty_rect);
 }
 
-void TextEditor::onKeyEvent(const Event& event) {
+auto TextEditor::onKeyEvent(const Event& event) -> bool {
+
+    bool handled = false;
 
     if (event.type_ == EventType::KeyDown) {
+        handled = true;
+
         const bool shift_pressed = event.hasKeyModifier(KeyModifiers::Shift);
 
         const bool command_pressed = event.hasKeyModifier(KeyModifiers::Command) ||
@@ -314,6 +318,7 @@ void TextEditor::onKeyEvent(const Event& event) {
                 updateDocumentLayout();
             }
         } else {
+            handled = false;
             controller_.handleKeyEvent(event);
         }
     }
@@ -325,10 +330,14 @@ void TextEditor::onKeyEvent(const Event& event) {
     editor_view_->setSelection(state.selection);
 
     requestRedraw();
+
+    return handled;
 }
 
-void TextEditor::onMouseEvent(const Event& event) {
-    Viewport::onMouseEvent(event);
+auto TextEditor::onMouseEvent(const Event& event) -> bool {
+    if (Viewport::onMouseEvent(event)) {
+        return true;
+    }
 
     const auto viewport_size = contentViewportSize();
 
@@ -341,7 +350,7 @@ void TextEditor::onMouseEvent(const Event& event) {
     // Ignore events outside the viewport unless a selection
     // is currently being dragged.
     if (!inside_viewport && !selecting) {
-        return;
+        return false;
     }
 
     // Keep hit testing at the nearest viewport edge.
@@ -397,13 +406,13 @@ void TextEditor::onMouseEvent(const Event& event) {
 
         updateDragSelection();
 
-        return;
+        return true;
     } else if (event.type_ == EventType::MouseButtonUp &&
                event.mouse_button_ == MouseButton::Left) {
         stopAutoScroll();
         controller_.endMouseSelection(position);
     } else {
-        return;
+        return false;
     }
 
     const auto& state = controller_.state();
@@ -412,6 +421,26 @@ void TextEditor::onMouseEvent(const Event& event) {
 
     editor_view_->setSelection(state.selection);
 
+    requestRedraw();
+
+    return true;
+}
+
+void TextEditor::onInteractionCancelled() {
+    stopAutoScroll();
+
+    if (controller_.mouseSelecting()) {
+        controller_.endMouseSelection(controller_.state().cursor);
+    }
+
+    drag_mouse_position_ = {};
+    auto_scroll_last_time_ = 0.0;
+
+    const auto& state = controller_.state();
+    editor_view_->setCursorPosition(state.cursor, state.cursor_affinity);
+    editor_view_->setSelection(state.selection);
+
+    Viewport::onInteractionCancelled();
     requestRedraw();
 }
 
