@@ -26,6 +26,8 @@ P = O + z * (C - S)
 C = S + (P - O) / z
 ```
 
+These formulas describe the viewport-local transform. Public convenience conversions and `View::mousePos()` must additionally preserve every ancestor transform by using the same forward/inverse mapping chain as event dispatch.
+
 `Viewport::zoomAt()` accepts a **View-local** pointer position `L`. Its root-space equivalent is `P = O + L`. Zooming must preserve the content-logical point under that pointer whenever the new scroll limits allow it.
 
 The current split between View-local `drawContent()` and root-space child/component drawing is explicit technical debt. New APIs must name their coordinate space, and refactors must not silently change it.
@@ -46,6 +48,8 @@ The current split between View-local `drawContent()` and root-space child/compon
 
 - A `View` owns its children. Parent pointers are non-owning.
 - Removing or destroying a child must first cancel its focus, hover, mouse capture, drag state, and relevant callbacks.
+- Event dispatch revalidates the target and each ancestor against the current hierarchy after every user callback, before further bubbling or mouse-capture storage. Removed targets are not captured or dereferenced.
+- Implementation-owned children may be protected by the protected `canRemoveChild()` policy. Viewport uses it to preserve its clip/content hierarchy through direct removal and `removeAllChildren()` while ordinary caller-owned children remain removable.
 - A `Component`'s parent View must outlive the component.
 - A `Popup` owns its content View. Its parent Window is non-owning and must outlive the popup. Destroy the popup before its parent Window.
 - Menu item icon pointers are non-owning unless an API explicitly transfers or shares ownership. The image must outlive every use of the icon.
@@ -86,6 +90,7 @@ Invalid ranges, invalid arguments, and violated precondition contracts should th
 - If changing a range or step clamps the current value, update the range first and then emit the value notification once with the final value.
 - Text and numeric notifications are independent: emit each only when its own value changed.
 - Derived TextField controls synchronize auxiliary state in `onTextCommitted()` after text, cursor, selection, and history are committed but before public value/text/accessibility notifications. Model-driven replacements declare their history policy explicitly; notification errors do not roll back an already committed edit and the first error is rethrown after applicable emitters finish.
+- Standalone TextField delivery serializes value/text and per-record accessibility emitters: reentrant state edits may commit immediately, but their public notifications wait until the active emitter returns. Distinct edit records retain distinct accessibility deliveries. ComboBox explicitly opts into accessibility coalescing across SelectionModel reconciliation phases so observers see the latest consistent control/model state.
 - SelectionModel attached-control synchronization runs in scoped pre-public phases before every public observer group. Internal delivery attempts every attached control before rethrowing the first error. Idle continuations, including model-backed menu activation, run only after FIFO operations and their public notifications drain; scope tokens invalidate pending slots during teardown.
 - TextField Return, Escape, and focus-loss resignation batch edit notifications until final cursor/selection cleanup is complete. Valid same-text Clear-policy replacement clears history without a text notification; invalid input and same-text recorded replacements preserve history.
 - `titleChanged`, `textChanged`, `editableChanged`, `numberModeChanged`, `orientationChanged`, and `valueChanged` emit once after their corresponding committed change. Rejected input and no-op setters emit nothing.

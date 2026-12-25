@@ -593,3 +593,27 @@ TEST_CASE("TextField no-op numeric normalization still invalidates plain-text hi
     CHECK(field.text() == "1");
     CHECK(field.valueAsInt32() == 1);
 }
+
+TEST_CASE("TextField reentrant edits preserve per-commit accessibility order",
+          "[TextField][Commit][Notifications][Reentrancy]") {
+    CommitField field;
+    field.setText("A");
+    field.setCursorToEnd();
+
+    bool inserted = false;
+    std::vector<std::string> events;
+    auto text_connection = field.textChanged.connect([&] {
+        events.emplace_back("text");
+        if (!inserted) {
+            inserted = true;
+            field.insertText("B");
+        }
+    });
+    auto accessibility_connection =
+        field.accessibilityChanged.connect([&] { events.emplace_back("accessibility"); });
+
+    field.insertText("C");
+
+    CHECK(field.text() == "ACB");
+    CHECK(events == std::vector<std::string>{"text", "accessibility", "text", "accessibility"});
+}

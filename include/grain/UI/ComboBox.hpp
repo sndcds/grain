@@ -66,6 +66,7 @@ class ComboBox : public TextField {
     void onInteractionCancelled() override;
     void onTextCommitted() override;
     [[nodiscard]] auto shouldDeferEditNotifications() const -> bool override;
+    [[nodiscard]] auto coalescesEditAccessibilityNotifications() const noexcept -> bool override;
     [[nodiscard]] auto shouldDeferEditOperation() const -> bool override;
     auto deferEditOperation(std::function<void()> operation) -> bool override;
     auto enqueueEditOperation(std::function<void()> operation, bool continuation) -> bool override;
@@ -129,6 +130,7 @@ class ComboBox : public TextField {
 
     auto enqueueControlOperation(std::function<void()> operation, bool continuation) -> bool;
     void replaceTextFromModel(const std::string& label);
+    void replaceTextFromModelSelection(std::optional<SelectionItemId> selected);
     [[nodiscard]] auto uniqueLabelMatch() const -> std::optional<SelectionItemId>;
     void synchronizeSelectionWithText(bool reconciliation = false);
     void handleModelSelection(std::optional<SelectionItemId> selected);

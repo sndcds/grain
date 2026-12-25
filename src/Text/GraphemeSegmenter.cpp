@@ -195,6 +195,21 @@ template <std::size_t N>
 } // namespace
 
 GraphemeSegmenter::GraphemeSegmenter(std::string_view utf8) {
+    const bool printable_ascii = std::all_of(utf8.begin(), utf8.end(), [](char byte) {
+        const auto value = static_cast<unsigned char>(byte);
+        return value >= 0x20 && value <= 0x7E;
+    });
+
+    // Printable ASCII is valid UTF-8 and each byte forms one grapheme cluster.
+    // All other input retains the complete validation and UAX #29 path below.
+    if (printable_ascii) {
+        boundaries_.reserve(utf8.size() + 1);
+        for (std::size_t byte_offset = 0; byte_offset <= utf8.size(); ++byte_offset) {
+            boundaries_.push_back(byte_offset);
+        }
+        return;
+    }
+
     std::size_t invalid_byte = StringUtf8::npos;
     if (!StringUtf8::isValid(utf8, &invalid_byte)) {
         throw std::invalid_argument(

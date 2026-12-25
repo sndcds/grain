@@ -2,7 +2,9 @@
 
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
+#include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +21,21 @@ TEST_CASE("GraphemeSegmenter handles empty and ASCII text", "[GraphemeSegmenter]
     CHECK(ascii.byteOffset(0) == 0);
     CHECK(ascii.byteOffset(6) == 6);
     CHECK(ascii.byteOffset(7) == GraphemeSegmenter::npos);
+}
+
+TEST_CASE("GraphemeSegmenter handles every printable ASCII byte", "[GraphemeSegmenter]") {
+    std::string printable_ascii;
+    for (unsigned char byte = 0x20; byte <= 0x7E; ++byte) {
+        printable_ascii.push_back(static_cast<char>(byte));
+    }
+
+    const GraphemeSegmenter segmenter{printable_ascii};
+
+    REQUIRE(segmenter.count() == printable_ascii.size());
+    REQUIRE(segmenter.boundaries().size() == printable_ascii.size() + 1);
+    for (std::size_t index = 0; index <= printable_ascii.size(); ++index) {
+        CHECK(segmenter.byteOffset(index) == index);
+    }
 }
 
 TEST_CASE("GraphemeSegmenter keeps combining sequences together", "[GraphemeSegmenter]") {

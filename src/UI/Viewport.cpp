@@ -89,6 +89,11 @@ class ViewportClipView : public View {
         content_view_->draw(gc, dirty_rect);
     }
 
+  protected:
+    [[nodiscard]] auto canRemoveChild(const UIElement* child) const noexcept -> bool override {
+        return child != content_view_;
+    }
+
   private:
     View* content_view_ = nullptr;
 };
@@ -919,17 +924,16 @@ auto Viewport::ensureContentRectVisible(const Rectd& rect) -> bool {
 }
 
 auto Viewport::screenToContentPosition(const Vec2d& root_position) const -> Vec2d {
-    const Rectd& viewport_bounds = bounds();
-
-    return {scroll_position_.x + ((root_position.x - viewport_bounds.x) / zoom_),
-            scroll_position_.y + ((root_position.y - viewport_bounds.y) / zoom_)};
+    const Rectd& content_bounds = content_view_->bounds();
+    const Vec2d content_point = content_view_->mapPointFromRoot(root_position);
+    return {content_point.x - content_bounds.x, content_point.y - content_bounds.y};
 }
 
 auto Viewport::contentToScreenPosition(const Vec2d& content_position) const -> Vec2d {
-    const Rectd& viewport_bounds = bounds();
-
-    return {viewport_bounds.x + ((content_position.x - scroll_position_.x) * zoom_),
-            viewport_bounds.y + ((content_position.y - scroll_position_.y) * zoom_)};
+    const Rectd& content_bounds = content_view_->bounds();
+    const Rectd root_rect = content_view_->mapRectToRoot(Rectd{
+        content_bounds.x + content_position.x, content_bounds.y + content_position.y, 0.0, 0.0});
+    return {root_rect.x, root_rect.y};
 }
 
 } // namespace Grain

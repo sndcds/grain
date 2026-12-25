@@ -194,6 +194,8 @@ class View : public UIElement {
     Grain::Events::Emitter<> layoutChanged;
 
   protected:
+    [[nodiscard]] virtual auto canRemoveChild(const UIElement* child) const noexcept -> bool;
+
     void prepareForDestructionFromDestructor() noexcept override;
     virtual void onInteractionCancelled() {}
 
@@ -273,6 +275,9 @@ class View : public UIElement {
     void cancelAllInteractions();
 
     auto hitTest(const Vec2d& pos) -> UIElement*;
+    auto dispatchToTarget(UIElement* target, const Event& event,
+                          UIElement** handled_target = nullptr) -> bool;
+    [[nodiscard]] auto containsElement(const UIElement* element) const noexcept -> bool;
 
     [[nodiscard]] auto queryMousePos() const -> Vec2d;
 

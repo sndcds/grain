@@ -296,6 +296,7 @@ class TextField : public Component {
     // Holds public edit emissions when a commit hook queued model work. The
     // outer model drain retries delivery after that work has committed.
     [[nodiscard]] virtual auto shouldDeferEditNotifications() const -> bool;
+    [[nodiscard]] virtual auto coalescesEditAccessibilityNotifications() const noexcept -> bool;
     void emitTextAccessibilityChange();
     // Cheap pre-mutation check; normal editing does not allocate a queue item.
     // During a model drain, derived controls defer the whole editing operation
@@ -497,6 +498,7 @@ class TextField : public Component {
                                            bool value_changed, bool text_changed) noexcept;
 
     std::uint32_t notification_batch_depth_ = 0;
+    std::uint32_t edit_public_delivery_depth_ = 0;
     std::uint64_t mutation_generation_ = 0;
     std::shared_ptr<bool> notification_lifetime_ = std::make_shared<bool>(true);
     bool defer_commit_hook_ = false;

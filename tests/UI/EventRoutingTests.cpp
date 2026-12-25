@@ -37,6 +37,23 @@ class RecordingComponent final : public Component {
     int key_call_count = 0;
 };
 
+class RemovingComponent final : public Component {
+  public:
+    auto handleEvent(const Event& event) -> bool override {
+        if (event.type_ == EventType::MouseButtonDown && remove_on_mouse_down) {
+            remove_on_mouse_down = false;
+            const bool handling_result = result;
+            owner->removeChild(this);
+            return handling_result;
+        }
+        return false;
+    }
+
+    View* owner = nullptr;
+    bool remove_on_mouse_down = false;
+    bool result = true;
+};
+
 class RecordingView final : public View {
   public:
     auto onMouseEvent(const Event& event) -> bool override {
@@ -171,4 +188,34 @@ TEST_CASE("Handled keyboard events do not bubble to parent Views", "[View][Event
 
     CHECK(fixture.child.key_call_count == 1);
     CHECK(fixture.parent.key_call_count == 0);
+}
+
+TEST_CASE("Reentrant removal cannot leave a dangling mouse capture",
+          "[View][Events][Capture][Lifetime]") {
+    bool result = true;
+    SECTION("handled removal") {
+        result = true;
+    }
+    SECTION("unhandled removal") {
+        result = false;
+    }
+
+    View root;
+    auto& child = root.addChild<RemovingComponent>();
+    child.owner = &root;
+    child.remove_on_mouse_down = true;
+    child.result = result;
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 150.0});
+    root.updateLayoutIfNeeded();
+    child.layoutPositioning(Rectd{20.0, 20.0, 100.0, 40.0});
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {30.0, 30.0}));
+    root.dispatchMouseEvent(
+        mouseEvent(EventType::MouseButtonDown, {30.0, 30.0}, MouseButton::Left));
+    REQUIRE(root.elementCount_() == 0);
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {150.0, 120.0}));
+    root.dispatchMouseEvent(
+        mouseEvent(EventType::MouseButtonUp, {150.0, 120.0}, MouseButton::Left));
+    CHECK(root.elementCount_() == 0);
 }

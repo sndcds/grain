@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace Grain::Text;
@@ -114,6 +115,104 @@ TEST_CASE("GraphemeText copies preserve their content", "[GraphemeText]") {
     REQUIRE(copy.graphemeCount() == 8);
 }
 
+TEST_CASE("GraphemeText copies remain independent across mutations", "[GraphemeText]") {
+    GraphemeText original{"A\xCC\x81"
+                          "B"};
+    const auto original_boundaries = original.boundaries();
+    GraphemeText copy;
+    copy = original;
+
+    REQUIRE(copy.utf8() == original.utf8());
+    REQUIRE(copy.boundaries() == original_boundaries);
+
+    SECTION("assign") {
+        copy.assign("X");
+        CHECK(copy.utf8() == "X");
+    }
+
+    SECTION("insert") {
+        static_cast<void>(copy.insert(1, "X"));
+        CHECK(copy.utf8() == "A\xCC\x81"
+                             "XB");
+    }
+
+    SECTION("erase") {
+        copy.erase(0, 1);
+        CHECK(copy.utf8() == "B");
+    }
+
+    SECTION("replace") {
+        copy.replace(1, 1, "X");
+        CHECK(copy.utf8() == "A\xCC\x81"
+                             "X");
+    }
+
+    SECTION("clear") {
+        copy.clear();
+        CHECK(copy.empty());
+    }
+
+    CHECK(original.utf8() == "A\xCC\x81"
+                             "B");
+    CHECK(original.boundaries() == original_boundaries);
+}
+
+TEST_CASE("GraphemeText failed mutations preserve every copy", "[GraphemeText]") {
+    GraphemeText original{"Hello"};
+    auto copy = original;
+
+    REQUIRE_THROWS_AS(copy.insert(1, "\xC3\x28"), std::invalid_argument);
+    CHECK(copy.utf8() == "Hello");
+    CHECK(original.utf8() == "Hello");
+
+    REQUIRE_THROWS_AS(original.replace(0, 1, "\xC3\x28"), std::invalid_argument);
+    CHECK(copy.utf8() == "Hello");
+    CHECK(original.utf8() == "Hello");
+    CHECK(copy.boundaries() == original.boundaries());
+}
+
+TEST_CASE("GraphemeText observations survive mutations in another copy", "[GraphemeText]") {
+    GraphemeText original{"Hello"};
+    auto copy = original;
+
+    const auto& copy_text = copy.utf8();
+    const auto& copy_boundaries = copy.boundaries();
+    const auto copy_grapheme = copy.grapheme(0);
+    original.assign("World");
+
+    const std::vector<std::size_t> expected_boundaries{0, 1, 2, 3, 4, 5};
+    CHECK(copy_text == "Hello");
+    CHECK(copy_boundaries == expected_boundaries);
+    CHECK(copy_grapheme == "H");
+
+    const auto& original_text = original.utf8();
+    const auto original_grapheme = original.grapheme(0);
+    copy.assign("Again");
+
+    CHECK(original_text == "World");
+    CHECK(original_grapheme == "W");
+}
+
+TEST_CASE("GraphemeText moved-from objects can be reused", "[GraphemeText]") {
+    GraphemeText original{"Hello"};
+    GraphemeText moved{std::move(original)};
+    REQUIRE(moved.utf8() == "Hello");
+
+    CHECK_NOTHROW(static_cast<void>(original.utf8()));
+    CHECK_NOTHROW(static_cast<void>(original.boundaries()));
+    CHECK_NOTHROW(static_cast<void>(original.byteOffset(0)));
+    original.assign("World");
+    CHECK(original.utf8() == "World");
+    CHECK(moved.utf8() == "Hello");
+
+    GraphemeText assigned{"X"};
+    assigned = std::move(moved);
+    REQUIRE(assigned.utf8() == "Hello");
+    CHECK_NOTHROW(moved.clear());
+    CHECK(moved.empty());
+    CHECK(assigned.utf8() == "Hello");
+}
+
 TEST_CASE("GraphemeText supports aliased input", "[GraphemeText]") {
     GraphemeText text{"AB"};
 
@@ -124,6 +223,9 @@ TEST_CASE("GraphemeText supports aliased input", "[GraphemeText]") {
 
     text.assign(text.utf8());
     REQUIRE(text.utf8() == "AABB");
+
+    text.replace(0, 1, text.utf8());
+    REQUIRE(text.utf8() == "AABBABB");
 }
 
 TEST_CASE("GraphemeText clears text and boundaries", "[GraphemeText]") {

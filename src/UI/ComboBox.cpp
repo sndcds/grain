@@ -231,39 +231,28 @@ auto ComboBox::uniqueLabelMatch() const -> std::optional<SelectionItemId> {
 
 void ComboBox::synchronizeSelectionWithText(bool reconciliation) {
     const auto match = uniqueLabelMatch();
-    if (!match.has_value()) {
-        if (model_.selectedId().has_value()) {
-            prepareSelectionExpectation();
-            expected_selection_events_.push_back(std::nullopt);
-            try {
-                prepareSelectionReconciliation();
-                if (reconciliation) {
-                    static_cast<void>(model_.clearSelectionReconciliation());
-                } else {
-                    static_cast<void>(model_.clearSelection());
-                }
-            } catch (...) {
-                expected_selection_events_.pop_back();
-                throw;
-            }
-        }
+    if (match == model_.selectedId()) {
         return;
     }
 
-    if (model_.selectedId() != match) {
-        prepareSelectionExpectation();
-        expected_selection_events_.push_back(match);
-        try {
-            prepareSelectionReconciliation();
+    prepareSelectionExpectation();
+    expected_selection_events_.push_back(match);
+    try {
+        prepareSelectionReconciliation();
+        if (match.has_value()) {
             const bool accepted =
                 reconciliation ? model_.selectReconciliation(*match) : model_.select(*match);
             if (!accepted) {
                 expected_selection_events_.pop_back();
             }
-        } catch (...) {
-            expected_selection_events_.pop_back();
-            throw;
+        } else if (reconciliation) {
+            static_cast<void>(model_.clearSelectionReconciliation());
+        } else {
+            static_cast<void>(model_.clearSelection());
         }
+    } catch (...) {
+        expected_selection_events_.pop_back();
+        throw;
     }
 }
 
@@ -281,6 +270,10 @@ void ComboBox::onTextCommitted() {
 
 auto ComboBox::shouldDeferEditNotifications() const -> bool {
     return model_.hasPendingOperationsAfterBarrier();
+}
+
+auto ComboBox::coalescesEditAccessibilityNotifications() const noexcept -> bool {
+    return true;
 }
 
 auto ComboBox::shouldDeferEditOperation() const -> bool {
@@ -345,8 +338,21 @@ auto ComboBox::enqueueControlOperation(std::function<void()> operation, bool con
         continuation);
 }
 
+void ComboBox::replaceTextFromModelSelection(std::optional<SelectionItemId> selected) {
+    if (!selected.has_value()) {
+        return;
+    }
+    const auto* item = model_.findItem(*selected);
+    if (item == nullptr || item->separator || !item->enabled) {
+        return;
+    }
+    replaceTextFromModel(item->label);
+}
+
 void ComboBox::handleModelSelection(std::optional<SelectionItemId> selected) {
-    if (!expected_selection_events_.empty() && expected_selection_events_.front() == selected) {
+    const bool matches_expected =
+        !expected_selection_events_.empty() && expected_selection_events_.front() == selected;
+    if (matches_expected) {
         expected_selection_events_.pop_front();
         if (uniqueLabelMatch() == selected) {
             return;
@@ -370,11 +376,7 @@ void ComboBox::handleModelSelection(std::optional<SelectionItemId> selected) {
         }
     }
 
-    const auto* item = model_.findItem(*selected);
-    if (item == nullptr || item->separator || !item->enabled) {
-        return;
-    }
-    replaceTextFromModel(item->label);
+    replaceTextFromModelSelection(selected);
 }
 
 void ComboBox::handleItemsChanged() {
@@ -382,15 +384,7 @@ void ComboBox::handleItemsChanged() {
     if (sync_direction_ == SyncDirection::ModelToText) {
         return;
     }
-
-    const auto selected = model_.selectedId();
-    if (!selected.has_value()) {
-        return;
-    }
-    const auto* item = model_.findItem(*selected);
-    if (item != nullptr && !item->separator && item->enabled) {
-        replaceTextFromModel(item->label);
-    }
+    replaceTextFromModelSelection(model_.selectedId());
 }
 
 void ComboBox::handlePopupClosed(PopupCloseEvent event) {

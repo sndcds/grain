@@ -17,6 +17,17 @@ auto mouseEvent(EventType type, Vec2d position, MouseButton button = MouseButton
     return event;
 }
 
+class ScaledView final : public View {
+  protected:
+    auto mapRectToParent(const Rectd& rect) const -> Rectd override {
+        return {10.0 + 2.0 * rect.x, 20.0 + 2.0 * rect.y, 2.0 * rect.width, 2.0 * rect.height};
+    }
+
+    auto mapRectFromParent(const Rectd& rect) const -> Rectd override {
+        return {(rect.x - 10.0) / 2.0, (rect.y - 20.0) / 2.0, rect.width / 2.0, rect.height / 2.0};
+    }
+};
+
 } // namespace
 
 TEST_CASE("Viewport zoom transforms logical content consistently", "[Viewport]") {
@@ -113,6 +124,35 @@ TEST_CASE("Viewport coordinate conversions include origin scroll and zoom", "[Vi
     CHECK(screen.y == 260.0);
 
     const auto roundtrip = viewport.screenToContentPosition(screen);
+    CHECK(roundtrip.x == logical.x);
+    CHECK(roundtrip.y == logical.y);
+}
+
+TEST_CASE("Viewport convenience conversions preserve ancestor transforms",
+          "[Viewport][Zoom][Geometry]") {
+    View root;
+    auto& scaled = root.addChild<ScaledView>();
+    auto& viewport = scaled.addChild<Viewport>();
+    viewport.setHorizontalScrollBarVisibility(ScrollBarVisibility::Never);
+    viewport.setVerticalScrollBarVisibility(ScrollBarVisibility::Never);
+    viewport.setContentSize({1000.0, 800.0});
+    root.setLayoutBounds(Rectd{0.0, 0.0, 1000.0, 1000.0});
+    scaled.setLayoutBounds(Rectd{0.0, 0.0, 500.0, 500.0});
+    viewport.layoutPositioning(Rectd{100.0, 200.0, 300.0, 200.0});
+    viewport.setZoom(2.0);
+    viewport.setScrollPosition({40.0, 30.0});
+
+    const Vec2d logical{50.0, 60.0};
+    const auto& content_bounds = viewport.contentView().bounds();
+    const auto expected_rect = viewport.contentView().mapRectToRoot(
+        Rectd{content_bounds.x + logical.x, content_bounds.y + logical.y, 0.0, 0.0});
+    const Vec2d expected{expected_rect.x, expected_rect.y};
+
+    const auto screen = viewport.contentToScreenPosition(logical);
+    CHECK(screen.x == expected.x);
+    CHECK(screen.y == expected.y);
+
+    const auto roundtrip = viewport.screenToContentPosition(expected);
     CHECK(roundtrip.x == logical.x);
     CHECK(roundtrip.y == logical.y);
 }
@@ -243,4 +283,38 @@ TEST_CASE("Viewport ensures logical rectangles are visible with clamped scrollin
 
     CHECK_FALSE(viewport.ensureContentRectVisible(
         Rectd{std::numeric_limits<double>::quiet_NaN(), 0.0, 10.0, 10.0}));
+}
+
+TEST_CASE("Viewport internal views are preserved by hierarchy removal",
+          "[Viewport][Hierarchy][Lifetime]") {
+    Viewport viewport;
+    auto* content = &viewport.contentView();
+    auto* clip = content->parentView();
+    REQUIRE(clip != nullptr);
+
+    SECTION("direct clip removal") {
+        CHECK_FALSE(viewport.removeChild(clip));
+    }
+    SECTION("direct content removal") {
+        CHECK_FALSE(clip->removeChild(content));
+    }
+    SECTION("viewport remove all") {
+        viewport.removeAllChildren();
+    }
+    SECTION("clip remove all") {
+        clip->removeAllChildren();
+    }
+    SECTION("ordinary direct child removal") {
+        auto& ordinary = viewport.addChild<View>();
+        CHECK(viewport.removeChild(&ordinary));
+        CHECK(viewport.elementCount_() == 1);
+    }
+    SECTION("remove all preserves only internal children") {
+        static_cast<void>(viewport.addChild<View>());
+        viewport.removeAllChildren();
+        CHECK(viewport.elementCount_() == 1);
+    }
+
+    CHECK(&viewport.contentView() == content);
+    CHECK(content->parentView() == clip);
 }

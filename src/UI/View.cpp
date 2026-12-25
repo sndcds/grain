@@ -156,12 +156,20 @@ void View::setStyle(const LayoutViewStyle& style) {
     }
 }
 
+auto View::canRemoveChild(const UIElement* child) const noexcept -> bool {
+    static_cast<void>(child);
+    return true;
+}
+
 auto View::removeChild(UIElement* child) -> bool {
     if (child == nullptr) {
         return false;
     }
     if (!Platform::isMainThread()) {
         std::abort();
+    }
+    if (!canRemoveChild(child)) {
+        return false;
     }
 
     const auto it =
@@ -191,13 +199,31 @@ void View::removeAllChildren() {
         std::abort();
     }
 
+    std::size_t preserved_count = 0;
+    for (const auto& child : children_) {
+        if (!canRemoveChild(child.get())) {
+            ++preserved_count;
+        }
+    }
+    std::vector<std::unique_ptr<UIElement>> preserved;
+    preserved.reserve(preserved_count);
+
     auto removed = std::move(children_);
     children_.clear();
+    for (auto& child : removed) {
+        if (!canRemoveChild(child.get())) {
+            preserved.push_back(std::move(child));
+        }
+    }
+    children_ = std::move(preserved);
     markAccessibilityHierarchyDirty();
     requestLayout();
 
     std::exception_ptr error;
     for (auto& child : removed) {
+        if (child == nullptr) {
+            continue;
+        }
         cancelInteraction(child.get());
         try {
             child->prepareForDestruction();
@@ -786,13 +812,39 @@ void View::positionChildren(const Vec2d& position) {
     }
 }
 
-static auto dispatchToTarget(UIElement* target, const Event& event,
-                             UIElement** handled_target = nullptr) -> bool {
+auto View::containsElement(const UIElement* element) const noexcept -> bool {
+    if (element == nullptr) {
+        return false;
+    }
+    if (element == this) {
+        return true;
+    }
+    for (const auto& child : children_) {
+        if (child.get() == element) {
+            return true;
+        }
+        if (const auto* view = child->asView(); view != nullptr && view->containsElement(element)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+auto View::dispatchToTarget(UIElement* target, const Event& event, UIElement** handled_target)
+    -> bool {
     if (handled_target != nullptr) {
         *handled_target = nullptr;
     }
 
-    if (target == nullptr) {
+    const View* hierarchy_root = rootView();
+    if (hierarchy_root == nullptr) {
+        hierarchy_root = this;
+    }
+    const auto is_attached = [hierarchy_root](const UIElement* candidate) {
+        return candidate != nullptr && hierarchy_root->containsElement(candidate);
+    };
+
+    if (!is_attached(target)) {
         return false;
     }
 
@@ -802,11 +854,14 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
             local_event.mouse_pos_ = parent->mapPointFromRoot(event.mouse_pos_);
         }
 
-        if (component->handleEvent(local_event)) {
+        const bool handled = component->handleEvent(local_event);
+        if (!is_attached(component)) {
+            return handled;
+        }
+        if (handled) {
             if (handled_target != nullptr) {
                 *handled_target = component;
             }
-
             return true;
         }
     }
@@ -818,17 +873,21 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
 
         local_event.mouse_pos_ = {content_point.x - bounds.x, content_point.y - bounds.y};
 
-        if (view->onMouseEvent(local_event)) {
+        const bool handled = view->onMouseEvent(local_event);
+        if (!is_attached(view)) {
+            return handled;
+        }
+        if (handled) {
             if (handled_target != nullptr) {
                 *handled_target = view;
             }
-
             return true;
         }
     }
 
     // Unhandled events bubble through ancestor Views. Each ancestor
-    // receives coordinates local to itself.
+    // receives coordinates local to itself. User callbacks may remove the
+    // target or an ancestor, so revalidate before every subsequent access.
     View* parent = target->parentView();
 
     while (parent != nullptr) {
@@ -838,11 +897,14 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
 
         local_event.mouse_pos_ = {content_point.x - bounds.x, content_point.y - bounds.y};
 
-        if (parent->onMouseEvent(local_event)) {
+        const bool handled = parent->onMouseEvent(local_event);
+        if (!is_attached(parent)) {
+            return handled;
+        }
+        if (handled) {
             if (handled_target != nullptr) {
                 *handled_target = parent;
             }
-
             return true;
         }
 
@@ -1150,12 +1212,9 @@ auto View::onKeyEvent(const Event& event) -> bool {
 }
 
 auto View::mousePos() const -> Vec2d {
-
-    Vec2d pos = queryMousePos();
-
-    const auto& b = bounds();
-
-    return {pos.x - b.x, pos.y - b.y};
+    const Vec2d content_point = mapPointFromRoot(queryMousePos());
+    const auto& view_bounds = bounds();
+    return {content_point.x - view_bounds.x, content_point.y - view_bounds.y};
 }
 
 void View::markAccessibilityHierarchyDirty() {

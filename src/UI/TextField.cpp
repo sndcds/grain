@@ -1902,6 +1902,10 @@ auto TextField::shouldDeferEditNotifications() const -> bool {
     return false;
 }
 
+auto TextField::coalescesEditAccessibilityNotifications() const noexcept -> bool {
+    return false;
+}
+
 auto TextField::shouldDeferEditOperation() const -> bool {
     return false;
 }
@@ -2336,6 +2340,10 @@ auto TextField::shouldHoldEditNotifications() const -> bool {
 
 auto TextField::deliverEditNotifications(bool run_commit_hook, std::uint64_t commit_sequence)
     -> bool {
+    if (edit_public_delivery_depth_ > 0 && !coalescesEditAccessibilityNotifications()) {
+        return true;
+    }
+
     std::exception_ptr error = std::exchange(pending_notification_error_, nullptr);
     const auto hold = [&]() -> bool {
         if (pending_notification_error_ == nullptr) {
@@ -2352,6 +2360,16 @@ auto TextField::deliverEditNotifications(bool run_commit_hook, std::uint64_t com
             throw;
         }
         endPublicCallback();
+    };
+    const auto emit_edit_public = [this, &emit_public](auto& emitter, auto&&... args) {
+        ++edit_public_delivery_depth_;
+        try {
+            emit_public(emitter, std::forward<decltype(args)>(args)...);
+        } catch (...) {
+            --edit_public_delivery_depth_;
+            throw;
+        }
+        --edit_public_delivery_depth_;
     };
 
     static_cast<void>(run_commit_hook);
@@ -2414,7 +2432,7 @@ auto TextField::deliverEditNotifications(bool run_commit_hook, std::uint64_t com
             const FixValue value_snapshot = notification->value_snapshot;
             notification->value = false;
             try {
-                emit_public(valueChanged, value_snapshot);
+                emit_edit_public(valueChanged, value_snapshot);
             } catch (...) {
                 recordError(error);
             }
@@ -2430,7 +2448,24 @@ auto TextField::deliverEditNotifications(bool run_commit_hook, std::uint64_t com
         if (notification->text) {
             notification->text = false;
             try {
-                emit_public(textChanged);
+                emit_edit_public(textChanged);
+            } catch (...) {
+                recordError(error);
+            }
+        }
+
+        if (shouldHoldEditNotifications()) {
+            return hold();
+        }
+        notification = find_notification(sequence);
+        if (notification != nullptr && notification->accessibility_counted &&
+            !coalescesEditAccessibilityNotifications()) {
+            notification->accessibility_counted = false;
+            if (pending_edit_accessibility_count_ > 0) {
+                --pending_edit_accessibility_count_;
+            }
+            try {
+                emit_edit_public(accessibilityChanged);
             } catch (...) {
                 recordError(error);
             }

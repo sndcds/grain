@@ -186,6 +186,10 @@ class Viewport : public View {
     auto ensureContentRectVisible(const Rectd& rect) -> bool;
 
   protected:
+    [[nodiscard]] auto canRemoveChild(const UIElement* child) const noexcept -> bool override {
+        return child != clip_view_ && child != content_view_;
+    }
+
     void onInteractionCancelled() override;
 
     [[nodiscard]] auto contentViewportSize() const -> Sized;
