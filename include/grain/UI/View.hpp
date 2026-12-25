@@ -28,6 +28,8 @@ class View : public UIElement {
 
     virtual ~View();
 
+    void prepareForDestruction() override;
+
     auto operator=(const View&) -> View& = delete;
     View(View&&) = delete;
     auto operator=(View&&) -> View& = delete;
@@ -47,7 +49,7 @@ class View : public UIElement {
     // Visibility affects drawing and interaction, not layout space.
     void setVisible(bool visible);
 
-    [[nodiscard]] auto visible() const -> bool {
+    [[nodiscard]] auto visible() const -> bool override {
         return visible_;
     }
 
@@ -67,11 +69,20 @@ class View : public UIElement {
 
     void setFocused(bool focused) override;
 
-    virtual void onFocusChanged(bool focused) {}
+    [[nodiscard]] auto focusedElement() noexcept -> UIElement* {
+        return focused_element_;
+    }
+    [[nodiscard]] auto focusedElement() const noexcept -> const UIElement* {
+        return focused_element_;
+    }
+
+    virtual void onFocusChanged(bool focused) {
+        (void)focused;
+    }
 
     //--------------------------------------------------------------------------
 
-    [[nodiscard]] auto bounds() const -> const Rectd& {
+    [[nodiscard]] auto bounds() const -> const Rectd& override {
         return layout_result_.bounds;
     }
 
@@ -101,13 +112,29 @@ class View : public UIElement {
 
         children_.push_back(std::move(child));
 
+        markAccessibilityHierarchyDirty();
         requestLayout();
 
         return result;
     }
 
+    // Removes a direct child after cancelling its subtree's interactions.
+    // The child pointer is invalidated when this function returns.
+    [[nodiscard]] auto removeChild(UIElement* child) -> bool;
+
+    // Removes all direct children after cancelling their subtree interactions.
+    void removeAllChildren();
+
     [[nodiscard]] auto elementCount_() const noexcept -> size_t {
         return children_.size();
+    }
+
+    [[nodiscard]] auto elementAt(size_t index) noexcept -> UIElement* {
+        return index < children_.size() ? children_[index].get() : nullptr;
+    }
+
+    [[nodiscard]] auto elementAt(size_t index) const noexcept -> const UIElement* {
+        return index < children_.size() ? children_[index].get() : nullptr;
     }
 
     virtual void drawChildren(GraphicContext& gc, const Rectd& dirty_rect);
@@ -116,9 +143,10 @@ class View : public UIElement {
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
     virtual void requestRedraw();
-    void requestRedraw(const Rectd& dirty_rect);
+    virtual void requestRedraw(const Rectd& dirty_rect);
 
     // Layout is recomputed once at the next explicit or implicit flush.
+    // Hierarchy accessibility notifications coalesce on the root after that flush.
     void requestLayout();
     void updateLayoutIfNeeded();
 
@@ -130,13 +158,7 @@ class View : public UIElement {
 
     void positionChildren(const Vec2d& position);
 
-    virtual void setStyle(const LayoutViewStyle& style) {
-        if (&style == &style_) {
-            return;
-        }
-        style_ = style;
-        requestLayout();
-    }
+    virtual void setStyle(const LayoutViewStyle& style);
 
     [[nodiscard]] auto style() const -> const LayoutViewStyle& {
         return style_;
@@ -172,7 +194,11 @@ class View : public UIElement {
     Grain::Events::Emitter<> layoutChanged;
 
   protected:
+    void prepareForDestructionFromDestructor() noexcept override;
     virtual void onInteractionCancelled() {}
+
+    [[nodiscard]] virtual auto mapRectToParent(const Rectd& rect) const -> Rectd;
+    [[nodiscard]] virtual auto mapRectFromParent(const Rectd& rect) const -> Rectd;
 
   private:
     class Impl;
@@ -181,6 +207,7 @@ class View : public UIElement {
     bool visible_ = true;
     bool can_get_focus_ = false;
     bool focused_ = false;
+    bool accessibility_hierarchy_dirty_ = false;
 
     template <typename Visitor>
     static auto traverseImpl(UIElement& element, Visitor& visitor, bool reverse) -> bool {
@@ -230,6 +257,8 @@ class View : public UIElement {
     }
 
     void attach();
+    void markAccessibilityHierarchyDirty();
+    void flushAccessibilityHierarchyChange(bool emit_accessibility_change = true);
 
     [[nodiscard]] auto platformView() -> Platform::View*;
 
@@ -259,10 +288,13 @@ class View : public UIElement {
     MouseButton mouse_capture_button_ = MouseButton::None;
 
     LayoutViewStyle style_{};
-    bool layout_dirty_ = false;
+    Window* host_window_ = nullptr;
 
+    friend class LayoutEngine;
+    friend class UIElement;
     friend class Window;
     friend class Popup;
+    friend class PopupInteraction;
     friend class Component;
 };
 

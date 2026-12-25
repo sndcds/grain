@@ -4,25 +4,19 @@
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Geometry/Size.hpp>
 
+#include <cstdint>
+
 namespace Grain {
 
 //------------------------------------------------------------------------------
 //  Popup placement
 //------------------------------------------------------------------------------
 
-enum class PopupPlacement {
-    Below,
-    Above,
-    Left,
-    Right
-};
+enum class PopupPlacement { Below, Above, Left, Right };
 
-enum class PopupAlignment {
-    Start,
-    Center,
-    End
-};
+enum class PopupAlignment { Start, Center, End };
 
+enum class PopupCloseReason : std::uint8_t { Programmatic, Escape, OutsideClick, Activation };
 
 //------------------------------------------------------------------------------
 //  Popup options

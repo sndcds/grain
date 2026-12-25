@@ -1,9 +1,12 @@
 #include <grain/Text/TextDocumentEditor.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
+#include "TextFormattingShared.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 namespace Grain::Text {
@@ -22,56 +25,59 @@ struct ParagraphFormattingUpdate {
     std::vector<FormattedRange> ranges;
 };
 
-[[nodiscard]] auto isToggleField(TextFormatField field) noexcept -> bool {
-    return field == TextFormatField::Bold || field == TextFormatField::Italic ||
-           field == TextFormatField::Underline || field == TextFormatField::Strikethrough ||
-           field == TextFormatField::Foreground || field == TextFormatField::Background;
+void appendFormattingRun(std::vector<FormattedRange>& ranges, GraphemeIndex start,
+                         GraphemeIndex end, const TextFormatting& formatting);
+
+[[nodiscard]] auto graphemeIndexAtByte(const GraphemeText& text, std::size_t byte_offset,
+                                       bool round_up) -> GraphemeIndex {
+    const GraphemeSegmenter segmenter{text.utf8()};
+    const auto count = static_cast<GraphemeIndex>(segmenter.count());
+
+    for (GraphemeIndex index = 0; index <= count; ++index) {
+        const auto boundary = segmenter.byteOffset(index);
+        if (boundary == byte_offset) {
+            return index;
+        }
+        if (boundary > byte_offset) {
+            return round_up ? index : static_cast<GraphemeIndex>(index - 1);
+        }
+    }
+
+    return count;
 }
 
-[[nodiscard]] auto formattingFieldActive(const TextFormatting& formatting, TextFormatField field)
-    -> bool {
-    switch (field) {
-    case TextFormatField::Bold:
-        return formatting.bold;
-    case TextFormatField::Italic:
-        return formatting.italic;
-    case TextFormatField::Underline:
-        return formatting.underline;
-    case TextFormatField::Strikethrough:
-        return formatting.strikethrough;
-    case TextFormatField::Foreground:
-        return formatting.foreground.has_value();
-    case TextFormatField::Background:
-        return formatting.background.has_value();
-    default:
-        throw std::invalid_argument("Unsupported text-format toggle field");
+void applyFormatting(Paragraph& paragraph, GraphemeIndex start, GraphemeIndex end,
+                     const TextFormatting& formatting) {
+    if (start >= end) {
+        return;
     }
-}
 
-void setFormattingField(TextFormatting& formatting, TextFormatField field, bool active,
-                        const TextColor& color) {
-    switch (field) {
-    case TextFormatField::Bold:
-        formatting.bold = active;
-        return;
-    case TextFormatField::Italic:
-        formatting.italic = active;
-        return;
-    case TextFormatField::Underline:
-        formatting.underline = active;
-        return;
-    case TextFormatField::Strikethrough:
-        formatting.strikethrough = active;
-        return;
-    case TextFormatField::Foreground:
-        formatting.foreground = active ? std::optional<TextColor>{color} : std::nullopt;
-        return;
-    case TextFormatField::Background:
-        formatting.background = active ? std::optional<TextColor>{color} : std::nullopt;
-        return;
-    default:
-        throw std::invalid_argument("Unsupported text-format toggle field");
+    const auto runs = paragraph.effectiveFormatting();
+    std::vector<FormattedRange> ranges;
+
+    for (const auto& run : runs) {
+        std::vector<GraphemeIndex> boundaries{run.range.start,
+                                              static_cast<GraphemeIndex>(run.range.end())};
+        if (start > run.range.start && start < run.range.end()) {
+            boundaries.push_back(start);
+        }
+        if (end > run.range.start && end < run.range.end()) {
+            boundaries.push_back(end);
+        }
+        std::sort(boundaries.begin(), boundaries.end());
+
+        for (std::size_t index = 0; index + 1 < boundaries.size(); ++index) {
+            const auto run_start = boundaries[index];
+            const auto run_end = boundaries[index + 1];
+            auto updated = run.formatting;
+            if (run_start >= start && run_end <= end) {
+                applyTextFormatting(updated, formatting, TextFormatField::All);
+            }
+            appendFormattingRun(ranges, run_start, run_end, updated);
+        }
     }
+
+    paragraph.setFormatting(std::move(ranges));
 }
 
 void appendFormattingRun(std::vector<FormattedRange>& ranges, GraphemeIndex start,
@@ -114,7 +120,7 @@ void appendFormattingRun(std::vector<FormattedRange>& ranges, GraphemeIndex star
             auto formatting = run.formatting;
 
             if (start >= target.start && end <= target.end) {
-                setFormattingField(formatting, field, active, color);
+                Detail::setFormattingField(formatting, field, active, color);
             }
 
             appendFormattingRun(ranges, start, end, formatting);
@@ -295,15 +301,31 @@ auto TextDocumentEditor::eraseRange(TextPosition start, TextPosition end) -> Tex
     return result;
 }
 
-auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end, std::string_view text)
-    -> TextPosition {
-    start = normalizePosition(start);
-    end = normalizePosition(end);
-
+auto TextDocumentEditor::orderedPositions(TextPosition start, TextPosition end)
+    -> std::pair<TextPosition, TextPosition> {
     if (start.paragraph > end.paragraph ||
         (start.paragraph == end.paragraph && start.grapheme > end.grapheme)) {
         std::swap(start, end);
     }
+    return {start, end};
+}
+
+auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end, std::string_view text)
+    -> TextPosition {
+    return replaceRangeInternal(start, end, text, nullptr);
+}
+
+auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end, std::string_view text,
+                                      const TextFormatting& formatting) -> TextPosition {
+    return replaceRangeInternal(start, end, text, &formatting);
+}
+
+auto TextDocumentEditor::replaceRangeInternal(TextPosition start, TextPosition end,
+                                              std::string_view text,
+                                              const TextFormatting* formatting) -> TextPosition {
+    start = normalizePosition(start);
+    end = normalizePosition(end);
+    std::tie(start, end) = orderedPositions(start, end);
 
     if (start == end && text.empty()) {
         return start;
@@ -321,8 +343,32 @@ auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end, std:
     while (offset < text.size()) {
         const auto line_break = text.find_first_of("\r\n", offset);
         const auto segment_end = line_break == std::string_view::npos ? text.size() : line_break;
+        const auto segment = text.substr(offset, segment_end - offset);
+        const auto insertion_start = position;
 
-        position = insertText(position, text.substr(offset, segment_end - offset));
+        std::size_t byte_start = 0;
+        if (formatting != nullptr && !segment.empty()) {
+            const auto* paragraph = document_.paragraph(position.paragraph);
+            if (paragraph == nullptr) {
+                throw std::logic_error("Text insertion paragraph disappeared");
+            }
+            byte_start =
+                paragraph->text().byteOffset(static_cast<GraphemeIndex>(position.grapheme));
+        }
+
+        position = insertText(position, segment);
+
+        if (formatting != nullptr && !segment.empty()) {
+            auto* paragraph = document_.paragraph(insertion_start.paragraph);
+            if (paragraph == nullptr) {
+                throw std::logic_error("Formatted insertion paragraph disappeared");
+            }
+
+            const auto formatted_start = graphemeIndexAtByte(paragraph->text(), byte_start, false);
+            const auto formatted_end =
+                graphemeIndexAtByte(paragraph->text(), byte_start + segment.size(), true);
+            applyFormatting(*paragraph, formatted_start, formatted_end, *formatting);
+        }
 
         if (line_break == std::string_view::npos) {
             break;
@@ -339,6 +385,196 @@ auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end, std:
 
     transaction.commit(position);
     return position;
+}
+
+auto TextDocumentEditor::copyRange(TextPosition start, TextPosition end) const -> TextDocument {
+    start = normalizePosition(start);
+    end = normalizePosition(end);
+    std::tie(start, end) = orderedPositions(start, end);
+
+    TextDocument fragment;
+
+    // Preserve source style IDs inside the fragment. Insertion remaps them to
+    // the destination document's style table.
+    for (std::size_t index = 0; index < document_.paragraphStyleCount(); ++index) {
+        const auto* style = document_.paragraphStyle(static_cast<ParagraphStyleId>(index));
+        if (style == nullptr) {
+            throw std::logic_error("Text document style table is inconsistent");
+        }
+
+        if (index == 0) {
+            if (!fragment.setParagraphStyle(0, *style)) {
+                throw std::logic_error("Could not initialize fragment style");
+            }
+        } else if (fragment.addParagraphStyle(*style) != index) {
+            throw std::logic_error("Could not preserve fragment style IDs");
+        }
+    }
+
+    if (start == end) {
+        return fragment;
+    }
+
+    std::vector<Paragraph> copied;
+    copied.reserve(end.paragraph - start.paragraph + 1);
+
+    if (start.paragraph == end.paragraph) {
+        const auto* source = document_.paragraph(start.paragraph);
+        if (source == nullptr) {
+            throw std::out_of_range("Text fragment paragraph is invalid");
+        }
+
+        auto paragraph = *source;
+        paragraph.eraseText(static_cast<GraphemeIndex>(end.grapheme),
+                            static_cast<GraphemeIndex>(paragraph.graphemeCount() - end.grapheme));
+        paragraph.eraseText(0, static_cast<GraphemeIndex>(start.grapheme));
+        paragraph.setLineEndingAfter(LineEnding::None);
+        copied.push_back(std::move(paragraph));
+    } else {
+        const auto* first_source = document_.paragraph(start.paragraph);
+        const auto* last_source = document_.paragraph(end.paragraph);
+        if (first_source == nullptr || last_source == nullptr) {
+            throw std::out_of_range("Text fragment paragraph is invalid");
+        }
+
+        auto first = *first_source;
+        first.eraseText(0, static_cast<GraphemeIndex>(start.grapheme));
+        first.setLineEndingAfter(LineEnding::LF);
+        copied.push_back(std::move(first));
+
+        for (std::size_t index = start.paragraph + 1; index < end.paragraph; ++index) {
+            const auto* source = document_.paragraph(index);
+            if (source == nullptr) {
+                throw std::out_of_range("Text fragment paragraph is invalid");
+            }
+            auto paragraph = *source;
+            paragraph.setLineEndingAfter(LineEnding::LF);
+            copied.push_back(std::move(paragraph));
+        }
+
+        auto last = *last_source;
+        last.eraseText(static_cast<GraphemeIndex>(end.grapheme),
+                       static_cast<GraphemeIndex>(last.graphemeCount() - end.grapheme));
+        last.setLineEndingAfter(LineEnding::None);
+        copied.push_back(std::move(last));
+    }
+
+    fragment.replaceParagraphs(0, 1, copied);
+    return fragment;
+}
+
+auto TextDocumentEditor::replaceRange(TextPosition start, TextPosition end,
+                                      const TextDocument& fragment) -> TextPosition {
+    start = normalizePosition(start);
+    end = normalizePosition(end);
+    std::tie(start, end) = orderedPositions(start, end);
+
+    if (fragment.paragraphCount() == 0) {
+        throw std::invalid_argument("A text fragment requires at least one paragraph");
+    }
+
+    for (const auto& paragraph : fragment.paragraphs()) {
+        if (fragment.paragraphStyle(paragraph.styleId()) == nullptr) {
+            throw std::invalid_argument("A text fragment contains an invalid paragraph style");
+        }
+    }
+
+    const auto& only_paragraph = fragment.paragraphs().front();
+    const bool empty_fragment = fragment.paragraphCount() == 1 && only_paragraph.empty() &&
+                                only_paragraph.formatting().empty() &&
+                                only_paragraph.inlineObjects().empty();
+    if (start == end && empty_fragment) {
+        return start;
+    }
+
+    auto* first_source = document_.paragraph(start.paragraph);
+    auto* last_source = document_.paragraph(end.paragraph);
+    if (first_source == nullptr || last_source == nullptr) {
+        throw std::out_of_range("Text replacement paragraph is invalid");
+    }
+
+    auto prefix = *first_source;
+    prefix.eraseText(static_cast<GraphemeIndex>(start.grapheme),
+                     static_cast<GraphemeIndex>(prefix.graphemeCount() - start.grapheme));
+
+    auto suffix = *last_source;
+    suffix.eraseText(0, static_cast<GraphemeIndex>(end.grapheme));
+
+    auto inserted = fragment.paragraphs();
+    std::vector<ParagraphStyleId> style_map(fragment.paragraphStyleCount(), 0);
+    std::vector<bool> style_mapped(fragment.paragraphStyleCount(), false);
+
+    EditTransaction transaction{*this, start.paragraph, end.paragraph + 1};
+
+    for (auto& paragraph : inserted) {
+        const auto source_style_id = paragraph.styleId();
+        if (!style_mapped[source_style_id]) {
+            const auto* source_style = fragment.paragraphStyle(source_style_id);
+            if (source_style == nullptr) {
+                throw std::invalid_argument("A text fragment contains an invalid paragraph style");
+            }
+
+            ParagraphStyleId destination_style_id = 0;
+            bool found = false;
+            for (std::size_t index = 0; index < document_.paragraphStyleCount(); ++index) {
+                const auto candidate_id = static_cast<ParagraphStyleId>(index);
+                const auto* candidate = document_.paragraphStyle(candidate_id);
+                if (candidate != nullptr && *candidate == *source_style) {
+                    destination_style_id = candidate_id;
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                destination_style_id = document_.addParagraphStyle(*source_style);
+            }
+
+            style_map[source_style_id] = destination_style_id;
+            style_mapped[source_style_id] = true;
+        }
+        paragraph.setStyleId(style_map[source_style_id]);
+    }
+
+    std::vector<Paragraph> replacement;
+    replacement.reserve(inserted.size());
+
+    std::size_t cursor_byte = 0;
+    std::size_t result_paragraph = start.paragraph;
+
+    if (inserted.size() == 1) {
+        auto paragraph = std::move(prefix);
+        paragraph.appendParagraph(inserted.front());
+        cursor_byte = paragraph.text().utf8().size();
+        paragraph.appendParagraph(suffix);
+        replacement.push_back(std::move(paragraph));
+    } else {
+        auto first = std::move(prefix);
+        first.appendParagraph(inserted.front());
+        replacement.push_back(std::move(first));
+
+        for (std::size_t index = 1; index + 1 < inserted.size(); ++index) {
+            replacement.push_back(std::move(inserted[index]));
+        }
+
+        auto last = std::move(inserted.back());
+        cursor_byte = last.text().utf8().size();
+        last.appendParagraph(suffix);
+        result_paragraph = start.paragraph + replacement.size();
+        replacement.push_back(std::move(last));
+    }
+
+    document_.replaceParagraphs(start.paragraph, end.paragraph - start.paragraph + 1, replacement);
+
+    const auto* result = document_.paragraph(result_paragraph);
+    if (result == nullptr) {
+        throw std::logic_error("Rich replacement result paragraph is invalid");
+    }
+
+    const TextPosition cursor{result_paragraph, static_cast<std::size_t>(graphemeIndexAtByte(
+                                                    result->text(), cursor_byte, true))};
+    transaction.commit(cursor);
+    return cursor;
 }
 
 auto TextDocumentEditor::replaceRangeWithParagraphBreak(TextPosition start, TextPosition end)
@@ -401,16 +637,7 @@ auto TextDocumentEditor::joinParagraphs(std::size_t first_paragraph) -> TextPosi
 
 auto TextDocumentEditor::toggleFormatting(TextPosition start, TextPosition end,
                                           TextFormatField field, TextColor color) -> bool {
-    if (!isToggleField(field)) {
-        throw std::invalid_argument("Text-format toggle requires exactly one supported field");
-    }
-
-    if ((field == TextFormatField::Foreground || field == TextFormatField::Background) &&
-        (!std::isfinite(color.r) || !std::isfinite(color.g) || !std::isfinite(color.b) ||
-         !std::isfinite(color.a) || color.r < 0.0F || color.r > 1.0F || color.g < 0.0F ||
-         color.g > 1.0F || color.b < 0.0F || color.b > 1.0F || color.a < 0.0F || color.a > 1.0F)) {
-        throw std::invalid_argument("Text colors require finite components between zero and one");
-    }
+    Detail::validateToggle(field, color);
 
     start = normalizePosition(start);
     end = normalizePosition(end);
@@ -482,7 +709,8 @@ auto TextDocumentEditor::toggleFormatting(TextPosition start, TextPosition end,
                 const auto overlap_end = static_cast<GraphemeIndex>(
                     std::min<std::uint64_t>(run.range.end(), target.end));
 
-                if (overlap_start < overlap_end && !formattingFieldActive(run.formatting, field)) {
+                if (overlap_start < overlap_end &&
+                    !Detail::formattingFieldActive(run.formatting, field)) {
                     all_active = false;
                     break;
                 }

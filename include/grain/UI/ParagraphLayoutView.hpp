@@ -6,6 +6,7 @@
 #include <grain/UI/TextEditorState.hpp>
 #include <grain/UI/View.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -13,20 +14,37 @@
 
 namespace Grain {
 
+enum class ParagraphContentSizeMode : uint8_t {
+    // Layout every pending paragraph before returning an accurate height.
+    Accurate,
+
+    // Do not layout paragraphs. Pending heights remain estimates and can change
+    // when drawing, hit-testing, or cursor navigation lays them out.
+    Lazy,
+};
+
 class ParagraphLayoutView : public View {
   public:
     ParagraphLayoutView();
+
+    [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
+    [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
 
     void setDocument(Text::TextDocument& document);
 
     void setLayoutWidth(double width);
 
+    // Accurate is the compatibility default. Lazy is intended for virtualized
+    // display only; callers must refresh the viewport when layout changes.
     [[nodiscard]] auto contentSize() const -> Sized;
+    [[nodiscard]] auto contentSize(ParagraphContentSizeMode mode) const -> Sized;
 
     void setLayoutChangedCallback(std::function<void()> callback) {
         layout_changed_callback_ = std::move(callback);
     }
 
+    // Called after accurate sizing or drawing changes laid-out paragraph heights.
+    // Lazy estimation alone does not emit this notification.
     void setContentSizeChangedCallback(std::function<void()> callback);
 
     void drawContent(GraphicContext& gc, const Rectd& dirty_rect) override;
@@ -53,6 +71,7 @@ class ParagraphLayoutView : public View {
                                       TextEditorState::CursorAffinity::Downstream) const -> Rectd;
 
     void setSelection(Text::TextSelection selection);
+    void setCursorVisible(bool visible);
 
     [[nodiscard]] auto positionAtVisualLineBoundary(Text::TextPosition position, bool end)
         -> Text::TextPosition;
@@ -65,6 +84,7 @@ class ParagraphLayoutView : public View {
     TextEditorState::CursorAffinity cursor_affinity_ = TextEditorState::CursorAffinity::Downstream;
 
     std::optional<Text::TextSelection> selection_;
+    bool cursor_visible_ = false;
 
     std::function<void()> layout_changed_callback_;
 
@@ -72,9 +92,12 @@ class ParagraphLayoutView : public View {
 
     std::unique_ptr<Text::TextDocumentLayout> layout_;
 
+    mutable AccessibilityTextCache accessibility_text_cache_;
+
     std::vector<Text::LaidOutParagraph> visible_paragraphs_;
 
     void rebuildLayout();
+    void notifyContentSizeChanged(std::uint64_t previous_revision) const;
 };
 
 } // namespace Grain

@@ -8,6 +8,9 @@
 
 #include "LayoutStyle.hpp"
 
+#include <cstdint>
+#include <memory>
+
 namespace Grain {
 
 class View;
@@ -20,11 +23,8 @@ class Component : public UIElement {
     ~Component() override = default;
 
     Component(const Component&) = delete;
-
     auto operator=(const Component&) -> Component& = delete;
-
     Component(Component&&) = delete;
-
     auto operator=(Component&&) -> Component& = delete;
 
     [[nodiscard]] auto asComponent() noexcept -> Component* override {
@@ -35,14 +35,20 @@ class Component : public UIElement {
         return this;
     }
 
-    [[nodiscard]] auto bounds() const -> const Rectd& {
+    [[nodiscard]] auto bounds() const -> const Rectd& override {
         return layout_result_.bounds;
+    }
+
+    [[nodiscard]] auto preferredSize() const -> const Sized& {
+        return layout_result_.preferred_size;
     }
 
     [[nodiscard]] virtual auto contains(const Vec2d& pos) const -> bool;
 
     [[nodiscard]] auto enabled() const -> bool;
     virtual void setEnabled(bool enabled);
+
+    [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
 
     [[nodiscard]] auto hovered() const -> bool {
         return hovered_;
@@ -54,7 +60,9 @@ class Component : public UIElement {
     }
     void setCanGetFocus(bool can_get_focus);
 
-    virtual void onFocusChanged(bool focused) {}
+    virtual void onFocusChanged(bool focused) {
+        (void)focused;
+    }
 
     [[nodiscard]] auto focused() const -> bool override {
         return focused_;
@@ -68,12 +76,12 @@ class Component : public UIElement {
 
     void setPressed(bool pressed);
 
-    [[nodiscard]] auto visible() const -> bool {
+    [[nodiscard]] auto visible() const -> bool override {
         return visible_;
     }
 
     // Visibility affects drawing and interaction, not layout space.
-    void setVisible(bool visible);
+    virtual void setVisible(bool visible);
 
     [[nodiscard]] auto editable() const -> bool {
         return editable_;
@@ -87,8 +95,6 @@ class Component : public UIElement {
 
     virtual void setNumberMode(bool number_mode);
 
-    // virtual void draw(GraphicContext& gc) = 0;
-
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
     void layoutSizing() override;
@@ -96,17 +102,20 @@ class Component : public UIElement {
     void layoutGrow() override;
     auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
-    void setStyle(const LayoutComponentStyle& style) {
-        if (&style == &style_) {
-            return;
-        }
-        style_ = style;
-        invalidateLayout();
-    }
+    // Layout-affecting changes invalidate layout. Visual-only and focus changes
+    // request redraw without a layout pass. Fonts are shared through FontCache.
+    void setStyle(const LayoutComponentStyle& style);
+    void setFontStyle(const FontStyle& font_style);
 
     [[nodiscard]] auto style() const -> const LayoutComponentStyle& {
         return style_;
     }
+
+    [[nodiscard]] auto fontStyle() const noexcept -> const FontStyle& {
+        return style_.visual.font;
+    }
+
+    [[nodiscard]] auto font() const -> const std::shared_ptr<const Font>&;
 
     auto element() const -> LayoutElementStyle override {
         return style_.element;
@@ -118,18 +127,28 @@ class Component : public UIElement {
     }
 
     Grain::Events::Emitter<bool> enabledChanged;
+    Grain::Events::Emitter<bool> editableChanged;
+    Grain::Events::Emitter<bool> numberModeChanged;
 
   protected:
+    virtual void markMutationCommitted() noexcept {}
+    [[nodiscard]] virtual auto mutationGeneration() const noexcept -> std::uint64_t {
+        return 0;
+    }
+
     void invalidate();
     void invalidateLayout();
     void cancelInteraction();
     virtual void onInteractionCancelled();
 
+    [[nodiscard]] virtual auto visualStyleAffectsLayout(const LayoutComponentStyle& previous,
+                                                        const LayoutComponentStyle& next) const
+        -> bool;
+    virtual void onStyleChanged(const LayoutComponentStyle& previous);
+
     friend class View;
 
     LayoutComponentStyle style_{};
-
-    Component* receiver_component_ = nullptr;
 
     // Interactive components join the Tab chain unless they explicitly opt out.
     bool can_get_focus_ = true;
@@ -140,6 +159,9 @@ class Component : public UIElement {
     bool visible_ = true;
     bool editable_ = false;
     bool number_mode_ = false;
+
+  private:
+    mutable std::shared_ptr<const Font> font_;
 };
 
 } // namespace Grain

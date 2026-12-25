@@ -4,6 +4,8 @@
 #include <grain/UI/LayoutEngine.hpp>
 #include <grain/UI/View.hpp>
 
+#include <stdexcept>
+
 using namespace Grain;
 
 namespace {
@@ -52,6 +54,42 @@ class CountingView final : public View {
 
     int sizing_calls = 0;
     int preferred_calls = 0;
+};
+
+class ThrowingComponent final : public Component {
+  public:
+    void layoutSizing() override {
+        ++attempts;
+        if (attempts == 1) {
+            throw std::runtime_error("Expected test exception");
+        }
+        layout_result_.intrinsic_size = {10.0, 10.0};
+    }
+
+    void layoutPreferredSizing() override {
+        Component::layoutPreferredSizing();
+    }
+
+    int attempts = 0;
+};
+
+class SelfInvalidatingComponent final : public Component {
+  public:
+    void layoutSizing() override {
+        ++sizing_calls;
+        layout_result_.intrinsic_size = {10.0, 10.0};
+        if (invalidate_once) {
+            invalidate_once = false;
+            invalidateLayout();
+        }
+    }
+
+    void layoutPreferredSizing() override {
+        Component::layoutPreferredSizing();
+    }
+
+    int sizing_calls = 0;
+    bool invalidate_once = true;
 };
 
 } // namespace
@@ -154,7 +192,9 @@ TEST_CASE("View defers and coalesces layout invalidation", "[LayoutEngine][View]
     root.updateLayoutIfNeeded();
 
     CHECK(first.sizing_calls == 2);
-    CHECK(second.sizing_calls == 2);
+    CHECK(second.sizing_calls == 1);
+    CHECK(first.preferred_calls == 2);
+    CHECK(second.preferred_calls == 1);
     CHECK(root.sizing_calls == 2);
     CHECK(layout_notifications == 2);
     CHECK(first.preferredSize().width == 63.0);
@@ -170,5 +210,81 @@ TEST_CASE("View defers and coalesces layout invalidation", "[LayoutEngine][View]
     root.updateLayoutIfNeeded();
 
     CHECK(root.sizing_calls == 3);
+    CHECK(first.sizing_calls == 2);
+    CHECK(second.sizing_calls == 1);
     CHECK(layout_notifications == 3);
+}
+
+TEST_CASE("Invalidated layout prunes clean subtrees but direct layout stays forced",
+          "[LayoutEngine][Invalidation][Performance]") {
+    CountingView root;
+    auto& dirty_branch = root.addChild<CountingView>();
+    auto& dirty_leaf = dirty_branch.addChild<TestComponent>(Sized{40.0, 20.0});
+    auto& clean_branch = root.addChild<CountingView>();
+    auto& clean_leaf = clean_branch.addChild<TestComponent>(Sized{10.0, 10.0});
+
+    const Rectd bounds{0.0, 0.0, 200.0, 100.0};
+    root.setLayoutBounds(bounds);
+    root.updateLayoutIfNeeded();
+
+    REQUIRE(dirty_leaf.sizing_calls == 1);
+    REQUIRE(clean_leaf.sizing_calls == 1);
+
+    dirty_leaf.setNaturalSize(Sized{60.0, 30.0});
+    root.updateLayoutIfNeeded();
+
+    CHECK(dirty_leaf.sizing_calls == 2);
+    CHECK(dirty_branch.sizing_calls == 2);
+    CHECK(root.sizing_calls == 2);
+    CHECK(clean_leaf.sizing_calls == 1);
+    CHECK(clean_branch.sizing_calls == 1);
+
+    LayoutEngine engine;
+    engine.layout(root, bounds);
+
+    CHECK(dirty_leaf.sizing_calls == 3);
+    CHECK(dirty_branch.sizing_calls == 3);
+    CHECK(root.sizing_calls == 3);
+    CHECK(clean_leaf.sizing_calls == 2);
+    CHECK(clean_branch.sizing_calls == 2);
+
+    engine.layout(root, bounds);
+
+    CHECK(dirty_leaf.sizing_calls == 4);
+    CHECK(dirty_branch.sizing_calls == 4);
+    CHECK(root.sizing_calls == 4);
+    CHECK(clean_leaf.sizing_calls == 3);
+    CHECK(clean_branch.sizing_calls == 3);
+}
+
+TEST_CASE("Failed sizing remains dirty for the next flush", "[LayoutEngine][Invalidation]") {
+    View root;
+    auto& child = root.addChild<ThrowingComponent>();
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
+
+    CHECK_THROWS_AS(root.updateLayoutIfNeeded(), std::runtime_error);
+    CHECK(child.attempts == 1);
+
+    CHECK_NOTHROW(root.updateLayoutIfNeeded());
+    CHECK(child.attempts == 2);
+    CHECK(child.preferredSize() == Sized{10.0, 10.0});
+}
+
+TEST_CASE("Reentrant layout invalidation remains pending for the next flush",
+          "[LayoutEngine][Invalidation]") {
+    CountingView root;
+    auto& child = root.addChild<SelfInvalidatingComponent>();
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
+
+    root.updateLayoutIfNeeded();
+    CHECK(child.sizing_calls == 1);
+    CHECK(root.sizing_calls == 1);
+
+    root.updateLayoutIfNeeded();
+    CHECK(child.sizing_calls == 2);
+    CHECK(root.sizing_calls == 2);
+
+    root.updateLayoutIfNeeded();
+    CHECK(child.sizing_calls == 2);
+    CHECK(root.sizing_calls == 2);
 }

@@ -2,20 +2,19 @@
 
 #include <CoreVideo/CoreVideo.h>
 
-#include <atomic>
 #include <functional>
+#include <memory>
 
 namespace Grain {
 
 class CocoaAnimationDriver {
-public:
-    explicit CocoaAnimationDriver(
-        std::function<void()> tickCallback);
+  public:
+    explicit CocoaAnimationDriver(std::function<void()> tickCallback);
 
     ~CocoaAnimationDriver();
 
     CocoaAnimationDriver(const CocoaAnimationDriver&) = delete;
-    CocoaAnimationDriver& operator = (const CocoaAnimationDriver&) = delete;
+    CocoaAnimationDriver& operator=(const CocoaAnimationDriver&) = delete;
 
     void start();
     void stop();
@@ -26,14 +25,13 @@ public:
     void scheduleTick();
     void runMainThreadTick();
 
-private:
+  private:
+    struct State;
+
+    static void runMainThreadTickForState(const std::shared_ptr<State>& state);
+
     CVDisplayLinkRef display_link_ = nullptr;
-
-    std::function<void()> tick_callback_;
-
-    std::atomic_bool tick_queued_{false};
-
-    bool running_ = false;
+    std::shared_ptr<State> state_;
 };
 
 } // namespace Grain

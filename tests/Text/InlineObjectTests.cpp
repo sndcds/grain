@@ -7,8 +7,10 @@
 #include <grain/Text/TextDocumentLayout.hpp>
 
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace Grain;
@@ -62,6 +64,61 @@ TEST_CASE("Inline objects are atomic layout units", "[InlineObject][ParagraphLay
     CHECK(std::abs(after_object.x - advances[0] - 80.0) < 0.001);
 }
 
+TEST_CASE("ParagraphLayout indexes inline object anchors and ranges",
+          "[InlineObject][ParagraphLayout][Performance]") {
+    auto font = makeFont();
+    auto image = makeImage();
+    Paragraph paragraph{"ABCD"};
+
+    paragraph.addInlineObject(
+        {.position = 3, .width = 10.0, .height = 10.0, .object_id = 3, .image = image});
+    paragraph.addInlineObject({.position = 2, .object_id = 2});
+    paragraph.addInlineObject(
+        {.position = 1, .width = 10.0, .height = 10.0, .object_id = 1, .image = image});
+
+    const ParagraphLayout layout{paragraph, font, 400.0, 0.0, TextAlignment::Left, 0.0, {}, 20.0};
+
+    CHECK_FALSE(layout.hasVisibleInlineObjectAt(0));
+    CHECK(layout.hasVisibleInlineObjectAt(1));
+    CHECK_FALSE(layout.hasVisibleInlineObjectAt(2));
+    CHECK(layout.hasVisibleInlineObjectAt(3));
+    CHECK_FALSE(layout.hasVisibleInlineObjectAt(4));
+
+    const auto [first, last] = layout.inlineObjectIndices(1, 3);
+    REQUIRE(std::distance(first, last) == 2);
+    CHECK(paragraph.inlineObjects()[*first].object_id == 1);
+    CHECK(paragraph.inlineObjects()[*(first + 1)].object_id == 2);
+
+    const auto [empty_first, empty_last] = layout.inlineObjectIndices(2, 2);
+    CHECK(empty_first == empty_last);
+
+    const auto [tail_first, tail_last] = layout.inlineObjectIndices(3, 4);
+    REQUIRE(std::distance(tail_first, tail_last) == 1);
+    CHECK(paragraph.inlineObjects()[*tail_first].object_id == 3);
+}
+
+TEST_CASE("ParagraphLayout inline object ranges preserve unordered source fallback",
+          "[InlineObject][ParagraphLayout][Performance]") {
+    auto font = makeFont();
+    Paragraph paragraph{"ABC"};
+
+    paragraph.addInlineObject({.position = 0, .width = 10.0, .height = 10.0, .object_id = 1});
+    paragraph.addInlineObject({.position = 2, .width = 10.0, .height = 10.0, .object_id = 2});
+
+    auto& objects = paragraph.inlineObjects();
+    REQUIRE(objects.size() == 2);
+    std::swap(objects[0], objects[1]);
+
+    const ParagraphLayout layout{paragraph, font, 400.0, 0.0, TextAlignment::Left, 0.0, {}, 20.0};
+    const auto [first, last] = layout.inlineObjectIndices(0, 1);
+
+    REQUIRE(std::distance(first, last) == 2);
+    CHECK(paragraph.inlineObjects()[*first].object_id == 2);
+    CHECK(paragraph.inlineObjects()[*(first + 1)].object_id == 1);
+    CHECK(layout.hasVisibleInlineObjectAt(0));
+    CHECK(layout.hasVisibleInlineObjectAt(2));
+}
+
 TEST_CASE("Inline object height expands continuous document layout",
           "[InlineObject][TextDocumentLayout]") {
     TextDocument document;
@@ -81,6 +138,57 @@ TEST_CASE("Inline object height expands continuous document layout",
     REQUIRE(layout.paragraphLayout(0) != nullptr);
     CHECK(layout.paragraphHeight(0) == 65.0);
     CHECK(layout.totalHeight() == 65.0);
+}
+
+TEST_CASE("Inline object layouts remain valid when paragraphs move",
+          "[InlineObject][TextDocumentLayout][Identity]") {
+    TextDocument document;
+
+    ParagraphStyle style;
+    style.font_family = "Helvetica";
+    style.font_size = 20.0;
+    style.line_height = 20.0;
+    document.setParagraphStyle(0, style);
+    document.assign("A\nB");
+
+    auto image = makeImage();
+    document.paragraph(1)->addInlineObject({.position = 0,
+                                            .width = 80.0,
+                                            .height = 60.0,
+                                            .baseline_offset = 5.0,
+                                            .object_id = 42,
+                                            .image = image});
+
+    TextDocumentLayout layout{document, 18.0};
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+    const auto* moved_layout = layout.paragraphLayout(1);
+    REQUIRE(moved_layout != nullptr);
+    REQUIRE(layout.paragraphHeight(1) == 65.0);
+
+    REQUIRE(document.insertParagraph(0, "X"));
+
+    CHECK(layout.paragraphHeight(2) == 65.0);
+    REQUIRE(layout.paragraphLayout(2) == moved_layout);
+
+    const auto& const_document = document;
+    const auto& objects = const_document.paragraph(2)->inlineObjects();
+    REQUIRE(objects.size() == 1);
+
+    const auto [first, last] = moved_layout->inlineObjectIndices(0, 1);
+    REQUIRE(std::distance(first, last) == 1);
+    CHECK(objects[*first].object_id == 42);
+    CHECK(objects[*first].image == image);
+
+    REQUIRE(document.eraseParagraph(0));
+    CHECK(layout.paragraphHeight(1) == 65.0);
+    REQUIRE(layout.paragraphLayout(1) == moved_layout);
+
+    const auto& restored_objects = const_document.paragraph(1)->inlineObjects();
+    REQUIRE(restored_objects.size() == 1);
+    const auto [restored_first, restored_last] = moved_layout->inlineObjectIndices(0, 1);
+    REQUIRE(std::distance(restored_first, restored_last) == 1);
+    CHECK(restored_objects[*restored_first].object_id == 42);
+    CHECK(restored_objects[*restored_first].image == image);
 }
 
 TEST_CASE("Inline object images are shared by document copies", "[InlineObject]") {

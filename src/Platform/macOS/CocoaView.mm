@@ -3,18 +3,31 @@
 #include "CocoaView.hpp"
 #include "GrainRootView.hpp"
 
+#include <cstdlib>
+
 namespace Grain::Platform {
 
 class CocoaView::Impl {
-public:
+  public:
+    ~Impl() {
+        if (native_view_ != nil) {
+            if (!Grain::Platform::isMainThread()) {
+                std::abort();
+            }
+            Grain::detachGrainRootView(native_view_);
+            [native_view_ release];
+            native_view_ = nil;
+        }
+    }
+
     NSView* native_view_ = nil;
     EventHandler event_handler_;
 };
 
-
-CocoaView::CocoaView(Grain::View* view)
-    : impl_(std::make_unique<Impl>())
-{
+CocoaView::CocoaView(Grain::View* view) : impl_(std::make_unique<Impl>()) {
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
+    }
     if (view == nullptr) {
         return;
     }
@@ -22,9 +35,19 @@ CocoaView::CocoaView(Grain::View* view)
     impl_->native_view_ = Grain::createGrainRootView(view);
 }
 
-
 CocoaView::~CocoaView() = default;
 
+void CocoaView::detach() {
+    if (impl_ == nullptr) {
+        return;
+    }
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
+    }
+
+    impl_->event_handler_ = {};
+    Grain::detachGrainRootView(impl_->native_view_);
+}
 
 void CocoaView::requestRedraw() {
 
@@ -35,23 +58,16 @@ void CocoaView::requestRedraw() {
     [impl_->native_view_ setNeedsDisplay:YES];
 }
 
-
 void CocoaView::requestRedraw(const Rectd& dirty_rect) {
 
     if (impl_ == nullptr || impl_->native_view_ == nil) {
         return;
     }
 
-    const NSRect rect = NSMakeRect(
-        dirty_rect.x,
-        dirty_rect.y,
-        dirty_rect.width,
-        dirty_rect.height
-    );
+    const NSRect rect = NSMakeRect(dirty_rect.x, dirty_rect.y, dirty_rect.width, dirty_rect.height);
 
     [impl_->native_view_ setNeedsDisplayInRect:rect];
 }
-
 
 auto CocoaView::nativeView() -> void* {
     if (impl_ == nullptr) {
@@ -60,7 +76,6 @@ auto CocoaView::nativeView() -> void* {
 
     return static_cast<void*>(impl_->native_view_);
 }
-
 
 auto CocoaView::mousePos() const -> Vec2d {
     if (impl_ == nullptr || impl_->native_view_ == nil) {
@@ -81,11 +96,9 @@ auto CocoaView::mousePos() const -> Vec2d {
     return {viewPoint.x, viewPoint.y};
 }
 
-
 auto createView(Grain::View* grainView) -> std::unique_ptr<View> {
     return std::make_unique<CocoaView>(grainView);
 }
-
 
 void CocoaView::setEventHandler(EventHandler handler) {
     if (impl_ == nullptr) {
@@ -94,10 +107,7 @@ void CocoaView::setEventHandler(EventHandler handler) {
 
     impl_->event_handler_ = std::move(handler);
 
-    Grain::setGrainRootViewEventHandler(
-        impl_->native_view_,
-        impl_->event_handler_
-    );
+    Grain::setGrainRootViewEventHandler(impl_->native_view_, impl_->event_handler_);
 }
 
 } // namespace Grain::Platform

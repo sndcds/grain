@@ -12,10 +12,7 @@ using namespace Grain::Text;
 
 namespace {
 
-void configureDefaultStyle(
-    TextDocument& document,
-    double line_height = 24.0
-) {
+void configureDefaultStyle(TextDocument& document, double line_height = 24.0) {
     ParagraphStyle style;
 
     style.font_family = "Helvetica";
@@ -29,19 +26,14 @@ void configureDefaultStyle(
 
 } // namespace
 
-TEST_CASE("TextDocumentLayout initializes estimated paragraph heights",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout initializes estimated paragraph heights", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.assign("First\nSecond\nThird");
 
-    const TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    const TextDocumentLayout layout{document, 400.0, 18.0};
 
     CHECK(layout.width() == 400.0);
     CHECK(layout.paragraphCount() == 3);
@@ -57,19 +49,14 @@ TEST_CASE("TextDocumentLayout initializes estimated paragraph heights",
     CHECK(layout.totalHeight() == 54.0);
 }
 
-TEST_CASE("TextDocumentLayout computes paragraph height lazily",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout computes paragraph height lazily", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.paragraph(0)->setText("Hello Grain");
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     // Initially, the estimated height is used.
     CHECK(layout.paragraphHeight(0) == 18.0);
@@ -84,45 +71,33 @@ TEST_CASE("TextDocumentLayout computes paragraph height lazily",
     CHECK(layout.totalHeight() == 32.0);
 }
 
-TEST_CASE("TextDocumentLayout accounts for wrapped lines",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout accounts for wrapped lines", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.paragraph(0)->setText("WWWWWW");
 
-    TextDocumentLayout layout{
-        document,
-        25.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 25.0, 18.0};
 
     const auto* paragraph_layout = layout.paragraphLayout(0);
 
     REQUIRE(paragraph_layout != nullptr);
     REQUIRE(paragraph_layout->lines().size() > 1);
 
-    const auto expected_height =
-        static_cast<double>(paragraph_layout->lines().size()) * 24.0
-        + 8.0;
+    const auto expected_height = static_cast<double>(paragraph_layout->lines().size()) * 24.0 + 8.0;
 
     CHECK(layout.paragraphHeight(0) == expected_height);
 }
 
-TEST_CASE("TextDocumentLayout invalidates a changed paragraph",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout invalidates a changed paragraph", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.paragraph(0)->setText("Hello Grain");
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     REQUIRE(layout.paragraphLayout(0) != nullptr);
     REQUIRE(layout.paragraphHeight(0) == 32.0);
@@ -140,19 +115,14 @@ TEST_CASE("TextDocumentLayout invalidates a changed paragraph",
     CHECK(layout.paragraphHeight(0) == 32.0);
 }
 
-TEST_CASE("TextDocumentLayout invalidates layouts after style changes",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout invalidates layouts after style changes", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.assign("First\nSecond");
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     REQUIRE(layout.paragraphLayout(0) != nullptr);
     REQUIRE(layout.paragraphLayout(1) != nullptr);
@@ -176,7 +146,7 @@ TEST_CASE("TextDocumentLayout invalidates layouts after style changes",
     CHECK(layout.paragraphHeight(1) == 48.0);
 }
 
-TEST_CASE("TextDocumentLayout invalidates layouts after structural changes",
+TEST_CASE("TextDocumentLayout reuses unchanged layouts after structural changes",
           "[TextDocumentLayout]") {
 
     TextDocument document;
@@ -184,11 +154,7 @@ TEST_CASE("TextDocumentLayout invalidates layouts after structural changes",
 
     document.assign("First\nSecond");
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     REQUIRE(layout.paragraphLayout(0) != nullptr);
     REQUIRE(layout.paragraphLayout(1) != nullptr);
@@ -199,31 +165,81 @@ TEST_CASE("TextDocumentLayout invalidates layouts after structural changes",
 
     CHECK(layout.paragraphCount() == 3);
 
-    // Structural changes invalidate every cached layout.
-    CHECK(layout.paragraphHeight(0) == 18.0);
+    // The unchanged prefix and moved suffix retain their accurate layouts.
+    // Only the inserted paragraph returns to its estimated height.
+    CHECK(layout.paragraphHeight(0) == 32.0);
     CHECK(layout.paragraphHeight(1) == 18.0);
-    CHECK(layout.paragraphHeight(2) == 18.0);
+    CHECK(layout.paragraphHeight(2) == 32.0);
 
-    CHECK(layout.totalHeight() == 54.0);
+    CHECK(layout.totalHeight() == 82.0);
 
     REQUIRE(layout.paragraphLayout(1) != nullptr);
 
     CHECK(layout.paragraphHeight(1) == 32.0);
+    CHECK(layout.totalHeight() == 96.0);
 }
 
-TEST_CASE("TextDocumentLayout finds paragraphs by Y position",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout reuses layouts through capacity-preserving edits",
+          "[TextDocumentLayout][Identity]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond\nThird\nFourth");
+
+    // Erasing does not reduce vector capacity. The following insertion and
+    // erasure therefore exercise move assignment rather than reallocation.
+    REQUIRE(document.eraseParagraph(3));
+    REQUIRE(document.eraseParagraph(2));
+
+    TextDocumentLayout layout{document, 400.0, 18.0};
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+    const auto* second_layout = layout.paragraphLayout(1);
+    REQUIRE(second_layout != nullptr);
+
+    REQUIRE(document.insertParagraph(1, "Inserted"));
+    CHECK(layout.paragraphHeight(0) == 32.0);
+    CHECK(layout.paragraphHeight(1) == 18.0);
+    CHECK(layout.paragraphHeight(2) == 32.0);
+    REQUIRE(layout.paragraphLayout(2) == second_layout);
+
+    REQUIRE(document.eraseParagraph(1));
+    CHECK(layout.paragraphHeight(0) == 32.0);
+    CHECK(layout.paragraphHeight(1) == 32.0);
+    REQUIRE(layout.paragraphLayout(1) == second_layout);
+}
+
+TEST_CASE("TextDocumentLayout detects replacement with identical text and revision",
+          "[TextDocumentLayout][Identity]") {
+    TextDocument document;
+    configureDefaultStyle(document);
+    document.assign("First\nSecond");
+
+    TextDocumentLayout layout{document, 400.0, 18.0};
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+    REQUIRE(layout.paragraphLayout(1) != nullptr);
+
+    const auto original_id = document.paragraph(0)->instanceId();
+    const auto original_revision = document.paragraph(0)->revision();
+    Paragraph replacement{*document.paragraph(0)};
+    *document.paragraph(0) = replacement;
+
+    REQUIRE(document.paragraph(0)->instanceId() != original_id);
+    REQUIRE(document.paragraph(0)->revision() == original_revision);
+
+    CHECK(layout.paragraphHeight(0) == 18.0);
+    CHECK(layout.paragraphHeight(1) == 32.0);
+
+    REQUIRE(layout.paragraphLayout(0) != nullptr);
+    CHECK(layout.paragraphHeight(0) == 32.0);
+}
+
+TEST_CASE("TextDocumentLayout finds paragraphs by Y position", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     document.assign("First\nSecond\nThird");
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        20.0
-    };
+    TextDocumentLayout layout{document, 400.0, 20.0};
 
     CHECK(layout.paragraphAt(0.0) == 0);
     CHECK(layout.paragraphAt(19.9) == 0);
@@ -236,17 +252,12 @@ TEST_CASE("TextDocumentLayout finds paragraphs by Y position",
     CHECK_FALSE(layout.paragraphAt(60.0).has_value());
 }
 
-TEST_CASE("TextDocumentLayout handles empty paragraphs",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout handles empty paragraphs", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     const auto* paragraph_layout = layout.paragraphLayout(0);
 
@@ -263,63 +274,42 @@ TEST_CASE("TextDocumentLayout returns nullptr for invalid paragraph indices",
     TextDocument document;
     configureDefaultStyle(document);
 
-    TextDocumentLayout layout{
-        document,
-        400.0,
-        18.0
-    };
+    TextDocumentLayout layout{document, 400.0, 18.0};
 
     CHECK(layout.paragraphLayout(0) != nullptr);
     CHECK(layout.paragraphLayout(1) == nullptr);
 }
 
-TEST_CASE("TextDocumentLayout rejects invalid dimensions",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout rejects invalid dimensions", "[TextDocumentLayout]") {
 
     TextDocument document;
     configureDefaultStyle(document);
 
     SECTION("zero width") {
-        CHECK_THROWS_AS(
-            (TextDocumentLayout{document, 0.0, 18.0}),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((TextDocumentLayout{document, 0.0, 18.0}), std::invalid_argument);
     }
 
     SECTION("negative width") {
-        CHECK_THROWS_AS(
-            (TextDocumentLayout{document, -100.0, 18.0}),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((TextDocumentLayout{document, -100.0, 18.0}), std::invalid_argument);
     }
 
     SECTION("zero estimated height is allowed") {
-        CHECK_NOTHROW(
-            (TextDocumentLayout{document, 400.0, 0.0})
-        );
+        CHECK_NOTHROW((TextDocumentLayout{document, 400.0, 0.0}));
     }
 
     SECTION("negative estimated height") {
-        CHECK_THROWS_AS(
-            (TextDocumentLayout{document, 400.0, -1.0}),
-            std::invalid_argument
-        );
+        CHECK_THROWS_AS((TextDocumentLayout{document, 400.0, -1.0}), std::invalid_argument);
     }
 }
 
-TEST_CASE("TextDocumentLayout lays out visible paragraphs",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout lays out visible paragraphs", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond\nThird\nFourth\nFifth");
 
     TextDocumentLayout layout{document, 400.0, 20.0};
 
-    const auto range = layout.layoutVisibleParagraphs(
-        20.0,
-        40.0,
-        0.0
-    );
+    const auto range = layout.layoutVisibleParagraphs(20.0, 40.0, 0.0);
 
     CHECK(range.first == 1);
     CHECK(range.last == 3);
@@ -331,19 +321,14 @@ TEST_CASE("TextDocumentLayout lays out visible paragraphs",
     CHECK(layout.paragraphHeight(4) == 20.0);
 }
 
-TEST_CASE("TextDocumentLayout includes overscan paragraphs",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout includes overscan paragraphs", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond\nThird\nFourth\nFifth");
 
     TextDocumentLayout layout{document, 400.0, 20.0};
 
-    const auto range = layout.layoutVisibleParagraphs(
-        40.0,
-        20.0,
-        20.0
-    );
+    const auto range = layout.layoutVisibleParagraphs(40.0, 20.0, 20.0);
 
     CHECK(range.first == 1);
     CHECK(range.last == 3);
@@ -355,24 +340,19 @@ TEST_CASE("TextDocumentLayout includes overscan paragraphs",
     CHECK(layout.paragraphHeight(4) == 20.0);
 }
 
-TEST_CASE("TextDocumentLayout handles viewport outside document",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout handles viewport outside document", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond");
 
     TextDocumentLayout layout{document, 400.0, 20.0};
 
-    const auto range = layout.layoutVisibleParagraphs(
-        1000.0,
-        400.0
-    );
+    const auto range = layout.layoutVisibleParagraphs(1000.0, 400.0);
 
     CHECK(range.empty());
 }
 
-TEST_CASE("TextDocumentLayout returns paragraph bounds",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout returns paragraph bounds", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond\nThird");
@@ -394,8 +374,7 @@ TEST_CASE("TextDocumentLayout returns paragraph bounds",
     CHECK(layout.paragraphBottom(1) == 52.0);
 }
 
-TEST_CASE("TextDocumentLayout returns paragraph geometry",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout returns paragraph geometry", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond\nThird");
@@ -423,8 +402,7 @@ TEST_CASE("TextDocumentLayout returns paragraph geometry",
     CHECK(second.height == 20.0);
 }
 
-TEST_CASE("TextDocumentLayout returns laid out paragraph",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout returns laid out paragraph", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond");
@@ -446,8 +424,7 @@ TEST_CASE("TextDocumentLayout returns laid out paragraph",
     CHECK(second.height == 20.0);
 }
 
-TEST_CASE("TextDocumentLayout returns visible laid out paragraphs",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout returns visible laid out paragraphs", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond\nThird\nFourth\nFifth");
@@ -456,12 +433,7 @@ TEST_CASE("TextDocumentLayout returns visible laid out paragraphs",
 
     std::vector<LaidOutParagraph> paragraphs;
 
-    layout.laidOutParagraphs(
-        40.0,
-        20.0,
-        paragraphs,
-        20.0
-    );
+    layout.laidOutParagraphs(40.0, 20.0, paragraphs, 20.0);
 
     REQUIRE(paragraphs.size() == 2);
 
@@ -475,8 +447,7 @@ TEST_CASE("TextDocumentLayout returns visible laid out paragraphs",
     CHECK(paragraphs[1].geometry.height == 32.0);
 }
 
-TEST_CASE("TextDocumentLayout tracks layout revisions",
-          "[TextDocumentLayout]") {
+TEST_CASE("TextDocumentLayout tracks layout revisions", "[TextDocumentLayout]") {
     TextDocument document;
     configureDefaultStyle(document);
     document.assign("First\nSecond");
@@ -516,11 +487,7 @@ TEST_CASE("TextDocumentLayout includes the final paragraph at document end",
 
     // A viewport ending exactly at the document's bottom edge
     // must still include the final paragraph.
-    const auto range = layout.layoutVisibleParagraphs(
-        total_height - 32.0,
-        32.0,
-        0.0
-    );
+    const auto range = layout.layoutVisibleParagraphs(total_height - 32.0, 32.0, 0.0);
 
     CHECK(range.first == 2);
     CHECK(range.last == 3);

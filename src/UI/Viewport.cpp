@@ -12,6 +12,10 @@ class ViewportContentView : public View {
   public:
     explicit ViewportContentView(Viewport* viewport) : viewport_(viewport) {}
 
+    auto accessibilityRole() const -> AccessibilityRole override {
+        return AccessibilityRole::Ignored;
+    }
+
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override {
 
         const double zoom = viewport_->zoom();
@@ -21,15 +25,7 @@ class ViewportContentView : public View {
         }
 
         const Rectd& viewport_bounds = viewport_->bounds();
-        const Rectd& content_bounds = bounds();
-
-        // Convert the screen-space dirty rectangle into logical
-        // content coordinates.
-        const Rectd logical_dirty{viewport_bounds.x + (dirty_rect.x - viewport_bounds.x) / zoom,
-
-                                  viewport_bounds.y + (dirty_rect.y - viewport_bounds.y) / zoom,
-
-                                  dirty_rect.width / zoom, dirty_rect.height / zoom};
+        const Rectd logical_dirty = mapRectFromParent(dirty_rect);
 
         gc.save();
 
@@ -44,12 +40,39 @@ class ViewportContentView : public View {
         gc.restore();
     }
 
+  protected:
+    auto mapRectToParent(const Rectd& rect) const -> Rectd override {
+        const double zoom = viewport_->zoom();
+        if (!std::isfinite(zoom) || zoom <= 0.0) {
+            return rect;
+        }
+
+        const auto& origin = viewport_->bounds();
+        return {origin.x + (rect.x - origin.x) * zoom, origin.y + (rect.y - origin.y) * zoom,
+                rect.width * zoom, rect.height * zoom};
+    }
+
+    auto mapRectFromParent(const Rectd& rect) const -> Rectd override {
+        const double zoom = viewport_->zoom();
+        if (!std::isfinite(zoom) || zoom <= 0.0) {
+            return rect;
+        }
+
+        const auto& origin = viewport_->bounds();
+        return {origin.x + (rect.x - origin.x) / zoom, origin.y + (rect.y - origin.y) / zoom,
+                rect.width / zoom, rect.height / zoom};
+    }
+
   private:
     Viewport* viewport_;
 };
 
 class ViewportClipView : public View {
   public:
+    auto accessibilityRole() const -> AccessibilityRole override {
+        return AccessibilityRole::Ignored;
+    }
+
     void setContentView(View* view) {
         content_view_ = view;
     }
@@ -85,6 +108,69 @@ Viewport::Viewport() {
     clip.setContentView(content_view_);
 }
 
+auto Viewport::accessibilityRole() const -> AccessibilityRole {
+    return AccessibilityRole::ScrollArea;
+}
+
+auto Viewport::accessibilityInfo() const -> AccessibilityInfo {
+    auto info = View::accessibilityInfo();
+    const Vec2d maximum = maximumScrollPosition();
+    info.scroll_value = AccessibilityScrollValue{scroll_position_.x, scroll_position_.y, maximum.x,
+                                                 maximum.y, scroll_step_};
+
+    if (scroll_position_.x > 0.0) {
+        info.actions |= AccessibilityAction::ScrollLeft;
+    }
+    if (scroll_position_.x < maximum.x) {
+        info.actions |= AccessibilityAction::ScrollRight;
+    }
+    if (scroll_position_.y > 0.0) {
+        info.actions |= AccessibilityAction::ScrollUp;
+    }
+    if (scroll_position_.y < maximum.y) {
+        info.actions |= AccessibilityAction::ScrollDown;
+    }
+    return info;
+}
+
+auto Viewport::performAccessibilityAction(AccessibilityAction action) -> bool {
+    const Vec2d maximum = maximumScrollPosition();
+    Vec2d offset{};
+
+    switch (action) {
+    case AccessibilityAction::ScrollLeft:
+        if (scroll_position_.x <= 0.0) {
+            return false;
+        }
+        offset.x = -scroll_step_;
+        break;
+    case AccessibilityAction::ScrollRight:
+        if (scroll_position_.x >= maximum.x) {
+            return false;
+        }
+        offset.x = scroll_step_;
+        break;
+    case AccessibilityAction::ScrollUp:
+        if (scroll_position_.y <= 0.0) {
+            return false;
+        }
+        offset.y = -scroll_step_;
+        break;
+    case AccessibilityAction::ScrollDown:
+        if (scroll_position_.y >= maximum.y) {
+            return false;
+        }
+        offset.y = scroll_step_;
+        break;
+    default:
+        return false;
+    }
+
+    const Vec2d previous_position = scroll_position_;
+    scrollBy(offset);
+    return !(previous_position == scroll_position_);
+}
+
 //------------------------------------------------------------------------------
 //  Content
 //------------------------------------------------------------------------------
@@ -95,6 +181,7 @@ void Viewport::setContentSize(const Sized& size) {
 
     updateGeometry();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::clearContentSize() {
@@ -103,6 +190,7 @@ void Viewport::clearContentSize() {
 
     updateGeometry();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 //------------------------------------------------------------------------------
@@ -130,6 +218,7 @@ void Viewport::setScrollPosition(const Vec2d& position) {
 
     updateContentPosition();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::setScrollPosition(double x, double y) {
@@ -147,6 +236,7 @@ void Viewport::setIntegerScrollPositionEnabled(bool enabled) {
     updateScrollPosition();
     updateContentPosition();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::scrollBy(const Vec2d& offset) {
@@ -174,8 +264,13 @@ auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
     const double logical_width = viewport_size.width / zoom_;
     const double logical_height = viewport_size.height / zoom_;
 
-    return {std::max(0.0, content_size_.width - logical_width),
-            std::max(0.0, content_size_.height - logical_height)};
+    Vec2d maximum{std::max(0.0, content_size_.width - logical_width),
+                  std::max(0.0, content_size_.height - logical_height)};
+    if (integer_scroll_position_enabled_) {
+        maximum.x = std::floor(maximum.x);
+        maximum.y = std::floor(maximum.y);
+    }
+    return maximum;
 }
 
 //------------------------------------------------------------------------------
@@ -183,29 +278,50 @@ auto Viewport::maximumScrollPositionInternal() const -> Vec2d {
 //------------------------------------------------------------------------------
 
 void Viewport::setHorizontalScrollBarVisibility(ScrollBarVisibility visibility) {
+    if (horizontal_scrollbar_visibility_ == visibility) {
+        return;
+    }
+
     horizontal_scrollbar_visibility_ = visibility;
 
     updateGeometry();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::setVerticalScrollBarVisibility(ScrollBarVisibility visibility) {
+    if (vertical_scrollbar_visibility_ == visibility) {
+        return;
+    }
+
     vertical_scrollbar_visibility_ = visibility;
 
     updateGeometry();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::setScrollBarThickness(double thickness) {
+    const double new_thickness = std::max(0.0, thickness);
+    if (scrollbar_thickness_ == new_thickness) {
+        return;
+    }
 
-    scrollbar_thickness_ = std::max(0.0, thickness);
+    scrollbar_thickness_ = new_thickness;
 
     updateGeometry();
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::setScrollStep(double step) {
-    scroll_step_ = std::max(1.0, step);
+    const double new_step = std::max(1.0, step);
+    if (scroll_step_ == new_step) {
+        return;
+    }
+
+    scroll_step_ = new_step;
+    emitAccessibilityChange();
 }
 
 void Viewport::setMinimumThumbSize(double size) {
@@ -247,6 +363,7 @@ void Viewport::setZoom(double zoom) {
 
     updateGeometry(preserved_center);
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::zoomIn() {
@@ -261,7 +378,7 @@ void Viewport::resetZoom() {
     setZoom(1.0);
 }
 
-void Viewport::zoomAt(const Vec2d& position, double factor) {
+void Viewport::zoomAt(const Vec2d& local_position, double factor) {
     if (!std::isfinite(factor) || factor <= 0.0) {
         return;
     }
@@ -272,20 +389,21 @@ void Viewport::zoomAt(const Vec2d& position, double factor) {
         return;
     }
 
-    // Remember the logical content position underneath the pointer.
-    const Vec2d content_position{scroll_position_.x + position.x / zoom_,
-                                 scroll_position_.y + position.y / zoom_};
+    // Remember the logical content position underneath the View-local pointer.
+    const Vec2d content_position{scroll_position_.x + local_position.x / zoom_,
+                                 scroll_position_.y + local_position.y / zoom_};
 
     zoom_ = new_zoom;
 
     // Recalculate scrollbar visibility and geometry.
     updateGeometry();
 
-    // Restore the logical position underneath the pointer.
-    setScrollPosition(
-        {content_position.x - position.x / zoom_, content_position.y - position.y / zoom_});
+    // Restore the logical position underneath the pointer when scroll limits allow it.
+    setScrollPosition({content_position.x - local_position.x / zoom_,
+                       content_position.y - local_position.y / zoom_});
 
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void Viewport::setMinZoom(double zoom) {
@@ -333,6 +451,8 @@ void Viewport::layoutGrow() {
 }
 
 auto Viewport::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
+    const Rectd previous_bounds = this->bounds();
+    const Vec2d previous_maximum = maximumScrollPositionInternal();
     std::optional<Vec2d> preserved_center;
 
     if (resize_mode_ == ViewportResizeMode::KeepVisibleCenter && this->bounds().width > 0.0 &&
@@ -351,6 +471,11 @@ auto Viewport::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     // Recalculate all geometry and restore the center as part
     // of the same update.
     updateGeometry(preserved_center);
+
+    if (previous_bounds != this->bounds() ||
+        !(previous_maximum == maximumScrollPositionInternal())) {
+        emitAccessibilityChange();
+    }
 
     return layout_result_;
 }
@@ -474,8 +599,11 @@ void Viewport::updateContentPosition() {
 
     content_view_->setLayoutBounds(content_bounds);
 
-    // Reposition descendants without recalculating their sizes.
-    content_view_->layoutPositioning(content_bounds);
+    // setLayoutBounds already positions a childless content View. Avoid the
+    // recursive positioning pass unless descendants actually need to move.
+    if (content_view_->elementCount_() > 0) {
+        content_view_->layoutPositioning(content_bounds);
+    }
 }
 
 //------------------------------------------------------------------------------
@@ -747,20 +875,61 @@ auto Viewport::onMouseEvent(const Event& event) -> bool {
 //  Utils
 //------------------------------------------------------------------------------
 
-auto Viewport::screenToContentPosition(const Vec2d& position) const -> Vec2d {
-
-    const Rectd& viewport_bounds = bounds();
-
-    return {viewport_bounds.x + ((position.x - viewport_bounds.x) / zoom_),
-            viewport_bounds.y + ((position.y - viewport_bounds.y) / zoom_)};
+auto Viewport::visibleContentRect() const -> Rectd {
+    const Vec2d top_left = screenToContentPosition({bounds().x, bounds().y});
+    const Sized visible_size = contentViewportSize();
+    return {top_left.x, top_left.y, visible_size.width / zoom_, visible_size.height / zoom_};
 }
 
-auto Viewport::contentToScreenPosition(const Vec2d& position) const -> Vec2d {
+auto Viewport::ensureContentRectVisible(const Rectd& rect) -> bool {
+    if (!std::isfinite(rect.x) || !std::isfinite(rect.y) || !std::isfinite(rect.width) ||
+        !std::isfinite(rect.height) || rect.width < 0.0 || rect.height < 0.0) {
+        return false;
+    }
 
+    const Rectd visible = visibleContentRect();
+    if (visible.width <= 0.0 || visible.height <= 0.0) {
+        return false;
+    }
+
+    const double right = rect.x + rect.width;
+    const double bottom = rect.y + rect.height;
+    if (!std::isfinite(right) || !std::isfinite(bottom)) {
+        return false;
+    }
+
+    Vec2d target = scrollPosition();
+    if (rect.width > visible.width || rect.x < visible.x) {
+        target.x = rect.x;
+    } else if (right > visible.right()) {
+        target.x = right - visible.width;
+    }
+
+    if (rect.height > visible.height || rect.y < visible.y) {
+        target.y = rect.y;
+    } else if (bottom > visible.bottom()) {
+        target.y = bottom - visible.height;
+    }
+
+    const Vec2d maximum = maximumScrollPositionInternal();
+    target.x = std::clamp(target.x, 0.0, maximum.x);
+    target.y = std::clamp(target.y, 0.0, maximum.y);
+    setScrollPosition(target);
+    return true;
+}
+
+auto Viewport::screenToContentPosition(const Vec2d& root_position) const -> Vec2d {
     const Rectd& viewport_bounds = bounds();
 
-    return {viewport_bounds.x + ((position.x - viewport_bounds.x) * zoom_),
-            viewport_bounds.y + ((position.y - viewport_bounds.y) * zoom_)};
+    return {scroll_position_.x + ((root_position.x - viewport_bounds.x) / zoom_),
+            scroll_position_.y + ((root_position.y - viewport_bounds.y) / zoom_)};
+}
+
+auto Viewport::contentToScreenPosition(const Vec2d& content_position) const -> Vec2d {
+    const Rectd& viewport_bounds = bounds();
+
+    return {viewport_bounds.x + ((content_position.x - scroll_position_.x) * zoom_),
+            viewport_bounds.y + ((content_position.y - scroll_position_.y) * zoom_)};
 }
 
 } // namespace Grain

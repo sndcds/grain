@@ -3,6 +3,7 @@
 #include <grain/Text/Paragraph.hpp>
 
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace Grain {
@@ -78,6 +79,16 @@ class ParagraphLayout {
 
     [[nodiscard]] auto hasCustomFormatting() const noexcept -> bool;
 
+    [[nodiscard]] auto hasVisibleInlineObjectAt(GraphemeIndex index) const noexcept -> bool;
+
+    using InlineObjectIterator = std::vector<std::size_t>::const_iterator;
+
+    // Returned indices refer to the source paragraph's inline-object vector.
+    // Sorted paragraphs use a binary-searched subrange; unordered mutable input
+    // falls back to the complete source-order range to preserve drawing order.
+    [[nodiscard]] auto inlineObjectIndices(GraphemeIndex start, GraphemeIndex end) const noexcept
+        -> std::pair<InlineObjectIterator, InlineObjectIterator>;
+
     [[nodiscard]] auto caretPosition(const Paragraph& paragraph, const Font& font,
                                      GraphemeIndex grapheme, bool prefer_upstream = false) const
         -> ParagraphCaretPosition;
@@ -99,6 +110,9 @@ class ParagraphLayout {
 
     std::vector<double> inline_widths_;
     std::vector<double> inline_heights_;
+    std::vector<std::size_t> inline_object_indices_;
+    std::vector<GraphemeIndex> inline_object_positions_;
+    bool inline_objects_sorted_ = true;
     std::vector<ParagraphLine> lines_;
 
     [[nodiscard]] auto tabAdvance(double current_x) const noexcept -> double;

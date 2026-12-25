@@ -6,6 +6,15 @@ namespace Grain {
 
 void LayoutEngine::layout(View& root, const Rectd& bounds) {
     sizingPass(root);
+    layoutPasses(root, bounds);
+}
+
+void LayoutEngine::layoutDirty(View& root, const Rectd& bounds) {
+    sizingPassDirty(root);
+    layoutPasses(root, bounds);
+}
+
+void LayoutEngine::layoutPasses(View& root, const Rectd& bounds) {
     allocationPass(root);
 
     root.setLayoutBounds(bounds);
@@ -16,14 +25,45 @@ void LayoutEngine::layout(View& root, const Rectd& bounds) {
 }
 
 void LayoutEngine::sizingPass(View& root) {
-
     // Compute intrinsic and preferred sizes bottom-up so parents never read
     // stale child values during the current layout pass.
-    root.traversePostOrder([](UIElement& element) -> bool {
-        element.layoutSizing();
-        element.layoutPreferredSizing();
-        return true;
-    });
+    sizingTreeElement(root, false);
+}
+
+void LayoutEngine::sizingPassDirty(View& root) {
+    sizingTreeElement(root, true);
+}
+
+void LayoutEngine::sizingTreeElement(UIElement& element, bool dirty_only) {
+    // Invalidations mark every ancestor, so a clean View also has a clean
+    // subtree and can be skipped without visiting its descendants.
+    if (dirty_only && !element.layout_dirty_) {
+        return;
+    }
+
+    // Clear before descending. A child can invalidate itself and its ancestors
+    // during sizing; clearing the parent afterwards would strand that request.
+    element.layout_dirty_ = false;
+
+    try {
+        if (auto* view = element.asView()) {
+            for (auto& child : view->children_) {
+                sizingTreeElement(*child, dirty_only);
+            }
+        }
+
+        sizingElement(element);
+    } catch (...) {
+        // Keep the complete active path dirty so the next flush retries the
+        // failed element instead of skipping it as clean.
+        element.layout_dirty_ = true;
+        throw;
+    }
+}
+
+void LayoutEngine::sizingElement(UIElement& element) {
+    element.layoutSizing();
+    element.layoutPreferredSizing();
 }
 
 void LayoutEngine::allocationPass(View& root) {

@@ -7,32 +7,27 @@
 namespace Grain::Platform {
 
 class CocoaWindow final : public Window {
-public:
-    CocoaWindow(
-        uint64_t id,
-        std::string_view title,
-        const Recti& rect,
-        EventHandler event_handler
-    );
+  public:
+    CocoaWindow(uint64_t id, std::string_view title, const Recti& rect, EventHandler event_handler);
 
     ~CocoaWindow() override;
 
     void show() override;
 
-    [[nodiscard]]
-    auto contentBounds() const -> Rectd override;
+    [[nodiscard]] auto contentBounds() const -> Rectd override;
 
     void requestRedraw() override;
 
     void setRootView(View* platform_view) override;
 
-    virtual void handleEvent(const Event& event) {}
+    virtual void handleEvent(const Event& event) {
+        (void)event;
+    }
     void setEventHandler(EventHandler event_handler) override;
 
-    [[nodiscard]]
-    auto nativeWindow() const -> void*;
+    [[nodiscard]] auto nativeWindow() const -> void*;
 
-private:
+  private:
     class Impl;
 
     uint64_t window_id_;

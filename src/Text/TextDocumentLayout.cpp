@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 
 namespace Grain::Text {
@@ -24,12 +25,14 @@ TextDocumentLayout::TextDocumentLayout(const TextDocument& document,
 
     height_index_.setParagraphCount(count, estimated_paragraph_height_);
 
+    paragraph_ids_.resize(count);
     paragraph_revisions_.resize(count);
     paragraph_layouts_.resize(count);
 
     for (size_type i = 0; i < count; ++i) {
         const auto* paragraph = document_.paragraph(i);
 
+        paragraph_ids_[i] = paragraph->instanceId();
         paragraph_revisions_[i] = paragraph->revision();
     }
 }
@@ -128,14 +131,17 @@ auto TextDocumentLayout::paragraphLayout(size_type index) -> const ParagraphLayo
     return paragraph_layouts_[index].get();
 }
 
-auto TextDocumentLayout::layoutAllParagraphs() -> void {
+auto TextDocumentLayout::layoutAllParagraphs() -> bool {
     synchronize();
 
+    bool successful = true;
     for (size_type index = 0; index < paragraph_layouts_.size(); ++index) {
-        if (!paragraph_layouts_[index]) {
-            layoutParagraph(index);
+        if (!paragraph_layouts_[index] && !layoutParagraph(index)) {
+            successful = false;
         }
     }
+
+    return successful;
 }
 
 auto TextDocumentLayout::synchronize() const -> void {
@@ -145,36 +151,71 @@ auto TextDocumentLayout::synchronize() const -> void {
     const auto current_format_revision = document_.formatRevision();
 
     const auto paragraph_count = document_.paragraphCount();
+    const bool dependencies_changed =
+        style_revision_ != current_style_revision || format_revision_ != current_format_revision;
 
-    // Document structure changed.
+    // Structural edits can preserve layouts whose complete identity and
+    // revision traveled with the paragraph through vector moves.
     if (structure_revision_ != current_structure_revision) {
+        ParagraphHeightIndex updated_height_index;
+        updated_height_index.setParagraphCount(paragraph_count, estimated_paragraph_height_);
 
-        height_index_ = {};
+        std::vector<std::uint64_t> updated_ids(paragraph_count);
+        std::vector<std::uint64_t> updated_revisions(paragraph_count);
+        std::vector<std::unique_ptr<ParagraphLayout>> updated_layouts(paragraph_count);
 
-        height_index_.setParagraphCount(paragraph_count, estimated_paragraph_height_);
+        std::unordered_map<std::uint64_t, size_type> old_layout_indices;
+        if (!dependencies_changed) {
+            old_layout_indices.reserve(paragraph_layouts_.size());
+            for (size_type old_index = 0; old_index < paragraph_layouts_.size(); ++old_index) {
+                if (paragraph_layouts_[old_index] == nullptr) {
+                    continue;
+                }
 
-        paragraph_revisions_.resize(paragraph_count);
-        paragraph_layouts_.clear();
-        paragraph_layouts_.resize(paragraph_count);
+                const auto [iterator, inserted] =
+                    old_layout_indices.emplace(paragraph_ids_[old_index], old_index);
+                if (!inserted) {
+                    // Duplicate identities are not expected, but disabling reuse
+                    // for one is safer than attaching a layout to the wrong text.
+                    iterator->second = paragraph_layouts_.size();
+                }
+            }
+        }
 
         for (size_type index = 0; index < paragraph_count; ++index) {
             const auto* paragraph = document_.paragraph(index);
+            updated_ids[index] = paragraph->instanceId();
+            updated_revisions[index] = paragraph->revision();
 
-            paragraph_revisions_[index] = paragraph->revision();
+            if (!dependencies_changed) {
+                const auto old = old_layout_indices.find(updated_ids[index]);
+                if (old != old_layout_indices.end()) {
+                    const auto old_index = old->second;
+                    if (old_index < paragraph_layouts_.size() &&
+                        paragraph_layouts_[old_index] != nullptr &&
+                        paragraph_revisions_[old_index] == updated_revisions[index]) {
+                        updated_layouts[index] = std::move(paragraph_layouts_[old_index]);
+                        updated_height_index.setHeight(index, height_index_.height(old_index));
+                    }
+                }
+            }
         }
+
+        height_index_ = std::move(updated_height_index);
+        paragraph_ids_ = std::move(updated_ids);
+        paragraph_revisions_ = std::move(updated_revisions);
+        paragraph_layouts_ = std::move(updated_layouts);
 
         structure_revision_ = current_structure_revision;
         style_revision_ = current_style_revision;
         format_revision_ = current_format_revision;
 
         ++layout_revision_;
-
         return;
     }
 
     // Paragraph styles or the document format changed.
-    if (style_revision_ != current_style_revision || format_revision_ != current_format_revision) {
-
+    if (dependencies_changed) {
         for (auto& paragraph_layout : paragraph_layouts_) {
             paragraph_layout.reset();
         }
@@ -183,6 +224,7 @@ auto TextDocumentLayout::synchronize() const -> void {
             height_index_.setHeight(index, estimated_paragraph_height_);
 
             const auto* paragraph = document_.paragraph(index);
+            paragraph_ids_[index] = paragraph->instanceId();
             paragraph_revisions_[index] = paragraph->revision();
         }
 
@@ -190,22 +232,19 @@ auto TextDocumentLayout::synchronize() const -> void {
         format_revision_ = current_format_revision;
 
         ++layout_revision_;
-
         return;
     }
 
-    // Individual paragraphs changed.
+    // Individual paragraphs changed or were replaced without a structure edit.
     for (size_type index = 0; index < paragraph_count; ++index) {
         const auto* paragraph = document_.paragraph(index);
 
-        if (paragraph_revisions_[index] != paragraph->revision()) {
-
+        if (paragraph_ids_[index] != paragraph->instanceId() ||
+            paragraph_revisions_[index] != paragraph->revision()) {
             paragraph_layouts_[index].reset();
-
             height_index_.setHeight(index, estimated_paragraph_height_);
-
+            paragraph_ids_[index] = paragraph->instanceId();
             paragraph_revisions_[index] = paragraph->revision();
-
             ++layout_revision_;
         }
     }

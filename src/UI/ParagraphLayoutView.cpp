@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iostream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,27 +37,10 @@ const Color selection_color{0.25f, 0.45f, 0.85f, 0.3f};
     return top;
 }
 
-[[nodiscard]] auto hasVisibleInlineObjectAt(const Paragraph& paragraph, GraphemeIndex position)
-    -> bool {
-    for (const auto& object : paragraph.inlineObjects()) {
-        if (object.visible() && object.position == position) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-[[nodiscard]] auto hasCustomPositions(const Paragraph& paragraph, const ParagraphLine& line)
-    -> bool {
-    for (const auto& object : paragraph.inlineObjects()) {
-        if (object.visible() && object.position >= line.start && object.position < line.end()) {
-            return true;
-        }
-    }
-
+[[nodiscard]] auto hasCustomPositions(const Paragraph& paragraph, const ParagraphLayout& layout,
+                                      const ParagraphLine& line) -> bool {
     for (auto index = line.start; index < line.end(); ++index) {
-        if (paragraph.text().grapheme(index) == "\t") {
+        if (layout.hasVisibleInlineObjectAt(index) || paragraph.text().grapheme(index) == "\t") {
             return true;
         }
     }
@@ -64,16 +48,29 @@ const Color selection_color{0.25f, 0.45f, 0.85f, 0.3f};
     return false;
 }
 
-[[nodiscard]] auto lineHasCustomFormatting(const ParagraphLayout& layout, const ParagraphLine& line)
-    -> bool {
-    for (const auto& run : layout.formattingRuns()) {
-        if (run.end() <= line.start) {
-            continue;
-        }
-        if (run.range.start >= line.end()) {
-            break;
-        }
-        if (run.formatting != TextFormatting{}) {
+using FormatRunIterator = std::vector<ParagraphFormatRun>::const_iterator;
+using FormatRunRange = std::pair<FormatRunIterator, FormatRunIterator>;
+
+[[nodiscard]] auto formattingRunsForLine(const ParagraphLayout& layout, const ParagraphLine& line)
+    -> FormatRunRange {
+    const auto& runs = layout.formattingRuns();
+    if (line.start >= line.end()) {
+        return {runs.end(), runs.end()};
+    }
+
+    const auto first = std::lower_bound(
+        runs.begin(), runs.end(), line.start,
+        [](const ParagraphFormatRun& run, GraphemeIndex start) { return run.end() <= start; });
+    const auto last = std::lower_bound(
+        first, runs.end(), line.end(),
+        [](const ParagraphFormatRun& run, GraphemeIndex end) { return run.range.start < end; });
+
+    return {first, last};
+}
+
+[[nodiscard]] auto lineHasCustomFormatting(const FormatRunRange& runs) -> bool {
+    for (auto iterator = runs.first; iterator != runs.second; ++iterator) {
+        if (iterator->formatting != TextFormatting{}) {
             return true;
         }
     }
@@ -195,12 +192,30 @@ auto isJustificationWhitespace(std::string_view grapheme) -> bool {
 
 ParagraphLayoutView::ParagraphLayoutView() = default;
 
+auto ParagraphLayoutView::accessibilityRole() const -> AccessibilityRole {
+    return AccessibilityRole::TextDocument;
+}
+
+auto ParagraphLayoutView::accessibilityInfo() const -> AccessibilityInfo {
+    auto info = View::accessibilityInfo();
+    if (document_ != nullptr) {
+        info.value = accessibility_text_cache_.value(*document_);
+    }
+    return info;
+}
+
 void ParagraphLayoutView::setDocument(Text::TextDocument& document) {
     document_ = &document;
+    accessibility_text_cache_.invalidate();
 
     rebuildLayout();
 
     requestRedraw();
+    accessibilityChanged.emit();
+}
+
+void ParagraphLayoutView::setContentSizeChangedCallback(std::function<void()> callback) {
+    content_size_changed_callback_ = std::move(callback);
 }
 
 void ParagraphLayoutView::setLayoutWidth(double width) {
@@ -223,18 +238,42 @@ void ParagraphLayoutView::setLayoutWidth(double width) {
 }
 
 auto ParagraphLayoutView::contentSize() const -> Sized {
+    return contentSize(ParagraphContentSizeMode::Accurate);
+}
 
-    // Measure every paragraph before reporting the document height.
-    // Drawing remains virtualized; only the height/layout data is eager.
-    if (layout_ != nullptr) {
-        layout_->layoutAllParagraphs();
+auto ParagraphLayoutView::contentSize(ParagraphContentSizeMode mode) const -> Sized {
+    const auto previous_revision = layout_ ? layout_->layoutRevision() : 0;
+
+    switch (mode) {
+    case ParagraphContentSizeMode::Accurate:
+        if (layout_ != nullptr && !layout_->layoutAllParagraphs()) {
+            throw std::runtime_error("Accurate content size requires every paragraph to lay out");
+        }
+        break;
+
+    case ParagraphContentSizeMode::Lazy:
+        break;
+
+    default:
+        throw std::invalid_argument("Unknown paragraph content-size mode");
     }
 
     const auto height = layout_ ? layout_->totalHeight() : 0.0;
-
     const auto width = layout_ ? layout_->pageWidth() : 0.0;
+    const Sized result{width, height + top_margin * 2.0};
 
-    return {width, height + top_margin * 2.0};
+    if (mode == ParagraphContentSizeMode::Accurate) {
+        notifyContentSizeChanged(previous_revision);
+    }
+
+    return result;
+}
+
+void ParagraphLayoutView::notifyContentSizeChanged(std::uint64_t previous_revision) const {
+    if (layout_ != nullptr && layout_->layoutRevision() != previous_revision &&
+        content_size_changed_callback_) {
+        content_size_changed_callback_();
+    }
 }
 
 void ParagraphLayoutView::rebuildLayout() {
@@ -274,8 +313,11 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
 
 #endif
 
-    if (layout_->layoutRevision() != previous_revision && layout_changed_callback_) {
-        layout_changed_callback_();
+    if (layout_->layoutRevision() != previous_revision) {
+        if (layout_changed_callback_) {
+            layout_changed_callback_();
+        }
+        notifyContentSizeChanged(previous_revision);
     }
 
     // Normalize the selection endpoints
@@ -358,12 +400,14 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
                 paragraph->effectiveAlignment(*style) == TextAlignment::Justified &&
                 line.justification_extra > 0.0;
 
-            const bool has_inline_or_tab = hasCustomPositions(*paragraph, line);
-            const bool custom_formatting = lineHasCustomFormatting(*data.layout, line);
+            const bool has_inline_or_tab = hasCustomPositions(*paragraph, *data.layout, line);
+            const auto format_runs = formattingRunsForLine(*data.layout, line);
+            const bool custom_formatting = lineHasCustomFormatting(format_runs);
             const bool custom_positions = has_inline_or_tab || custom_formatting;
 
             // Marker backgrounds sit below the selection and the text.
-            for (const auto& run : data.layout->formattingRuns()) {
+            for (auto iterator = format_runs.first; iterator != format_runs.second; ++iterator) {
+                const auto& run = *iterator;
                 if (!run.formatting.background.has_value()) {
                     continue;
                 }
@@ -417,7 +461,9 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
 
                 gc.drawText(String{text}, {line_x, line_y}, font, foreground);
             } else if (custom_formatting && !justified && !has_inline_or_tab) {
-                for (const auto& run : data.layout->formattingRuns()) {
+                for (auto iterator = format_runs.first; iterator != format_runs.second;
+                     ++iterator) {
+                    const auto& run = *iterator;
                     const auto range_start = std::max(run.range.start, line.start);
                     const auto range_end = std::min(run.end(), line.end());
 
@@ -445,7 +491,7 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
                 }
             } else {
                 for (auto index = line.start; index < line.end(); ++index) {
-                    if (hasVisibleInlineObjectAt(*paragraph, index)) {
+                    if (data.layout->hasVisibleInlineObjectAt(index)) {
                         continue;
                     }
 
@@ -495,7 +541,10 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
                 }
             }
 
-            for (const auto& object : paragraph->inlineObjects()) {
+            const auto [first_object, last_object] =
+                data.layout->inlineObjectIndices(line.start, line.end());
+            for (auto iterator = first_object; iterator != last_object; ++iterator) {
+                const auto& object = paragraph->inlineObjects()[*iterator];
                 if (!object.visible() || object.image == nullptr || object.position < line.start ||
                     object.position >= line.end()) {
                     continue;
@@ -533,7 +582,7 @@ void ParagraphLayoutView::drawContent(GraphicContext& gc, const Rectd& dirty_rec
         }
     }
 
-    if (cursor_position_.has_value()) {
+    if (cursor_position_.has_value() && cursor_visible_) {
         const auto rect = cursorRect(*cursor_position_, cursor_affinity_);
 
         gc.setFillColor(text_color);
@@ -964,6 +1013,15 @@ auto ParagraphLayoutView::cursorRect(Text::TextPosition position,
 void ParagraphLayoutView::setSelection(Text::TextSelection selection) {
     selection_ = selection.isEmpty() ? std::nullopt : std::optional<Text::TextSelection>{selection};
 
+    requestRedraw();
+}
+
+void ParagraphLayoutView::setCursorVisible(bool visible) {
+    if (cursor_visible_ == visible) {
+        return;
+    }
+
+    cursor_visible_ = visible;
     requestRedraw();
 }
 

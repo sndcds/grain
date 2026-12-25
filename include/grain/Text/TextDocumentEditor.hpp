@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Grain::Text {
@@ -20,6 +21,21 @@ class TextDocumentEditor {
 
     [[nodiscard]] auto replaceRange(TextPosition start, TextPosition end, std::string_view text)
         -> TextPosition;
+
+    // Apply character formatting to all inserted graphemes in the same undo
+    // transaction. Paragraph styles and existing content remain unchanged.
+    [[nodiscard]] auto replaceRange(TextPosition start, TextPosition end, std::string_view text,
+                                    const TextFormatting& formatting) -> TextPosition;
+
+    // Fragments are TextDocuments whose paragraph styles use the source
+    // document's style IDs. Copying shares inline-object image ownership.
+    [[nodiscard]] auto copyRange(TextPosition start, TextPosition end) const -> TextDocument;
+
+    // Rich replacement remaps fragment styles to identical destination styles
+    // where possible and appends missing styles. The first merged paragraph
+    // keeps the destination style; the last keeps the fragment style.
+    [[nodiscard]] auto replaceRange(TextPosition start, TextPosition end,
+                                    const TextDocument& fragment) -> TextPosition;
 
     [[nodiscard]] auto replaceRangeWithParagraphBreak(TextPosition start, TextPosition end)
         -> TextPosition;
@@ -76,6 +92,13 @@ class TextDocumentEditor {
     [[nodiscard]] auto captureParagraphs(std::size_t first_paragraph,
                                          std::size_t last_paragraph) const
         -> std::vector<Paragraph>;
+
+    [[nodiscard]] auto replaceRangeInternal(TextPosition start, TextPosition end,
+                                            std::string_view text, const TextFormatting* formatting)
+        -> TextPosition;
+
+    [[nodiscard]] static auto orderedPositions(TextPosition start, TextPosition end)
+        -> std::pair<TextPosition, TextPosition>;
 };
 
 } // namespace Grain::Text

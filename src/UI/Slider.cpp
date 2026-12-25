@@ -2,6 +2,8 @@
 #include "grain/UI/Slider.hpp"
 
 #include "../../include/grain/UI/View.hpp"
+#include "LayoutUtils.hpp"
+#include "RangeMath.hpp"
 #include "grain/Graphics/GraphicContext.hpp"
 
 #include <algorithm>
@@ -10,16 +12,33 @@
 
 namespace Grain {
 
+namespace {
+
+auto hasShortcutModifier(const Event& event) -> bool {
+    return event.hasKeyModifier(KeyModifiers::Command) ||
+           event.hasKeyModifier(KeyModifiers::Super) ||
+           event.hasKeyModifier(KeyModifiers::Control) || event.hasKeyModifier(KeyModifiers::Alt);
+}
+
+} // namespace
+
 Slider::Slider(double min, double max, double value) {
+    style_.visual = defaultSliderVisualStyle();
     setRange(min, max);
     setValue(value);
 }
 
 void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
+    (void)dirty_rect;
     const auto bounds = layout_result_.bounds;
+    if (!Detail::layoutHasDrawableArea(bounds)) {
+        return;
+    }
+
     const Rectd track = trackRect();
     const bool horizontal = orientation_ == Orientation::Horizontal;
     const auto handle_pos = handlePosition();
+    const auto& colors = enabled() ? style_.visual.normal : style_.visual.disabled;
 
     // Draw the visual track.
     gc.addRoundBarPath(track);
@@ -29,22 +48,22 @@ void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     if (horizontal) {
         Rectd rect = bounds;
         rect.width = handle_pos.x - bounds.x + 0.5;
-        gc.setFillColor(indicator_color_);
+        gc.setFillColor(colors.accent);
         gc.fillRect(rect);
 
         rect.x = handle_pos.x - 0.5;
         rect.width = bounds.right() - handle_pos.x + 0.5;
-        gc.setFillColor(track_color_);
+        gc.setFillColor(colors.background);
         gc.fillRect(rect);
     } else {
         Rectd rect = bounds;
         rect.y = handle_pos.y - 0.5;
         rect.height = handle_pos.y - bounds.y + 0.5;
 
-        gc.setFillColor(track_color_);
+        gc.setFillColor(colors.background);
         gc.fillRect({bounds.x, bounds.y, bounds.width, rect.y - bounds.y});
 
-        gc.setFillColor(indicator_color_);
+        gc.setFillColor(colors.accent);
         gc.fillRect({bounds.x, rect.y, bounds.width, bounds.bottom() - rect.y});
     }
 
@@ -53,17 +72,9 @@ void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     // Draw the handle independently of the track representation.
     const Rectd handle = handleRect();
 
-    gc.setFillColor(handle_color_);
-    gc.addCirclePath(handle.center(), handle.height * 0.5);
+    gc.setFillColor(colors.foreground);
+    gc.addEllipsePath(handle);
     gc.fillPath();
-
-    /*
-    gc.setFillColor({1, 0, 0});
-    gc.fillCircle(trackStart(), 3);
-    gc.setFillColor({1, 1, 0});
-    gc.fillCircle(trackEnd(), 3);
-    gc.fillCircle(zeroPosition(), 3);
-    */
 }
 
 auto Slider::handleEvent(const Event& event) -> bool {
@@ -72,6 +83,37 @@ auto Slider::handleEvent(const Event& event) -> bool {
     }
 
     switch (event.type_) {
+    case EventType::KeyDown: {
+        if (dragging_ || hasShortcutModifier(event)) {
+            return false;
+        }
+
+        switch (event.key_) {
+        case KeyCode::Right:
+        case KeyCode::Up:
+            adjustValue(1.0);
+            return true;
+        case KeyCode::Left:
+        case KeyCode::Down:
+            adjustValue(-1.0);
+            return true;
+        case KeyCode::PageUp:
+            adjustValue(1.0, 10);
+            return true;
+        case KeyCode::PageDown:
+            adjustValue(-1.0, 10);
+            return true;
+        case KeyCode::Home:
+            setValue(min_);
+            return true;
+        case KeyCode::End:
+            setValue(max_);
+            return true;
+        default:
+            return false;
+        }
+    }
+
     case EventType::MouseButtonDown: {
         if (event.mouse_button_ != MouseButton::Left) {
             return false;
@@ -130,16 +172,21 @@ void Slider::onInteractionCancelled() {
 }
 
 void Slider::setRange(double min, double max) {
-    if (!std::isfinite(min) || !std::isfinite(max) || min > max) {
+    if (!std::isfinite(min) || !std::isfinite(max) || min > max || (min_ == min && max_ == max)) {
         return;
     }
 
+    const double previous_value = value_;
     min_ = min;
     max_ = max;
-
     value_ = clampValue(value_);
 
+    if (value_ != previous_value) {
+        valueChanged.emit(value_);
+    }
+
     invalidate();
+    accessibilityChanged.emit();
 }
 
 void Slider::setValue(double value) {
@@ -153,12 +200,21 @@ void Slider::setValue(double value) {
     invalidate();
 
     valueChanged.emit(value_);
+    accessibilityChanged.emit();
 }
 
 void Slider::setStep(double step) {
-    step_ = std::isfinite(step) ? std::max(0.0, step) : 0.0;
+    const double new_step = std::isfinite(step) ? std::max(0.0, step) : 0.0;
+    if (step_ == new_step) {
+        return;
+    }
 
+    const double previous_value = value_;
+    step_ = new_step;
     setValue(value_);
+    if (value_ == previous_value) {
+        accessibilityChanged.emit();
+    }
 }
 
 void Slider::setOrientation(Orientation orientation) {
@@ -167,72 +223,74 @@ void Slider::setOrientation(Orientation orientation) {
     }
 
     orientation_ = orientation;
-    invalidate();
+    invalidateLayout();
+    orientationChanged.emit(orientation_);
 }
 
 void Slider::setPadding(double padding) {
-    if (!std::isfinite(padding) || padding < 0.0) {
-        return;
-    }
-
-    if (padding_ == padding) {
+    if (!std::isfinite(padding) || padding < 0.0 || padding_ == padding) {
         return;
     }
 
     padding_ = padding;
-    invalidate();
+    invalidateLayout();
 }
 
 void Slider::setTrackColor(const Color& color) {
-    track_color_ = color;
-    invalidate();
+    auto updated = style_;
+    updated.visual.normal.background = color;
+    updated.visual.disabled.background = color;
+    setStyle(updated);
+}
+
+auto Slider::trackColor() const -> Color {
+    return style_.visual.normal.background;
 }
 
 void Slider::setTrackSize(double track_size) {
-    if (!std::isfinite(track_size) || track_size < 0.0) {
-        return;
-    }
-
-    if (track_size_ == track_size) {
+    if (!std::isfinite(track_size) || track_size < 0.0 || track_size_ == track_size) {
         return;
     }
 
     track_size_ = track_size;
-    invalidate();
+    invalidateLayout();
 }
 
 void Slider::setHandleColor(const Color& color) {
-    handle_color_ = color;
-    invalidate();
+    auto updated = style_;
+    updated.visual.normal.foreground = color;
+    updated.visual.disabled.foreground = color;
+    setStyle(updated);
+}
+
+auto Slider::handleColor() const -> Color {
+    return style_.visual.normal.foreground;
 }
 
 void Slider::setHandleSize(const Sized& handle_size) {
     if (!std::isfinite(handle_size.width) || !std::isfinite(handle_size.height) ||
-        handle_size.width < 0.0 || handle_size.height < 0.0) {
-        return;
-    }
-
-    if (handle_size_.width == handle_size.width && handle_size_.height == handle_size.height) {
+        handle_size.width < 0.0 || handle_size.height < 0.0 ||
+        (handle_size_.width == handle_size.width && handle_size_.height == handle_size.height)) {
         return;
     }
 
     handle_size_ = handle_size;
-    invalidate();
+    invalidateLayout();
 }
 
 void Slider::setIndicatorColor(const Color& color) {
-    indicator_color_ = color;
-    invalidate();
+    auto updated = style_;
+    updated.visual.normal.accent = color;
+    updated.visual.disabled.accent = color;
+    setStyle(updated);
+}
+
+auto Slider::indicatorColor() const -> Color {
+    return style_.visual.normal.accent;
 }
 
 auto Slider::normalizedValue() const -> double {
-    const double range = max_ - min_;
-
-    if (range <= 0.0) {
-        return 0.0;
-    }
-
-    return std::clamp((value_ - min_) / range, 0.0, 1.0);
+    return Detail::normalizedRangeValue(value_, min_, max_);
 }
 
 auto Slider::orientation() const -> Slider::Orientation {
@@ -247,11 +305,72 @@ auto Slider::clampValue(double value) const -> double {
     value = std::clamp(value, min_, max_);
 
     if (step_ > 0.0) {
-        value = min_ + (std::round((value - min_) / step_) * step_);
-        value = std::clamp(value, min_, max_);
+        value = Detail::roundToRangeStep(value, min_, max_, step_);
     }
 
     return value;
+}
+
+auto Slider::normalStep() const -> double {
+    if (step_ > 0.0) {
+        return step_;
+    }
+    if (max_ <= min_) {
+        return 0.0;
+    }
+    return Detail::rangeValueForNormalized(min_, max_, 0.01) - min_;
+}
+
+void Slider::adjustValue(double direction, int multiplier) {
+    if (multiplier <= 0 || direction == 0.0) {
+        return;
+    }
+
+    const double step = normalStep();
+    const double delta = direction * step * static_cast<double>(multiplier);
+    if (std::isfinite(delta)) {
+        setValue(Detail::addClampedToRange(value_, delta, min_, max_));
+        return;
+    }
+
+    // The product can overflow even when the final clamped result is
+    // representable. The internal multipliers are small integers, so apply
+    // bounded additions instead of forming that product.
+    double candidate = value_;
+    for (int index = 0; index < multiplier; ++index) {
+        candidate = Detail::addClampedToRange(candidate, direction * step, min_, max_);
+    }
+    setValue(candidate);
+}
+
+auto Slider::accessibilityRole() const -> AccessibilityRole {
+    return AccessibilityRole::Slider;
+}
+
+auto Slider::accessibilityInfo() const -> AccessibilityInfo {
+    auto info = Component::accessibilityInfo();
+    info.numeric_value = AccessibilityNumericValue{value_, min_, max_, normalStep()};
+    if (enabled_) {
+        info.actions = AccessibilityAction::Increment | AccessibilityAction::Decrement;
+    }
+    return info;
+}
+
+auto Slider::performAccessibilityAction(AccessibilityAction action) -> bool {
+    if (!enabled_) {
+        return false;
+    }
+
+    switch (action) {
+    case AccessibilityAction::Increment:
+        adjustValue(1.0);
+        return true;
+    case AccessibilityAction::Decrement:
+        adjustValue(-1.0);
+        return true;
+    default:
+        return false;
+    }
 }
 
 auto Slider::trackStart() const -> Vec2d {
@@ -259,11 +378,7 @@ auto Slider::trackStart() const -> Vec2d {
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
     const double handle_length = horizontal ? handle_size_.width : handle_size_.height;
-
-    const double length = horizontal ? bounds.width : bounds.height;
-
     const double inset = padding_ + (handle_length * 0.5);
-    const double travel = std::max(0.0, length - 2.0 * inset);
 
     if (horizontal) {
         return {bounds.x + inset, bounds.y + (bounds.height * 0.5)};
@@ -292,31 +407,8 @@ auto Slider::trackEnd() const -> Vec2d {
     return {start.x, start.y - travel};
 }
 
-auto Slider::zeroPosition() const -> Vec2d {
-    const double range = max_ - min_;
-
-    if (range <= 0.0 || min_ > 0.0 || max_ < 0.0) {
-        // Zero is outside the range; return the minimum endpoint
-        // as a deterministic fallback.
-        return trackStart();
-    }
-
-    const double normalized = (0.0 - min_) / range;
-    const Vec2d start = trackStart();
-    const Vec2d end = trackEnd();
-
-    return {start.x + ((end.x - start.x) * normalized), start.y + ((end.y - start.y) * normalized)};
-}
-
 auto Slider::handlePosition() const -> Vec2d {
-    const double range = max_ - min_;
-
-    if (range <= 0.0) {
-        return trackStart();
-    }
-
-    const double normalized = (value_ - min_) / range;
-
+    const double normalized = normalizedValue();
     const Vec2d start = trackStart();
     const Vec2d end = trackEnd();
 
@@ -399,7 +491,7 @@ auto Slider::valueFromPosition(const Vec2d& position) const -> double {
 
     const double normalized = std::clamp(offset / travel, 0.0, 1.0);
 
-    return min_ + (normalized * (max_ - min_));
+    return Detail::rangeValueForNormalized(min_, max_, normalized);
 }
 
 void Slider::updateValueFromPosition(const Vec2d& position) {

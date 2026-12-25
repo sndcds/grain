@@ -31,6 +31,7 @@ add_executable(
 
         Text/GlyphEncodingTests.cpp
         Text/GraphemeSegmenterTests.cpp
+        Text/Utf16MapTests.cpp
         Text/GraphemeTranscoderTests.cpp
         Text/GraphemeTextTests.cpp
         Text/InlineObjectTests.cpp
@@ -44,19 +45,44 @@ add_executable(
         Text/TextAlignmentTests.cpp
         Text/ParagraphHeightIndexTests.cpp
 
+        UI/AccessibilityTests.cpp
         UI/ViewportTests.cpp
+        UI/SliderTests.cpp
+        UI/ButtonTests.cpp
+        UI/ImageViewTests.cpp
+        UI/ToggleComponentTests.cpp
+        UI/ProgressIndicatorTests.cpp
+        UI/MenuPopupTests.cpp
+        UI/MenuPopupModelTests.cpp
+        UI/PopupInteractionTests.cpp
+        UI/PopupTests.cpp
+        UI/PopUpButtonTests.cpp
+        UI/ComboBoxTests.cpp
+        UI/UIMenuItemTests.cpp
         UI/ViewComponentTests.cpp
+        UI/ViewHierarchyTests.cpp
         UI/ClassModelTests.cpp
         UI/LayoutResultStandaloneTests.cpp
         UI/LayoutEngineTests.cpp
+        UI/LayoutSizingTests.cpp
         UI/InteractionTests.cpp
         UI/EventRoutingTests.cpp
         UI/FocusTests.cpp
         UI/RenderingTests.cpp
         UI/TextFieldTests.cpp
+        UI/TextFieldCommitTests.cpp
+        UI/TextFieldAllocationTests.cpp
+        UI/TextFieldInputClientTests.cpp
+        UI/SearchFieldTests.cpp
+        UI/SelectionModelTests.cpp
+        UI/StyleTests.cpp
+        UI/LabelTests.cpp
+        UI/ParagraphLayoutViewTests.cpp
         UI/TextEditorControllerTests.cpp
+        UI/TextEditorViewTests.cpp
         UI/TextEditorInteractionTests.cpp
         Input/InputTests.cpp
+        Platform/PopupGeometryTests.cpp
         DSP/FFTTests.cpp
         DSP/PartialsTests.cpp
         DSP/ConvolutionTests.cpp
@@ -110,6 +136,7 @@ target_link_libraries(
         GrainTests
         PRIVATE
         Grain
+        GrainWarnings
         Catch2::Catch2WithMain
 )
 
@@ -128,6 +155,7 @@ target_link_libraries(
         GrainConvolutionStreamAllocationTests
         PRIVATE
         Grain
+        GrainWarnings
 )
 
 target_compile_features(
@@ -136,13 +164,32 @@ target_compile_features(
         cxx_std_23
 )
 
+if(GRAIN_ENABLE_SANITIZERS)
+    target_link_libraries(
+            GrainTests
+            PRIVATE
+            GrainSanitizers
+    )
+    target_link_libraries(
+            GrainConvolutionStreamAllocationTests
+            PRIVATE
+            GrainSanitizers
+    )
+endif()
+
 add_test(
         NAME GrainConvolutionStreamAllocationTests
         COMMAND GrainConvolutionStreamAllocationTests
 )
 
 if(APPLE)
-    # target_sources(GrainTests PRIVATE Platform/GrainRootViewTests.mm)
+    target_sources(
+            GrainTests
+            PRIVATE
+            Platform/GrainAccessibilityElementTests.mm
+            Platform/GrainAccessibilityLifetimeTests.mm
+            UI/ZeroSizeTests.cpp
+    )
 elseif(UNIX AND GRAIN_LINUX_BACKEND STREQUAL "X11")
     # target_sources(GrainTests PRIVATE Platform/CairoGraphicContextTests.cpp)
 endif()

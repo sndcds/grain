@@ -1,11 +1,211 @@
 #include <grain/UI/UIElement.hpp>
 
 #include <grain/Graphics/GraphicContext.hpp>
+#include <grain/Platform/Platform.hpp>
 #include <grain/UI/View.hpp>
 
+#include <atomic>
 #include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <utility>
+#include <vector>
 
 namespace Grain {
+
+UIElement::UIElement()
+    : accessibility_instance_id_([]() {
+          static std::atomic<std::uint64_t> next_id{1};
+          return next_id.fetch_add(1, std::memory_order_relaxed);
+      }()) {
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
+}
+
+void UIElement::prepareAccessibilityDestruction() {
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
+
+    // Native invalidation is independent of public callbacks. A throwing user
+    // slot must never leave an adapter pointing at storage being destroyed.
+    if (!accessibility_adapter_destruction_prepared_) {
+        accessibility_adapter_will_be_destroyed_.emit();
+        accessibility_adapter_destruction_prepared_ = true;
+    }
+    accessibility_adapter_will_be_destroyed_.shutdown();
+    accessibilityChanged.shutdown();
+    accessibilityHierarchyChanged.shutdown();
+}
+
+auto UIElement::emitAccessibilityDestructionCallbacks() -> std::exception_ptr {
+    std::exception_ptr error;
+    if (!accessibility_destruction_prepared_) {
+        accessibility_destruction_prepared_ = true;
+        try {
+            accessibilityWillBeDestroyed.emit();
+        } catch (...) {
+            error = std::current_exception();
+        }
+    }
+
+    // Shutdown is critical teardown and deliberately remains outside the
+    // callback catch. Destructor entry contains only the returned callback error.
+    accessibilityWillBeDestroyed.shutdown();
+    return error;
+}
+
+void UIElement::prepareForDestruction() {
+    prepareAccessibilityDestruction();
+    if (const auto error = emitAccessibilityDestructionCallbacks(); error != nullptr) {
+        std::rethrow_exception(error);
+    }
+}
+
+void UIElement::prepareForDestructionFromDestructor() noexcept {
+    prepareAccessibilityDestruction();
+    const auto callback_error = emitAccessibilityDestructionCallbacks();
+    (void)callback_error;
+}
+
+UIElement::~UIElement() {
+    prepareForDestructionFromDestructor();
+}
+
+void UIElement::beginAccessibilityNotificationBatch() noexcept {
+    ++accessibility_notification_batch_depth_;
+}
+
+auto UIElement::endAccessibilityNotificationBatch() -> bool {
+    if (accessibility_notification_batch_depth_ == 0) {
+        return false;
+    }
+
+    --accessibility_notification_batch_depth_;
+    if (accessibility_notification_batch_depth_ != 0) {
+        return true;
+    }
+
+    if (std::exchange(pending_accessibility_notification_, false)) {
+        beginPublicCallback();
+        try {
+            accessibilityChanged.emit();
+        } catch (...) {
+            endPublicCallback();
+            throw;
+        }
+        endPublicCallback();
+    }
+    return false;
+}
+
+void UIElement::emitAccessibilityChange() {
+    if (accessibility_notification_batch_depth_ > 0) {
+        pending_accessibility_notification_ = true;
+        return;
+    }
+    beginPublicCallback();
+    try {
+        accessibilityChanged.emit();
+    } catch (...) {
+        endPublicCallback();
+        throw;
+    }
+    endPublicCallback();
+}
+
+auto UIElement::mapRectToRoot(const Rectd& rect) const -> Rectd {
+    Rectd result = rect;
+    const View* view = asView();
+    if (view == nullptr) {
+        view = parentView();
+    }
+
+    for (; view != nullptr; view = view->parentView()) {
+        result = view->mapRectToParent(result);
+    }
+    return result;
+}
+
+auto UIElement::mapPointFromRoot(const Vec2d& point) const -> Vec2d {
+    std::vector<const View*> chain;
+    const View* view = asView();
+    if (view == nullptr) {
+        view = parentView();
+    }
+    for (; view != nullptr; view = view->parentView()) {
+        chain.push_back(view);
+    }
+
+    Rectd result{point.x, point.y, 0.0, 0.0};
+    for (auto iterator = chain.rbegin(); iterator != chain.rend(); ++iterator) {
+        result = (*iterator)->mapRectFromParent(result);
+    }
+    return {result.x, result.y};
+}
+
+auto UIElement::hostWindow() const noexcept -> Window* {
+    const View* view = asView();
+    if (view == nullptr) {
+        view = parentView();
+    }
+    if (view == nullptr) {
+        return nullptr;
+    }
+
+    const View* root = view->rootView();
+    return root != nullptr ? root->host_window_ : nullptr;
+}
+
+void UIElement::notifyAccessibilityHierarchyChanged() {
+    auto* view = parentView();
+    if (view == nullptr) {
+        view = asView();
+    }
+    if (view == nullptr) {
+        return;
+    }
+
+    view->markAccessibilityHierarchyDirty();
+    view->flushAccessibilityHierarchyChange(false);
+}
+
+void UIElement::deferAccessibilityHierarchyChange() {
+    auto* view = parentView();
+    if (view == nullptr) {
+        view = asView();
+    }
+    if (view != nullptr) {
+        view->markAccessibilityHierarchyDirty();
+        return;
+    }
+
+    accessibility_hierarchy_change_pending_ = true;
+}
+
+void UIElement::flushDeferredAccessibilityHierarchyChange() {
+    if (!accessibility_hierarchy_change_pending_) {
+        return;
+    }
+
+    // If the element gained a parent before its standalone layout flush, the
+    // parent's hierarchy invalidation owns the notification instead.
+    accessibility_hierarchy_change_pending_ = false;
+    if (parentView() != nullptr) {
+        return;
+    }
+
+    beginPublicCallback();
+    try {
+        accessibilityHierarchyChanged.emit();
+    } catch (...) {
+        endPublicCallback();
+        throw;
+    }
+    endPublicCallback();
+    emitAccessibilityChange();
+}
 
 auto UIElement::parentView() noexcept -> View* {
     auto* parent = parent_;
@@ -15,6 +215,57 @@ auto UIElement::parentView() noexcept -> View* {
 auto UIElement::parentView() const noexcept -> const View* {
     const auto* parent = parent_;
     return parent != nullptr ? parent->asView() : nullptr;
+}
+
+void UIElement::setAccessibilityLabel(std::string label) {
+    if (accessibility_label_ == label) {
+        return;
+    }
+
+    accessibility_label_ = std::move(label);
+    emitAccessibilityChange();
+}
+
+void UIElement::setAccessibilityHint(std::string hint) {
+    if (accessibility_hint_ == hint) {
+        return;
+    }
+
+    accessibility_hint_ = std::move(hint);
+    emitAccessibilityChange();
+}
+
+void UIElement::setAccessibilityHidden(bool hidden) {
+    if (accessibility_hidden_ == hidden) {
+        return;
+    }
+
+    accessibility_hidden_ = hidden;
+    notifyAccessibilityHierarchyChanged();
+    emitAccessibilityChange();
+}
+
+auto UIElement::accessibilityRole() const -> AccessibilityRole {
+    return AccessibilityRole::Group;
+}
+
+auto UIElement::accessibilityActiveDescendant() const -> const UIElement* {
+    return nullptr;
+}
+
+auto UIElement::accessibilityInfo() const -> AccessibilityInfo {
+    AccessibilityInfo info;
+    info.role = accessibilityRole();
+    info.label = accessibility_label_;
+    info.hint = accessibility_hint_;
+    info.hidden = accessibility_hidden_ || !visible();
+    info.focused = focused();
+    return info;
+}
+
+auto UIElement::performAccessibilityAction(AccessibilityAction action) -> bool {
+    (void)action;
+    return false;
 }
 
 void UIElement::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const {

@@ -3,9 +3,10 @@
 
 #include <grain/Text/TextDocument.hpp>
 
+#include <utility>
+
 using namespace Grain;
 using namespace Grain::Text;
-
 
 TEST_CASE("TextDocument starts with one empty paragraph", "[TextDocument]") {
     const TextDocument document;
@@ -18,7 +19,6 @@ TEST_CASE("TextDocument starts with one empty paragraph", "[TextDocument]") {
     CHECK(document.structureRevision() == 0);
     CHECK(document.styleRevision() == 0);
 }
-
 
 TEST_CASE("TextDocument tracks paragraph structure changes", "[TextDocument]") {
     TextDocument document;
@@ -117,8 +117,8 @@ TEST_CASE("TextDocument tracks paragraph structure changes", "[TextDocument]") {
     }
 }
 
-
-TEST_CASE("TextDocument rejects invalid paragraph operations without changing revisions", "[TextDocument]") {
+TEST_CASE("TextDocument rejects invalid paragraph operations without changing revisions",
+          "[TextDocument]") {
     TextDocument document;
 
     CHECK_FALSE(document.insertParagraph(2, "Invalid"));
@@ -131,7 +131,6 @@ TEST_CASE("TextDocument rejects invalid paragraph operations without changing re
     CHECK(document.structureRevision() == 0);
     CHECK(document.styleRevision() == 0);
 }
-
 
 TEST_CASE("TextDocument tracks line ending changes", "[TextDocument]") {
     TextDocument document;
@@ -155,7 +154,6 @@ TEST_CASE("TextDocument tracks line ending changes", "[TextDocument]") {
 
     CHECK(document.plainText() == "\r\n");
 }
-
 
 TEST_CASE("TextDocument tracks paragraph style definition changes", "[TextDocument]") {
     TextDocument document;
@@ -182,7 +180,6 @@ TEST_CASE("TextDocument tracks paragraph style definition changes", "[TextDocume
     CHECK(document.styleRevision() == 2);
 }
 
-
 TEST_CASE("TextDocument tracks paragraph style assignments", "[TextDocument]") {
     TextDocument document;
 
@@ -206,4 +203,32 @@ TEST_CASE("TextDocument tracks paragraph style assignments", "[TextDocument]") {
     CHECK(document.revision() == revision_before + 1);
     CHECK(document.structureRevision() == structure_before);
     CHECK(document.styleRevision() == styles_before);
+}
+
+TEST_CASE("Paragraph copies and moves maintain distinct identities", "[Paragraph][Identity]") {
+    Paragraph original{"A"};
+    const auto original_id = original.instanceId();
+
+    Paragraph copied{original};
+    CHECK(copied.instanceId() != original_id);
+    CHECK(copied.text().utf8() == "A");
+
+    Paragraph assigned;
+    const auto assigned_id = assigned.instanceId();
+    assigned = original;
+    CHECK(assigned.instanceId() != original_id);
+    CHECK(assigned.instanceId() != assigned_id);
+
+    Paragraph moved{std::move(original)};
+    CHECK(moved.instanceId() == original_id);
+    CHECK(original.instanceId() != original_id);
+    CHECK(moved.text().utf8() == "A");
+
+    Paragraph move_assigned;
+    const auto move_assigned_id = move_assigned.instanceId();
+    const auto moved_from_id = moved.instanceId();
+    move_assigned = std::move(moved);
+    CHECK(move_assigned.instanceId() == original_id);
+    CHECK(move_assigned.instanceId() != move_assigned_id);
+    CHECK(moved.instanceId() != moved_from_id);
 }

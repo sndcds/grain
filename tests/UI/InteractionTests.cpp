@@ -215,3 +215,42 @@ TEST_CASE("View drag state is cancelled on focus loss and hiding", "[View][Lifec
     CHECK_FALSE(view.dragging());
     CHECK(view.cancellation_count == 2);
 }
+
+TEST_CASE("Invisible Views are skipped during hit testing", "[View][Visibility][Events]") {
+    View root;
+    auto& bottom = root.addChild<DragView>();
+    auto& top = root.addChild<DragView>();
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
+    root.updateLayoutIfNeeded();
+    bottom.setLayoutBounds(Rectd{10.0, 10.0, 100.0, 60.0});
+    top.setLayoutBounds(Rectd{10.0, 10.0, 100.0, 60.0});
+    top.setVisible(false);
+
+    root.dispatchMouseEvent(
+        mouseEvent(EventType::MouseButtonDown, {20.0, 20.0}, MouseButton::Left));
+
+    CHECK(bottom.dragging());
+    CHECK_FALSE(top.dragging());
+}
+
+TEST_CASE("Invisible parent Views exclude their subtree from hit testing",
+          "[View][Visibility][Events]") {
+    View root;
+    auto& bottom = root.addChild<DragView>();
+    auto& parent = root.addChild<View>();
+    auto& top = parent.addChild<DragView>();
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
+    root.updateLayoutIfNeeded();
+    bottom.setLayoutBounds(Rectd{10.0, 10.0, 100.0, 60.0});
+    parent.setLayoutBounds(Rectd{10.0, 10.0, 100.0, 60.0});
+    top.setLayoutBounds(Rectd{10.0, 10.0, 100.0, 60.0});
+    parent.setVisible(false);
+
+    root.dispatchMouseEvent(
+        mouseEvent(EventType::MouseButtonDown, {20.0, 20.0}, MouseButton::Left));
+
+    CHECK(bottom.dragging());
+    CHECK_FALSE(top.dragging());
+}

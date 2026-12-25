@@ -5,13 +5,12 @@
 namespace Grain {
 
 class UIMenuSeparator final : public Component {
-public:
+  public:
     UIMenuSeparator();
 
-    void draw(
-        GraphicContext& gc,
-        const Rectd& dirty_rect
-    ) override;
+    [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
+
+    void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
     void layoutSizing() override;
 };

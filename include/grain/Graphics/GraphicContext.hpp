@@ -151,6 +151,7 @@ class GraphicContext {
     virtual void drawTextLayout(const TextLayout& layout, const Vec2d& position,
                                 const Color& color) = 0;
 
+    // start and end are grapheme-cluster boundary indices; end is exclusive.
     virtual void drawTextLayoutRange(const TextLayout& layout, const Vec2d& position, int32_t start,
                                      int32_t end, const Color& color) = 0;
 

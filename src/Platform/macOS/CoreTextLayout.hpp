@@ -3,9 +3,9 @@
 
 #include <CoreText/CoreText.h>
 
-#include <grain/Text/TextLayout.hpp>
-#include <grain/Text/Font.hpp>
 #include <grain/String/String.hpp>
+#include <grain/Text/Font.hpp>
+#include <grain/Text/TextLayout.hpp>
 
 #include "CFObject.hpp"
 
@@ -14,11 +14,8 @@
 namespace Grain {
 
 class CoreTextLayout final : public TextLayout {
-public:
-    CoreTextLayout(
-        const String& text,
-        const Font& font
-    );
+  public:
+    CoreTextLayout(const String& text, const Font& font);
 
     ~CoreTextLayout() override = default;
 
@@ -32,10 +29,10 @@ public:
         return line_.get();
     }
 
-private:
+  private:
     CFObject<CTLineRef> line_;
 
-    // Maps Grain UTF-8 code-point indices to Core Text UTF-16 indices.
+    // Maps grapheme-cluster boundaries to Core Text UTF-16 indices.
     std::vector<CFIndex> string_indices_;
 };
 

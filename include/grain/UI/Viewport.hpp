@@ -16,6 +16,10 @@ class Viewport : public View {
     Viewport();
     ~Viewport() override = default;
 
+    [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
+    [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
+    [[nodiscard]] auto performAccessibilityAction(AccessibilityAction action) -> bool override;
+
     Viewport(const Viewport&) = delete;
     auto operator=(const Viewport&) -> Viewport& = delete;
 
@@ -84,6 +88,10 @@ class Viewport : public View {
 
     void setVerticalScrollBarVisibility(ScrollBarVisibility visibility);
 
+    [[nodiscard]] auto verticalScrollBarVisibility() const noexcept -> ScrollBarVisibility {
+        return vertical_scrollbar_visibility_;
+    }
+
     [[nodiscard]] auto horizontalScrollBarVisible() const -> bool {
         return horizontal_scrollbar_visible_;
     }
@@ -93,7 +101,15 @@ class Viewport : public View {
     }
 
     void setScrollBarThickness(double thickness);
+
+    [[nodiscard]] auto scrollBarThickness() const noexcept -> double {
+        return scrollbar_thickness_;
+    }
+
     void setScrollStep(double step);
+    [[nodiscard]] auto scrollStep() const noexcept -> double {
+        return scroll_step_;
+    }
     void setMinimumThumbSize(double size);
 
     //------------------------------------------------------------------------------
@@ -109,7 +125,8 @@ class Viewport : public View {
     void zoomOut();
     void resetZoom();
 
-    void zoomAt(const Vec2d& position, double factor);
+    // The pointer is View-local. Preserve its content position when scroll limits allow it.
+    void zoomAt(const Vec2d& local_position, double factor);
 
     void setMinZoom(double zoom);
     void setMaxZoom(double zoom);
@@ -157,9 +174,16 @@ class Viewport : public View {
     //  Utils
     //--------------------------------------------------------------------------
 
-    [[nodiscard]] auto screenToContentPosition(const Vec2d& position) const -> Vec2d;
+    // Convert between root/window positions and content-logical positions.
+    [[nodiscard]] auto screenToContentPosition(const Vec2d& root_position) const -> Vec2d;
 
-    [[nodiscard]] auto contentToScreenPosition(const Vec2d& position) const -> Vec2d;
+    [[nodiscard]] auto contentToScreenPosition(const Vec2d& content_position) const -> Vec2d;
+
+    // Logical rectangle currently visible after scrollbars and zoom. Ensure
+    // scrolls the minimum amount, aligns oversized rectangles to their leading
+    // edge, and returns false for invalid geometry or no visible viewport area.
+    [[nodiscard]] auto visibleContentRect() const -> Rectd;
+    auto ensureContentRectVisible(const Rectd& rect) -> bool;
 
   protected:
     void onInteractionCancelled() override;

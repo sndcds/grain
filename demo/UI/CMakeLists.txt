@@ -37,3 +37,42 @@ target_link_libraries(
         PRIVATE
         Grain
 )
+
+# popup_demo
+
+add_executable(
+        popup_demo
+        PopupDemo.cpp
+)
+
+target_link_libraries(
+        popup_demo
+        PRIVATE
+        Grain
+)
+
+# component_state_demo
+
+add_executable(
+        component_state_demo
+        ComponentStateDemo.cpp
+)
+
+target_link_libraries(
+        component_state_demo
+        PRIVATE
+        Grain
+)
+
+# text_field_demo
+
+add_executable(
+        text_field_demo
+        TextFieldDemo.cpp
+)
+
+target_link_libraries(
+        text_field_demo
+        PRIVATE
+        Grain
+)

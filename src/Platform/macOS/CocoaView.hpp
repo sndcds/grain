@@ -5,11 +5,12 @@
 namespace Grain::Platform {
 
 class CocoaView final : public View {
-public:
+  public:
     explicit CocoaView(Grain::View* view);
 
     ~CocoaView() override;
 
+    void detach() override;
     void setEventHandler(EventHandler handler) override;
 
     void requestRedraw() override;
@@ -18,7 +19,7 @@ public:
     [[nodiscard]] void* nativeView() override;
     [[nodiscard]] Vec2d mousePos() const override;
 
-private:
+  private:
     class Impl;
     std::unique_ptr<Impl> impl_;
 };

@@ -22,6 +22,10 @@ class Slider : public Component {
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
     auto handleEvent(const Event& event) -> bool override;
 
+    [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
+    [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
+    [[nodiscard]] auto performAccessibilityAction(AccessibilityAction action) -> bool override;
+
     void setRange(double min, double max);
     void setValue(double value);
     void setStep(double step);
@@ -33,18 +37,21 @@ class Slider : public Component {
     }
 
     void setTrackColor(const Color& color);
+    [[nodiscard]] auto trackColor() const -> Color;
     void setTrackSize(double track_size);
     [[nodiscard]] auto trackSize() const -> double {
         return track_size_;
     }
 
     void setHandleColor(const Color& color);
+    [[nodiscard]] auto handleColor() const -> Color;
     void setHandleSize(const Sized& handle_size);
     [[nodiscard]] auto handleSize() const -> const Sized& {
         return handle_size_;
     }
 
     void setIndicatorColor(const Color& color);
+    [[nodiscard]] auto indicatorColor() const -> Color;
 
     [[nodiscard]] auto min() const -> double {
         return min_;
@@ -67,16 +74,18 @@ class Slider : public Component {
     [[nodiscard]] auto orientation() const -> Orientation;
 
     Grain::Events::Emitter<double> valueChanged;
+    Grain::Events::Emitter<Orientation> orientationChanged;
 
   private:
     void onInteractionCancelled() override;
 
     [[nodiscard]] auto clampValue(double value) const -> double;
+    [[nodiscard]] auto normalStep() const -> double;
+    void adjustValue(double direction, int multiplier = 1);
 
     // Track geometry.
     [[nodiscard]] auto trackStart() const -> Vec2d;
     [[nodiscard]] auto trackEnd() const -> Vec2d;
-    [[nodiscard]] auto zeroPosition() const -> Vec2d;
     [[nodiscard]] auto handlePosition() const -> Vec2d;
     [[nodiscard]] auto trackRect() const -> Rectd;
 
@@ -102,10 +111,6 @@ class Slider : public Component {
     Vec2d drag_offset_;
 
     Orientation orientation_ = Orientation::Horizontal;
-
-    Color track_color_ = {0.5f, 0.5f, 0.5f, 0.5f};
-    Color indicator_color_ = {0.2f, 0.5f, 1.0f, 1.0f};
-    Color handle_color_ = {0.0f, 0.0f, 0.0f, 1.0f};
 };
 
 } // namespace Grain

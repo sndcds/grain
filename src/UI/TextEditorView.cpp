@@ -42,6 +42,7 @@ void TextEditorView::setDocument(Text::TextDocument document) {
     content_view_->setDocument(document_);
 
     requestRedraw();
+    documentReplaced.emit();
 }
 
 void TextEditorView::setLayoutWidth(double width) {
@@ -60,6 +61,10 @@ auto TextEditorView::textPositionAt(const Vec2d& position) -> Text::TextPosition
 
 void TextEditorView::setSelection(Text::TextSelection selection) {
     content_view_->setSelection(selection);
+}
+
+void TextEditorView::setCursorVisible(bool visible) {
+    content_view_->setCursorVisible(visible);
 }
 
 auto TextEditorView::moveCursorHorizontally(Text::TextPosition position, int direction,

@@ -84,6 +84,7 @@ class TextDocument {
     [[nodiscard]] auto formatRevision() const noexcept -> std::uint64_t;
 
   private:
+    friend class TextDocumentEditor;
     friend class TextEditHistory;
 
     std::uint64_t revision_ = 0;

@@ -74,6 +74,8 @@ struct ParagraphStyle {
     double indent_left = 0.0;
     double indent_right = 0.0;
     double first_line_indent = 0.0;
+
+    auto operator==(const ParagraphStyle&) const -> bool = default;
 };
 
 struct TextFormatting {
@@ -189,6 +191,8 @@ struct InlineObject {
     [[nodiscard]] auto visible() const noexcept -> bool {
         return image != nullptr || width > 0.0 || height > 0.0;
     }
+
+    auto operator==(const InlineObject&) const -> bool = default;
 };
 
 class Paragraph {
@@ -196,6 +200,11 @@ class Paragraph {
     Paragraph();
 
     explicit Paragraph(std::string_view utf8);
+
+    Paragraph(const Paragraph& other);
+    auto operator=(const Paragraph& other) -> Paragraph&;
+    Paragraph(Paragraph&& other) noexcept;
+    auto operator=(Paragraph&& other) noexcept -> Paragraph&;
 
     // Text.
     [[nodiscard]] auto text() const noexcept -> const GraphemeText&;
@@ -271,9 +280,16 @@ class Paragraph {
 
     [[nodiscard]] auto revision() const noexcept -> std::uint64_t;
 
+    // Moves preserve identity; copies receive a new identity. Layout caches
+    // combine this with the revision to reuse only identical paragraph input.
+    [[nodiscard]] auto instanceId() const noexcept -> std::uint64_t;
+
   private:
+    [[nodiscard]] static auto makeInstanceId() noexcept -> std::uint64_t;
+
     GraphemeText text_;
     std::uint64_t revision_ = 0;
+    std::uint64_t instance_id_ = makeInstanceId();
 
     ParagraphStyleId style_id_ = 0;
     std::optional<TextAlignment> alignment_override_;

@@ -5,16 +5,16 @@
 
 #include <grain/UI/View.hpp>
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
-
 
 @interface CocoaWindowDelegate : NSObject <NSWindowDelegate>
 
 @property(nonatomic, copy) BOOL (^shouldCloseHandler)(void);
 @property(nonatomic, copy) void (^willCloseHandler)(void);
-@property (nonatomic, copy) void (^didResizeHandler)(NSSize size);
+@property(nonatomic, copy) void (^didResizeHandler)(NSSize size);
 
 @end
 
@@ -52,12 +52,10 @@
 
 @end
 
-
 namespace Grain::Platform {
 
-
 class CocoaWindow::Impl {
-public:
+  public:
     NSWindow* window_ = nil;
     NSView* native_root_view_ = nil;
     CocoaWindowDelegate* delegate = nil;
@@ -67,25 +65,18 @@ public:
     bool closing = false;
 };
 
+CocoaWindow::CocoaWindow(uint64_t id, std::string_view title, const Recti& rect,
+                         EventHandler event_handler)
+    : window_id_(id), impl_(std::make_unique<Impl>()) {
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
+    }
 
-CocoaWindow::CocoaWindow(
-    uint64_t id,
-    std::string_view title,
-    const Recti& rect,
-    EventHandler event_handler
-) :
-    window_id_(id),
-    impl_(std::make_unique<Impl>())
-{
     impl_->event_handler = std::move(event_handler);
 
-    NSString* ns_title =
-        [
-            [NSString alloc]
-            initWithBytes:title.data()
-            length:title.size()
-            encoding:NSUTF8StringEncoding
-        ];
+    NSString* ns_title = [[NSString alloc] initWithBytes:title.data()
+                                                  length:title.size()
+                                                encoding:NSUTF8StringEncoding];
 
     if (ns_title == nil) {
         ns_title = @"Grain";
@@ -93,30 +84,24 @@ CocoaWindow::CocoaWindow(
 
     const NSRect visible_rect = [[NSScreen mainScreen] visibleFrame];
 
-    const NSRect window_rect = NSMakeRect(
-        visible_rect.origin.x + rect.x,
-        NSMaxY(visible_rect) - rect.y - rect.height,
-        rect.width,
-        rect.height
-    );
+    const NSRect window_rect =
+        NSMakeRect(visible_rect.origin.x + rect.x, NSMaxY(visible_rect) - rect.y - rect.height,
+                   rect.width, rect.height);
 
-    impl_->window_ =
-        [[NSWindow alloc]
-            initWithContentRect:window_rect
-            styleMask:
-                NSWindowStyleMaskTitled |
-                NSWindowStyleMaskClosable |
-                NSWindowStyleMaskMiniaturizable |
-                NSWindowStyleMaskResizable
-            backing:NSBackingStoreBuffered
-            defer:NO
-        ];
+    impl_->window_ = [[NSWindow alloc]
+        initWithContentRect:window_rect
+                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                            NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
 
     if (impl_->window_ == nil) {
+        [ns_title release];
         return;
     }
 
     [impl_->window_ setTitle:ns_title];
+    [ns_title release];
     [impl_->window_ setAcceptsMouseMovedEvents:YES];
 
     // Install the delegate
@@ -124,7 +109,7 @@ CocoaWindow::CocoaWindow(
     impl_->delegate = [[CocoaWindowDelegate alloc] init];
 
     impl_->delegate.shouldCloseHandler = ^BOOL {
-        return YES;
+      return YES;
     };
 
     impl_->delegate.willCloseHandler = [this]() {
@@ -138,10 +123,7 @@ CocoaWindow::CocoaWindow(
     impl_->delegate.didResizeHandler = [this](NSSize size) {
         Event event;
         event.type_ = EventType::WindowResize;
-        event.window_size_ = {
-                static_cast<double>(size.width),
-                static_cast<double>(size.height)
-        };
+        event.window_size_ = {static_cast<double>(size.width), static_cast<double>(size.height)};
 
         emitEvent(event);
     };
@@ -149,28 +131,31 @@ CocoaWindow::CocoaWindow(
     impl_->window_.delegate = impl_->delegate;
 }
 
-
 CocoaWindow::~CocoaWindow() {
     if (impl_ == nullptr) {
         return;
     }
-
-    if (impl_->native_root_view_ != nil) {
-        Grain::setGrainRootViewEventHandler(
-            impl_->native_root_view_,
-            {}
-        );
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
     }
+
+    Grain::detachGrainRootView(impl_->native_root_view_);
 
     if (impl_->window_ != nil) {
         impl_->window_.delegate = nil;
+        [impl_->window_ setContentView:nil];
         [impl_->window_ close];
-        impl_->window_ = nil;
     }
 
+    [impl_->native_root_view_ release];
     impl_->native_root_view_ = nil;
-}
 
+    [impl_->window_ release];
+    impl_->window_ = nil;
+
+    [impl_->delegate release];
+    impl_->delegate = nil;
+}
 
 void CocoaWindow::show() {
     if (impl_->window_ == nil) {
@@ -180,59 +165,49 @@ void CocoaWindow::show() {
     [impl_->window_ makeKeyAndOrderFront:nil];
 }
 
-
 void CocoaWindow::requestRedraw() {
-    if (impl_ == nullptr ||
-        impl_->native_root_view_ == nil) {
+    if (impl_ == nullptr || impl_->native_root_view_ == nil) {
         return;
     }
 
     [impl_->native_root_view_ setNeedsDisplay:YES];
 }
 
-
 void CocoaWindow::setRootView(Grain::Platform::View* platform_view) {
 
-    if (impl_ == nullptr ||
-        impl_->window_ == nil) {
+    if (impl_ == nullptr || impl_->window_ == nil) {
         return;
     }
-
-    if (impl_->native_root_view_ != nil) {
-        Grain::setGrainRootViewEventHandler(
-            impl_->native_root_view_,
-            {}
-        );
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
     }
 
+    NSView* old_root = impl_->native_root_view_;
+    Grain::detachGrainRootView(old_root);
     [impl_->window_ setContentView:nil];
+    [old_root release];
     impl_->native_root_view_ = nil;
 
     if (platform_view == nullptr) {
         return;
     }
 
-    platform_view->setEventHandler(
-        [this](const Event& source_event) -> void {
-            Event event = source_event;
-            event.window_id_ = window_id_;
-            emitEvent(event);
-        }
-    );
-
     auto nativeView = static_cast<NSView*>(platform_view->nativeView());
     if (nativeView == nil) {
         return;
     }
 
-    impl_->native_root_view_ = nativeView;
+    platform_view->setEventHandler([this](const Event& source_event) -> void {
+        Event event = source_event;
+        event.window_id_ = window_id_;
+        emitEvent(event);
+    });
 
+    impl_->native_root_view_ = [nativeView retain];
     [impl_->window_ setContentView:nativeView];
 
-    [nativeView setAutoresizingMask:
-        NSViewWidthSizable | NSViewHeightSizable];
+    [nativeView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 }
-
 
 auto CocoaWindow::contentBounds() const -> Rectd {
 
@@ -242,14 +217,8 @@ auto CocoaWindow::contentBounds() const -> Rectd {
 
     NSRect bounds = impl_->window_.contentView.bounds;
 
-    return {
-        bounds.origin.x,
-        bounds.origin.y,
-        bounds.size.width,
-        bounds.size.height
-    };
+    return {bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height};
 }
-
 
 void CocoaWindow::setEventHandler(EventHandler event_handler) {
     if (!impl_) {
@@ -259,7 +228,6 @@ void CocoaWindow::setEventHandler(EventHandler event_handler) {
     impl_->event_handler = std::move(event_handler);
 }
 
-
 auto CocoaWindow::nativeWindow() const -> void* {
     if (impl_ == nullptr || impl_->window_ == nil) {
         return nullptr;
@@ -267,7 +235,6 @@ auto CocoaWindow::nativeWindow() const -> void* {
 
     return static_cast<void*>(impl_->window_);
 }
-
 
 void CocoaWindow::emitEvent(const Event& source_event) {
     if (!impl_ || !impl_->event_handler) {
@@ -279,6 +246,5 @@ void CocoaWindow::emitEvent(const Event& source_event) {
 
     impl_->event_handler(event);
 }
-
 
 } // namespace Grain::Platform

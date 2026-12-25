@@ -74,6 +74,12 @@ option(
         OFF
 )
 
+option(
+        GRAIN_SUPPRESS_WARNINGS
+        "Suppress all compiler warnings (legacy default; disable for warning-enabled builds)"
+        ON
+)
+
 set(
         GRAIN_LINUX_BACKEND
         "X11"
@@ -159,7 +165,6 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
             -Wcast-align
             -Wextra-semi
             -Wundef
-            -w
     )
 
 elseif(MSVC)
@@ -170,6 +175,20 @@ elseif(MSVC)
             /W4
             /permissive-
     )
+
+endif()
+
+if(GRAIN_SUPPRESS_WARNINGS AND NOT GRAIN_WARNINGS_AS_ERRORS)
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+
+        target_compile_options(
+                GrainWarnings
+                INTERFACE
+                -w
+        )
+
+    endif()
 
 endif()
 
@@ -241,6 +260,8 @@ target_sources(
         Grain
         PRIVATE
 
+        src/Platform/MainThread.cpp
+
         src/Type/FixValue.cpp
 
         src/Core/ThreadPool.cpp
@@ -302,6 +323,7 @@ target_sources(
         src/Text/GlyphEncoder.cpp
         src/Text/GlyphDecoder.cpp
         src/Text/GraphemeSegmenter.cpp
+        src/Text/Utf16Map.cpp
         src/Text/WordSegmenter.cpp
         src/Text/GraphemeTranscoder.cpp
         src/Text/GraphemeText.cpp
@@ -347,17 +369,32 @@ target_sources(
 
         src/Input/Input.cpp
 
+        src/UI/Accessibility.cpp
         src/UI/UIElement.cpp
         src/UI/View.cpp
         src/UI/Viewport.cpp
         src/UI/Popup.cpp
+        src/UI/PopupInteraction.cpp
         src/UI/MenuPopup.cpp
+        src/UI/PopUpButton.cpp
+        src/UI/ComboBox.cpp
+        src/UI/SelectionModel.cpp
         src/UI/Component.cpp
+        src/UI/UIStyle.cpp
+        src/UI/LabelTextLayout.cpp
         src/UI/Label.cpp
         src/UI/Button.cpp
+        src/UI/ToggleComponent.cpp
+        src/UI/CheckBox.cpp
+        src/UI/RadioButton.cpp
+        src/UI/ImageView.cpp
+        src/UI/ProgressIndicator.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
+        src/UI/TextFieldInputClient.cpp
+        src/UI/SearchField.cpp
         src/UI/TextEditor.cpp
+        src/UI/TextEditorClipboard.cpp
         src/UI/TextEditorController.cpp
         src/UI/TextEditorView.cpp
         src/UI/ParagraphLayoutView.cpp
@@ -508,6 +545,7 @@ target_sources(
         include/grain/Text/Unicode/detail/WordBreakUnicodeData.hpp
         include/grain/Text/GraphemeTranscoder.hpp
         include/grain/Text/GraphemeText.hpp
+        include/grain/Text/Utf16Map.hpp
         include/grain/Text/ParagraphHeightIndex.hpp
 
         include/grain/Image/Image.hpp
@@ -530,15 +568,25 @@ target_sources(
         include/grain/Movie/Movie.hpp
         include/grain/Movie/MovieWriter.hpp
 
+        include/grain/UI/Accessibility.hpp
         include/grain/UI/View.hpp
         include/grain/UI/Viewport.hpp
         include/grain/UI/Popup.hpp
         include/grain/UI/MenuPopup.hpp
+        include/grain/UI/PopUpButton.hpp
+        include/grain/UI/ComboBox.hpp
+        include/grain/UI/SelectionModel.hpp
         include/grain/UI/Component.hpp
         include/grain/UI/Label.hpp
         include/grain/UI/Button.hpp
+        include/grain/UI/ToggleComponent.hpp
+        include/grain/UI/CheckBox.hpp
+        include/grain/UI/RadioButton.hpp
+        include/grain/UI/ImageView.hpp
+        include/grain/UI/ProgressIndicator.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp
+        include/grain/UI/SearchField.hpp
         include/grain/UI/TextEditor.hpp
         include/grain/UI/TextEditorView.hpp
         include/grain/UI/ParagraphLayoutView.hpp
@@ -546,6 +594,7 @@ target_sources(
         include/grain/UI/LayoutResult.hpp
         include/grain/UI/LayoutStyle.hpp
         include/grain/UI/UIElement.hpp
+        include/grain/UI/UIStyle.hpp
         include/grain/UI/UIStyles.hpp
         include/grain/UI/UIMenuItem.hpp
         include/grain/UI/UIMenuSeparator.hpp
@@ -629,6 +678,16 @@ target_sources(
 #   Platform implementation
 #-------------------------------------------------------------------------------
 
+if(NOT APPLE)
+
+    target_sources(
+            Grain
+            PRIVATE
+            src/Platform/UnsupportedPopup.cpp
+    )
+
+endif()
+
 if(APPLE)
 
     target_sources(
@@ -645,6 +704,7 @@ if(APPLE)
             src/Platform/macOS/CoreTextLayout.mm
             src/Platform/macOS/CocoaFont.mm
             src/Platform/macOS/GrainRootView.mm
+            src/Platform/macOS/GrainAccessibilityElement.mm
             src/Platform/macOS/CocoaAnimationDriver.mm
             src/DSP/FFT/macOS/AccelerateFFT.cpp
     )

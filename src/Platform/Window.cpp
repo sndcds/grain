@@ -3,6 +3,7 @@
 
 #include "../../include/grain/Platform/Platform.hpp"
 
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <utility>
@@ -22,7 +23,15 @@ class Window::Impl {
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
-Window::~Window() = default;
+Window::~Window() {
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
+    if (impl_ != nullptr && impl_->root_view_ != nullptr) {
+        impl_->root_view_->host_window_ = nullptr;
+        impl_->root_view_->prepareForDestructionFromDestructor();
+    }
+}
 
 auto Window::id() const -> uint64_t {
     return impl_->id_;
@@ -72,8 +81,18 @@ void Window::setRootView(std::unique_ptr<View> view) {
     if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
         return;
     }
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
 
+    if (impl_->root_view_ != nullptr) {
+        impl_->root_view_->prepareForDestruction();
+        impl_->root_view_->host_window_ = nullptr;
+    }
     impl_->root_view_ = std::move(view);
+    if (impl_->root_view_ != nullptr) {
+        impl_->root_view_->host_window_ = this;
+    }
 
     if (impl_->root_view_ == nullptr) {
         impl_->platform_window_->setRootView(nullptr);

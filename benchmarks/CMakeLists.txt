@@ -51,3 +51,21 @@ target_compile_features(
         PRIVATE
         cxx_std_23
 )
+
+
+add_executable(
+        GrainUIBenchmark
+        UIBenchmark.cpp
+)
+
+target_link_libraries(
+        GrainUIBenchmark
+        PRIVATE
+        Grain
+)
+
+target_compile_features(
+        GrainUIBenchmark
+        PRIVATE
+        cxx_std_23
+)

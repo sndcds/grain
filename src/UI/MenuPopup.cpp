@@ -1,12 +1,18 @@
-#include <grain/UI/MenuPopup.hpp>
+#include "MenuPopupView.hpp"
 
-#include <grain/UI/View.hpp>
+#include <grain/Platform/Platform.hpp>
+#include <grain/Platform/Window.hpp>
 #include <grain/UI/UIMenuItem.hpp>
 #include <grain/UI/UIMenuSeparator.hpp>
-#include <grain/Platform/Window.hpp>
+#include <grain/UI/View.hpp>
+#include <grain/UI/Viewport.hpp>
 
-#include <functional>
+#include <algorithm>
+#include <cmath>
+#include <exception>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -14,283 +20,222 @@ namespace Grain {
 
 namespace {
 
-class MenuPopupView final : public View {
-public:
-    using ActivateHandler = std::function<void(std::size_t)>;
-    using EscapeHandler = std::function<void()>;
+auto validConstraint(double minimum, double maximum) -> bool {
+    return std::isfinite(minimum) && minimum >= 0.0 && !std::isnan(maximum) && maximum >= minimum &&
+           (std::isfinite(maximum) || maximum == std::numeric_limits<double>::infinity());
+}
 
-    void setActivateHandler(ActivateHandler handler) {
-        activate_handler_ = std::move(handler);
+auto validConstraints(const Sized& minimum, const Sized& maximum) -> bool {
+    return validConstraint(minimum.width, maximum.width) &&
+           validConstraint(minimum.height, maximum.height);
+}
+
+auto finiteSize(double value) -> double {
+    return std::isfinite(value) && value > 0.0 ? value : 0.0;
+}
+
+void recordError(std::exception_ptr& target) {
+    if (target == nullptr) {
+        target = std::current_exception();
     }
-
-    void setEscapeHandler(EscapeHandler handler) {
-        escape_handler_ = std::move(handler);
-    }
-
-    auto addMenuItem(
-        const PopupItem& item,
-        const LayoutComponentStyle& item_style,
-        const LayoutComponentStyle& separator_style
-    ) -> UIMenuItem* {
-        if (item.type == PopupItemType::Separator) {
-            auto& separator = addChild<UIMenuSeparator>();
-            separator.setStyle(separator_style);
-            buttons_.push_back(nullptr);
-            return nullptr;
-        }
-
-        const bool initially_selected =
-            hasStatus(item.status, PopupItemStatus::Selected);
-
-        auto& button = addChild<UIMenuItem>(
-            item.label,
-            item.icon,
-            initially_selected
-        );
-
-        button.setStyle(item_style);
-        button.setEnabled(
-            !hasStatus(item.status, PopupItemStatus::Disabled)
-        );
-
-        const std::size_t index = buttons_.size();
-
-        click_connections_.emplace_back(
-            button.clicked.connect([this, index]() { activate(index); }));
-
-        buttons_.push_back(&button);
-
-        return &button;
-    }
-
-    void initializeActiveItem() {
-        for (std::size_t i = 0; i < buttons_.size(); ++i) {
-            if (isNavigable(i)) {
-                setActiveIndex(i);
-                return;
-            }
-        }
-    }
-
-    void resetInteractionState() {
-        clearHoverState();
-
-        active_index_ = static_cast<std::size_t>(-1);
-
-        for (UIMenuItem* button : buttons_) {
-            if (button != nullptr) {
-                button->resetInteractionState();
-            }
-        }
-    }
-
-    void handleKeyEvent(const Event& event) override {
-        if (event.type_ != EventType::KeyDown) {
-            return;
-        }
-
-        switch (event.key_) {
-            case KeyCode::Up:
-                moveActive(-1);
-                return;
-
-            case KeyCode::Down:
-                moveActive(1);
-                return;
-
-            case KeyCode::Enter:
-            case KeyCode::CarriageReturn:
-            case KeyCode::Space:
-                activateActive();
-                return;
-
-            case KeyCode::Escape:
-                if (escape_handler_) {
-                    escape_handler_();
-                }
-                return;
-
-            default:
-                break;
-        }
-
-        View::handleKeyEvent(event);
-    }
-
-private:
-    std::vector<UIMenuItem*> buttons_;
-    std::size_t active_index_ = static_cast<std::size_t>(-1);
-
-    ActivateHandler activate_handler_;
-    EscapeHandler escape_handler_;
-
-    // Disconnect item slots before the handlers and View base children are destroyed.
-    std::vector<Events::Emitter<>::ScopedConnection> click_connections_;
-
-    [[nodiscard]]
-    auto isNavigable(std::size_t index) const -> bool {
-        return index < buttons_.size() &&
-               buttons_[index] != nullptr &&
-               buttons_[index]->enabled();
-    }
-
-    void setActiveIndex(std::size_t index) {
-        if (!isNavigable(index)) {
-            return;
-        }
-
-        if (active_index_ < buttons_.size() &&
-            buttons_[active_index_] != nullptr) {
-            buttons_[active_index_]->setActive(false);
-        }
-
-        active_index_ = index;
-        buttons_[active_index_]->setActive(true);
-    }
-
-    void moveActive(int direction) {
-        if (buttons_.empty()) {
-            return;
-        }
-
-        const std::size_t count = buttons_.size();
-
-        std::size_t index = active_index_;
-
-        for (std::size_t attempt = 0; attempt < count; ++attempt) {
-            if (direction > 0) {
-                index = index == static_cast<std::size_t>(-1)
-                    ? 0
-                    : (index + 1) % count;
-            }
-            else {
-                index = index == static_cast<std::size_t>(-1)
-                    ? count - 1
-                    : (index == 0 ? count - 1 : index - 1);
-            }
-
-            if (isNavigable(index)) {
-                setActiveIndex(index);
-                return;
-            }
-        }
-    }
-
-    void activate(std::size_t index) {
-        if (!isNavigable(index)) {
-            return;
-        }
-
-        setActiveIndex(index);
-
-        if (activate_handler_) {
-            activate_handler_(index);
-        }
-    }
-
-    void activateActive() {
-        if (isNavigable(active_index_)) {
-            buttons_[active_index_]->click();
-        }
-    }
-};
+}
 
 } // namespace
 
-
 class MenuPopup::Impl {
-public:
+  public:
     MenuPopup* owner_ = nullptr;
 
     // These styles must outlive the View and its child Components.
     MenuPopupLayout layout_;
-
     std::vector<PopupItem> items_;
     std::vector<UIMenuItem*> buttons_;
 
-    // Destroy Popup before destroying layout_ and items_.
+    SelectionModel* model_ = nullptr;
+    MenuPopupView* menu_view_ = nullptr;
+    Viewport* viewport_ = nullptr;
+
+    Sized size_{};
+    Sized fit_minimum_{};
+    Sized fit_maximum_{std::numeric_limits<double>::infinity(),
+                       std::numeric_limits<double>::infinity()};
+    bool fit_constraints_set_ = false;
+
+    // Destroy connections, then Popup, before layout and items.
     std::unique_ptr<Popup> popup_;
+    Events::Emitter<PopupCloseEvent>::ScopedConnection close_connection_;
+    std::optional<SelectionItemId> pending_activation_;
 
-    Impl(
-        MenuPopup& owner,
-        Window& parent,
-        std::vector<PopupItem> items,
-        const Rectd& anchor,
-        const Sized& size,
-        const MenuPopupLayout& layout,
-        const PopupOptions& options
-    )
-        : owner_(&owner),
-          layout_(layout),
-          items_(std::move(items))
-    {
+    Impl(MenuPopup& owner, Window& parent, std::vector<PopupItem> items, const Rectd& anchor,
+         const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options,
+         std::unique_ptr<Platform::Popup> backend)
+        : owner_(&owner), layout_(layout), items_(std::move(items)), size_(size) {
         auto content = std::make_unique<MenuPopupView>();
-
-        buttons_.reserve(items_.size());
-
-        for (const PopupItem& item : items_) {
-            UIMenuItem* button = content->addMenuItem(
-                item,
-                layout_.item,
-                layout_.separator
-            );
-
-            buttons_.push_back(button);
-        }
-
-        content->setActivateHandler(
-            [this](std::size_t index) {
-                activateItem(index);
-            }
-        );
-
-        content->setEscapeHandler([this]() {
+        menu_view_ = content.get();
+        popup_ = std::make_unique<Popup>(parent, std::move(content), anchor, size, options,
+                                         std::move(backend));
+        popup_->setContentStyle(layout_.view);
+        menu_view_->setActivateHandler([this](std::size_t index) { activateItem(index); });
+        menu_view_->setEscapeHandler([this] {
             if (popup_) {
                 popup_->hide();
             }
         });
-
-
-        popup_ = std::make_unique<Popup>(
-            parent,
-            std::move(content),
-            anchor,
-            size,
-            options
-        );
-
-        popup_->setContentStyle(layout_.view);
+        close_connection_ = popup_->closed.connect([this](PopupCloseEvent event) {
+            pending_activation_.reset();
+            owner_->closed.emit(event);
+        });
+        rebuildItems();
     }
 
-    void activateItem(std::size_t index) {
-        if (index >= items_.size()) {
+    Impl(MenuPopup& owner, Window& parent, SelectionModel& model, const Rectd& anchor,
+         const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options,
+         std::unique_ptr<Platform::Popup> backend)
+        : owner_(&owner), layout_(layout), model_(&model), size_(size) {
+        auto content = std::make_unique<Viewport>();
+        viewport_ = content.get();
+        menu_view_ = &viewport_->contentView().addChild<MenuPopupView>();
+        menu_view_->setStyle(layout_.view);
+
+        LayoutViewStyle viewport_style = layout_.view;
+        viewport_style.element.padding = {0.0, 0.0, 0.0, 0.0};
+        viewport_style.element.child_gap = 0.0;
+        viewport_->setStyle(viewport_style);
+
+        popup_ = std::make_unique<Popup>(parent, std::move(content), anchor, size, options,
+                                         std::move(backend));
+        popup_->setContentStyle(viewport_style);
+        menu_view_->setActivateHandler([this](std::size_t index) { activateItem(index); });
+        menu_view_->setEscapeHandler([this] {
+            if (popup_) {
+                static_cast<void>(popup_->dismiss(PopupCloseReason::Escape));
+            }
+        });
+        menu_view_->setActiveHandler(
+            [this](std::optional<std::size_t> index) { ensureItemVisible(index); });
+        close_connection_ = popup_->closed.connect([this](PopupCloseEvent event) {
+            pending_activation_.reset();
+            owner_->closed.emit(event);
+        });
+
+        rebuildItems();
+        static_cast<void>(fitContent({0.0, 0.0}, size));
+    }
+
+    [[nodiscard]] auto modelItems() const -> std::vector<PopupItem> {
+        std::vector<PopupItem> result;
+        if (model_ == nullptr) {
+            return result;
+        }
+
+        const auto& source = model_->items();
+        result.reserve(source.size());
+        const auto selected = model_->selectedId();
+        for (const auto& source_item : source) {
+            PopupItem item;
+            item.label = source_item.label;
+            item.icon = source_item.icon;
+            item.tag = source_item.id;
+            if (source_item.separator) {
+                item.type = PopupItemType::Separator;
+            } else {
+                item.status = PopupItemStatus::Selectable;
+                if (!source_item.enabled) {
+                    item.status = item.status | PopupItemStatus::Disabled;
+                }
+                if (selected.has_value() && *selected == source_item.id) {
+                    item.status = item.status | PopupItemStatus::Selected;
+                }
+            }
+            result.push_back(std::move(item));
+        }
+        return result;
+    }
+
+    void rebuildItems() {
+        auto converted = model_ != nullptr ? modelItems() : items_;
+        menu_view_->clearMenuItems(false);
+        buttons_.clear();
+        if (model_ != nullptr) {
+            items_ = std::move(converted);
+        }
+
+        buttons_.reserve(items_.size());
+        for (const PopupItem& item : items_) {
+            UIMenuItem* button = menu_view_->addMenuItem(item, layout_.item, layout_.separator);
+            buttons_.push_back(button);
+        }
+        menu_view_->emitAccessibilityChange();
+    }
+
+    void syncModelSelection() {
+        if (model_ == nullptr) {
             return;
         }
 
+        const auto selected = model_->selectedId();
+        for (std::size_t index = 0; index < items_.size(); ++index) {
+            PopupItem& item = items_[index];
+            if (item.type == PopupItemType::Separator) {
+                continue;
+            }
+
+            const bool is_selected = selected.has_value() && item.tag == *selected;
+            if (is_selected) {
+                item.status = item.status | PopupItemStatus::Selected;
+            } else {
+                item.status = static_cast<PopupItemStatus>(
+                    static_cast<std::uint8_t>(item.status) &
+                    ~static_cast<std::uint8_t>(PopupItemStatus::Selected));
+            }
+            if (index < buttons_.size() && buttons_[index] != nullptr) {
+                buttons_[index]->setSelected(is_selected);
+            }
+        }
+    }
+
+    void rebuildModel() {
+        rebuildItems();
+        syncModelSelection();
+        if (fit_constraints_set_) {
+            static_cast<void>(fitContent(fit_minimum_, fit_maximum_));
+        } else {
+            updateLogicalContentSize();
+        }
+        if (popup_->isVisible()) {
+            resetInteraction();
+        }
+    }
+
+    void ensureItemVisible(std::optional<std::size_t> index) {
+        if (viewport_ == nullptr || !index.has_value() || *index >= buttons_.size() ||
+            buttons_[*index] == nullptr || !buttons_[*index]->bounds().isValid()) {
+            return;
+        }
+        static_cast<void>(viewport_->ensureContentRectVisible(buttons_[*index]->bounds()));
+    }
+
+    void resetInteraction() {
+        if (model_ != nullptr) {
+            menu_view_->resetInteractionState(model_->selectedIndex());
+        } else {
+            menu_view_->resetInteractionState();
+        }
+    }
+
+    void activateLegacyItem(std::size_t index) {
         PopupItem& item = items_[index];
-
-        if (item.type == PopupItemType::Separator ||
-            hasStatus(item.status, PopupItemStatus::Disabled)) {
-            return;
-        }
-
-        const bool selectable =
-            hasStatus(item.status, PopupItemStatus::Selectable);
-
+        const bool selectable = hasStatus(item.status, PopupItemStatus::Selectable);
         if (selectable) {
-            const bool was_selected =
-                hasStatus(item.status, PopupItemStatus::Selected);
-
+            const bool was_selected = hasStatus(item.status, PopupItemStatus::Selected);
             const bool is_selected = !was_selected;
 
             if (is_selected) {
                 item.status = item.status | PopupItemStatus::Selected;
-            }
-            else {
+            } else {
                 item.status = static_cast<PopupItemStatus>(
                     static_cast<std::uint8_t>(item.status) &
-                    ~static_cast<std::uint8_t>(PopupItemStatus::Selected)
-                );
+                    ~static_cast<std::uint8_t>(PopupItemStatus::Selected));
             }
 
             if (buttons_[index] != nullptr) {
@@ -299,50 +244,255 @@ public:
         }
 
         owner_->selected.emit(item.tag);
-
         if (popup_) {
             popup_->hide();
         }
     }
 
-    void show() const {
+    void completePendingActivation() {
+        if (!pending_activation_.has_value()) {
+            return;
+        }
+
+        const SelectionItemId id = *pending_activation_;
+        pending_activation_.reset();
+        if (model_->selectedId() != id || popup_ == nullptr || !popup_->isVisible()) {
+            return;
+        }
+
+        const auto* model_item = model_->findItem(id);
+        const auto snapshot_item = std::find_if(
+            items_.begin(), items_.end(), [id](const PopupItem& item) { return item.tag == id; });
+        if (model_item == nullptr || !model_item->enabled || model_item->separator ||
+            snapshot_item == items_.end() || snapshot_item->type == PopupItemType::Separator ||
+            hasStatus(snapshot_item->status, PopupItemStatus::Disabled)) {
+            return;
+        }
+
+        std::exception_ptr error;
+        try {
+            owner_->activated.emit(id);
+        } catch (...) {
+            recordError(error);
+        }
+        try {
+            static_cast<void>(popup_->dismiss(PopupCloseReason::Activation));
+        } catch (...) {
+            recordError(error);
+        }
+        if (error != nullptr) {
+            std::rethrow_exception(error);
+        }
+    }
+
+    auto activateModelItem(std::size_t index) -> bool {
+        if (pending_activation_.has_value()) {
+            return false;
+        }
+
+        const SelectionItemId id = items_[index].tag;
+        pending_activation_ = id;
+        bool accepted = false;
+        try {
+            accepted = model_->select(id);
+        } catch (...) {
+            if (pending_activation_ == id) {
+                pending_activation_.reset();
+            }
+            throw;
+        }
+        if (!accepted) {
+            pending_activation_.reset();
+        }
+        // SelectionModel's idle phase completes immediate activations before
+        // select() returns and deferred activations after the FIFO drains.
+        return accepted;
+    }
+
+    void activateItem(std::size_t index) {
+        if (index >= items_.size()) {
+            return;
+        }
+
+        PopupItem& item = items_[index];
+        if (item.type == PopupItemType::Separator ||
+            hasStatus(item.status, PopupItemStatus::Disabled)) {
+            return;
+        }
+
+        if (model_ != nullptr) {
+            static_cast<void>(activateModelItem(index));
+        } else {
+            activateLegacyItem(index);
+        }
+    }
+
+    auto activateItem(SelectionItemId id) -> bool {
+        if (model_ == nullptr || popup_ == nullptr || !popup_->isVisible() ||
+            pending_activation_.has_value()) {
+            return false;
+        }
+
+        // Resolve the ID in this menu snapshot, never through a potentially
+        // different current-model index.
+        const auto iterator = std::find_if(items_.begin(), items_.end(),
+                                           [id](const PopupItem& item) { return item.tag == id; });
+        if (iterator == items_.end()) {
+            return false;
+        }
+        const auto& item = *iterator;
+        if (item.type == PopupItemType::Separator ||
+            hasStatus(item.status, PopupItemStatus::Disabled)) {
+            return false;
+        }
+
+        const auto index = static_cast<std::size_t>(std::distance(items_.begin(), iterator));
+        return activateModelItem(index);
+    }
+
+    [[nodiscard]] auto activeItemId() const noexcept -> std::optional<SelectionItemId> {
+        if (model_ == nullptr || menu_view_ == nullptr) {
+            return std::nullopt;
+        }
+        const auto active = menu_view_->activeIndex();
+        if (!active.has_value() || *active >= items_.size()) {
+            return std::nullopt;
+        }
+        return items_[*active].tag;
+    }
+
+    [[nodiscard]] auto scrollPosition() const noexcept -> Vec2d {
+        return viewport_ != nullptr ? viewport_->scrollPosition() : Vec2d{};
+    }
+
+    void beginAccessibilityBatch() {
+        if (popup_ == nullptr) {
+            return;
+        }
+        popup_->contentView().traverse([](UIElement& element) {
+            element.beginAccessibilityNotificationBatch();
+            return true;
+        });
+    }
+
+    template <typename Pending> auto endAccessibilityBatch(Pending&& pending) -> bool {
+        if (popup_ == nullptr) {
+            return false;
+        }
+
+        bool active = false;
+        popup_->contentView().traverse([&](UIElement& element) {
+            if (pending()) {
+                active = true;
+                return false;
+            }
+            active = element.endAccessibilityNotificationBatch() || active;
+            if (pending()) {
+                active = true;
+                return false;
+            }
+            return true;
+        });
+        return active;
+    }
+
+    void show() {
         if (!popup_) {
             return;
         }
 
-        auto& content = popup_->contentView();
-        auto& menu_view = static_cast<MenuPopupView&>(content);
+        if (model_ != nullptr) {
+            if (fit_constraints_set_) {
+                static_cast<void>(fitContent(fit_minimum_, fit_maximum_));
+            }
+            popup_->show();
+            resetInteraction();
+        } else {
+            resetInteraction();
+            popup_->show();
+        }
+    }
 
-        menu_view.resetInteractionState();
+    [[nodiscard]] auto preferredContentSize() -> Sized {
+        if (menu_view_ == nullptr) {
+            return size_;
+        }
 
-        popup_->show();
+        menu_view_->traversePostOrder([](UIElement& element) {
+            element.layoutSizing();
+            element.layoutPreferredSizing();
+            return true;
+        });
+        return menu_view_->preferredSize();
+    }
+
+    void updateLogicalContentSize() {
+        if (viewport_ != nullptr) {
+            viewport_->setContentSize(preferredContentSize());
+        }
+    }
+
+    auto fitContent(const Sized& minimum, const Sized& maximum) -> bool {
+        if (model_ == nullptr || !validConstraints(minimum, maximum)) {
+            return false;
+        }
+
+        const Sized preferred = preferredContentSize();
+        const Sized fitted{
+            std::clamp(finiteSize(preferred.width), minimum.width, maximum.width),
+            std::clamp(finiteSize(preferred.height), minimum.height, maximum.height)};
+
+        fit_minimum_ = minimum;
+        fit_maximum_ = maximum;
+        fit_constraints_set_ = true;
+        size_ = fitted;
+        updateLogicalContentSize();
+        popup_->resize(fitted);
+        return true;
+    }
+
+    void resize(const Sized& size) {
+        size_ = size;
+        fit_constraints_set_ = false;
+        popup_->resize(size);
     }
 };
 
+MenuPopup::MenuPopup(Window& parent, std::vector<PopupItem> items, const Rectd& anchor,
+                     const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options)
+    : impl_(std::make_unique<Impl>(*this, parent, std::move(items), anchor, size, layout, options,
+                                   Platform::createPopup())) {}
 
-MenuPopup::MenuPopup(
-    Window& parent,
-    std::vector<PopupItem> items,
-    const Rectd& anchor,
-    const Sized& size,
-    const MenuPopupLayout& layout,
-    const PopupOptions& options
-)
-    : impl_(std::make_unique<Impl>(
-        *this,
-        parent,
-        std::move(items),
-        anchor,
-        size,
-        layout,
-        options
-    ))
-{
+MenuPopup::MenuPopup(Window& parent, SelectionModel& model, const Rectd& anchor, const Sized& size,
+                     const MenuPopupLayout& layout, const PopupOptions& options)
+    : MenuPopup(parent, model, anchor, size, layout, options, Platform::createPopup()) {}
+
+MenuPopup::MenuPopup(Window& parent, SelectionModel& model, const Rectd& anchor, const Sized& size,
+                     const MenuPopupLayout& layout, const PopupOptions& options,
+                     std::unique_ptr<Platform::Popup> backend)
+    : impl_(std::make_unique<Impl>(*this, parent, model, anchor, size, layout, options,
+                                   std::move(backend))) {
+    auto* impl = impl_.get();
+    notification_synchronizer_ = model.connectNotificationSynchronizer(
+        [impl] { impl->beginAccessibilityBatch(); },
+        [this] { return endAccessibilityNotificationBatch(); });
+    items_synchronizer_ = model.connectItemsSynchronizer([impl] { impl->rebuildModel(); });
+    selection_synchronizer_ = model.connectSelectionSynchronizer(
+        [impl](std::optional<SelectionItemId>) { impl->syncModelSelection(); });
+    idle_synchronizer_ =
+        model.connectIdleSynchronizer([impl] { impl->completePendingActivation(); });
 }
-
 
 MenuPopup::~MenuPopup() = default;
 
+auto MenuPopup::endAccessibilityNotificationBatch() -> bool {
+    if (impl_ == nullptr) {
+        return false;
+    }
+    return impl_->endAccessibilityBatch([this] {
+        return impl_->model_ != nullptr && impl_->model_->hasPendingOperationsAfterBarrier();
+    });
+}
 
 void MenuPopup::show() {
     if (impl_) {
@@ -350,13 +500,19 @@ void MenuPopup::show() {
     }
 }
 
-
 void MenuPopup::hide() {
     if (impl_ && impl_->popup_) {
         impl_->popup_->hide();
     }
 }
 
+auto MenuPopup::dismiss(PopupCloseReason reason) -> bool {
+    return impl_ && impl_->popup_ && impl_->popup_->dismiss(reason);
+}
+
+auto MenuPopup::isSupported() const -> bool {
+    return impl_ && impl_->popup_ && impl_->popup_->isSupported();
+}
 
 void MenuPopup::reposition(const Rectd& anchor) {
     if (impl_ && impl_->popup_) {
@@ -364,18 +520,48 @@ void MenuPopup::reposition(const Rectd& anchor) {
     }
 }
 
-
-void MenuPopup::resize(const Sized& size) {
+void MenuPopup::repositionInView(const View& coordinate_view, const Rectd& anchor) {
     if (impl_ && impl_->popup_) {
-        impl_->popup_->resize(size);
+        impl_->popup_->repositionInView(coordinate_view, anchor);
     }
 }
 
+void MenuPopup::resize(const Sized& size) {
+    if (impl_) {
+        impl_->resize(size);
+    }
+}
+
+auto MenuPopup::preferredContentSize() -> Sized {
+    return impl_ != nullptr ? impl_->preferredContentSize() : Sized{};
+}
+
+auto MenuPopup::fitContent(const Sized& minimum, const Sized& maximum) -> bool {
+    return impl_ != nullptr && impl_->fitContent(minimum, maximum);
+}
+
+auto MenuPopup::contentSize() const noexcept -> Sized {
+    return impl_ != nullptr ? impl_->size_ : Sized{};
+}
+
+auto MenuPopup::activateItem(SelectionItemId id) -> bool {
+    return impl_ != nullptr && impl_->activateItem(id);
+}
+
+auto MenuPopup::activeItemId() const noexcept -> std::optional<SelectionItemId> {
+    return impl_ != nullptr ? impl_->activeItemId() : std::nullopt;
+}
+
+auto MenuPopup::scrollPosition() const noexcept -> Vec2d {
+    return impl_ != nullptr ? impl_->scrollPosition() : Vec2d{};
+}
 
 auto MenuPopup::isVisible() const -> bool {
-    return impl_ &&
-           impl_->popup_ &&
-           impl_->popup_->isVisible();
+    return impl_ && impl_->popup_ && impl_->popup_->isVisible();
+}
+
+auto MenuPopup::contentView() -> View& {
+    return impl_->popup_->contentView();
 }
 
 } // namespace Grain

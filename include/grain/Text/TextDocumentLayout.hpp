@@ -73,7 +73,8 @@ class TextDocumentLayout {
     auto paragraphLayout(size_type index) -> const ParagraphLayout*;
 
     // Ensures that every paragraph has an accurate layout and height.
-    auto layoutAllParagraphs() -> void;
+    // Returns false when at least one paragraph cannot be laid out.
+    auto layoutAllParagraphs() -> bool;
 
     [[nodiscard]] auto layoutVisibleParagraphs(double viewport_top, double viewport_height,
                                                double overscan = 200.0) -> ParagraphRange;
@@ -100,6 +101,7 @@ class TextDocumentLayout {
     mutable std::uint64_t style_revision_ = 0;
     mutable std::uint64_t format_revision_ = 0;
 
+    mutable std::vector<std::uint64_t> paragraph_ids_;
     mutable std::vector<std::uint64_t> paragraph_revisions_;
     mutable std::vector<std::unique_ptr<ParagraphLayout>> paragraph_layouts_;
 

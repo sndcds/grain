@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -321,7 +322,15 @@ ParagraphLayout::ParagraphLayout(const Paragraph& paragraph, const Font& font, d
     inline_widths_.assign(grapheme_count, 0.0);
     inline_heights_.assign(grapheme_count, 0.0);
 
-    for (const auto& object : paragraph.inlineObjects()) {
+    const auto& objects = paragraph.inlineObjects();
+    inline_object_indices_.reserve(objects.size());
+    inline_object_positions_.reserve(objects.size());
+
+    for (std::size_t object_index = 0; object_index < objects.size(); ++object_index) {
+        const auto& object = objects[object_index];
+        inline_object_indices_.push_back(object_index);
+        inline_object_positions_.push_back(object.position);
+
         if (!object.visible() || object.position >= grapheme_count) {
             continue;
         }
@@ -343,6 +352,9 @@ ParagraphLayout::ParagraphLayout(const Paragraph& paragraph, const Font& font, d
         auto& height = inline_heights_[object.position];
         height = std::max(height, required_height);
     }
+
+    inline_objects_sorted_ =
+        std::is_sorted(inline_object_positions_.begin(), inline_object_positions_.end());
 
     if (grapheme_count == 0) {
         ParagraphLine line;
@@ -650,6 +662,31 @@ auto ParagraphLayout::formatRunAt(GraphemeIndex index) const noexcept -> const P
 
 auto ParagraphLayout::hasCustomFormatting() const noexcept -> bool {
     return !formatting_runs_.empty();
+}
+
+auto ParagraphLayout::hasVisibleInlineObjectAt(GraphemeIndex index) const noexcept -> bool {
+    return index < inline_widths_.size() && inline_widths_[index] > 0.0;
+}
+
+auto ParagraphLayout::inlineObjectIndices(GraphemeIndex start, GraphemeIndex end) const noexcept
+    -> std::pair<InlineObjectIterator, InlineObjectIterator> {
+    if (start >= end) {
+        return {inline_object_indices_.end(), inline_object_indices_.end()};
+    }
+
+    if (!inline_objects_sorted_) {
+        return {inline_object_indices_.begin(), inline_object_indices_.end()};
+    }
+
+    const auto first_position =
+        std::lower_bound(inline_object_positions_.begin(), inline_object_positions_.end(), start);
+    const auto last_position =
+        std::lower_bound(first_position, inline_object_positions_.end(), end);
+    const auto first_offset = std::distance(inline_object_positions_.begin(), first_position);
+    const auto last_offset = std::distance(inline_object_positions_.begin(), last_position);
+
+    return {inline_object_indices_.begin() + first_offset,
+            inline_object_indices_.begin() + last_offset};
 }
 
 auto ParagraphLayout::caretPosition(const Paragraph& paragraph, const Font& font,

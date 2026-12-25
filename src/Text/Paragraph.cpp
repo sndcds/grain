@@ -3,9 +3,11 @@
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -68,11 +70,77 @@ void measureGraphemeAdvances(const GraphemeText& text, FontAt&& font_at,
     }
 }
 
+[[nodiscard]] auto graphemeIndexAtByte(const GraphemeText& text, std::size_t byte_offset,
+                                       bool round_up) noexcept -> GraphemeIndex {
+    const auto& boundaries = text.boundaries();
+    const auto iterator = std::lower_bound(boundaries.begin(), boundaries.end(), byte_offset);
+    const auto index = static_cast<GraphemeIndex>(std::distance(boundaries.begin(), iterator));
+
+    if (iterator != boundaries.end() && *iterator == byte_offset) {
+        return index;
+    }
+
+    if (round_up || index == 0) {
+        return index;
+    }
+    return static_cast<GraphemeIndex>(index - 1);
+}
+
 } // namespace
+
+auto Paragraph::makeInstanceId() noexcept -> std::uint64_t {
+    static std::atomic<std::uint64_t> next_id{1};
+    return next_id.fetch_add(1, std::memory_order_relaxed);
+}
 
 Paragraph::Paragraph() = default;
 
 Paragraph::Paragraph(std::string_view utf8) : text_(utf8) {}
+
+Paragraph::Paragraph(const Paragraph& other)
+    : text_(other.text_), revision_(other.revision_), instance_id_(makeInstanceId()),
+      style_id_(other.style_id_), alignment_override_(other.alignment_override_),
+      formatting_(other.formatting_), inline_objects_(other.inline_objects_),
+      line_ending_after_(other.line_ending_after_) {}
+
+auto Paragraph::operator=(const Paragraph& other) -> Paragraph& {
+    if (this != &other) {
+        text_ = other.text_;
+        revision_ = other.revision_;
+        instance_id_ = makeInstanceId();
+        style_id_ = other.style_id_;
+        alignment_override_ = other.alignment_override_;
+        formatting_ = other.formatting_;
+        inline_objects_ = other.inline_objects_;
+        line_ending_after_ = other.line_ending_after_;
+    }
+
+    return *this;
+}
+
+Paragraph::Paragraph(Paragraph&& other) noexcept
+    : text_(std::move(other.text_)), revision_(other.revision_), instance_id_(other.instance_id_),
+      style_id_(other.style_id_), alignment_override_(std::move(other.alignment_override_)),
+      formatting_(std::move(other.formatting_)), inline_objects_(std::move(other.inline_objects_)),
+      line_ending_after_(other.line_ending_after_) {
+    other.instance_id_ = makeInstanceId();
+}
+
+auto Paragraph::operator=(Paragraph&& other) noexcept -> Paragraph& {
+    if (this != &other) {
+        text_ = std::move(other.text_);
+        revision_ = other.revision_;
+        instance_id_ = other.instance_id_;
+        style_id_ = other.style_id_;
+        alignment_override_ = std::move(other.alignment_override_);
+        formatting_ = std::move(other.formatting_);
+        inline_objects_ = std::move(other.inline_objects_);
+        line_ending_after_ = other.line_ending_after_;
+        other.instance_id_ = makeInstanceId();
+    }
+
+    return *this;
+}
 
 auto Paragraph::text() const noexcept -> const GraphemeText& {
     return text_;
@@ -119,7 +187,6 @@ void Paragraph::setText(std::string_view utf8) {
 }
 
 auto Paragraph::insertText(GraphemeIndex position, std::string_view utf8) -> GraphemeIndex {
-
     if (utf8.empty()) {
         return position;
     }
@@ -128,33 +195,62 @@ auto Paragraph::insertText(GraphemeIndex position, std::string_view utf8) -> Gra
     position = std::min(position, current_count);
 
     const GraphemeSegmenter inserted_segmenter{utf8};
-
-    const auto inserted_count = static_cast<GraphemeIndex>(inserted_segmenter.count());
-
-    if (inserted_count == 0) {
+    if (inserted_segmenter.count() == 0) {
         return position;
     }
 
-    // Shift existing formatting ranges.
-    for (auto& range : formatting_) {
-        const auto range_end = range.range.end();
-
-        if (position <= range.range.start) {
-            range.range.start += inserted_count;
-        } else if (position < range_end) {
-            range.range.length += inserted_count;
-        }
-    }
-
-    // Move inline objects that follow the insertion point.
-    for (auto& object : inline_objects_) {
-        if (object.position >= position) {
-            object.position += inserted_count;
-        }
-    }
+    // Copy all inputs before mutation. The original segmenter refers to this
+    // string, not to the text buffer that is about to be replaced.
+    const std::string original_text = text_.utf8();
+    const GraphemeSegmenter original_segmenter{original_text};
+    auto adjusted_formatting = formatting_;
+    auto adjusted_objects = inline_objects_;
 
     const auto cursor_position = text_.insert(position, utf8);
+    const auto joined_count = graphemeCount();
 
+    for (auto& range : adjusted_formatting) {
+        const auto start =
+            static_cast<GraphemeIndex>(std::min<std::uint64_t>(range.range.start, current_count));
+        const auto end =
+            static_cast<GraphemeIndex>(std::min<std::uint64_t>(range.range.end(), current_count));
+
+        if (start >= end) {
+            range.range.length = 0;
+            continue;
+        }
+
+        const bool shift_start = position <= start;
+        const bool shift_end = position < end;
+        const auto original_start_byte = original_segmenter.byteOffset(start);
+        const auto original_end_byte = original_segmenter.byteOffset(end);
+        const auto joined_start_byte =
+            original_start_byte + (shift_start ? utf8.size() : std::size_t{0});
+        const auto joined_end_byte = original_end_byte + (shift_end ? utf8.size() : std::size_t{0});
+
+        const auto new_start = graphemeIndexAtByte(text_, joined_start_byte, false);
+        const auto new_end = graphemeIndexAtByte(text_, joined_end_byte, true);
+        range.range.start = new_start;
+        range.range.length = new_end > new_start ? new_end - new_start : 0;
+    }
+
+    std::erase_if(adjusted_formatting,
+                  [](const FormattedRange& range) { return range.range.length == 0; });
+
+    for (auto& object : adjusted_objects) {
+        const auto original_position = std::min(object.position, current_count);
+        const auto original_byte = original_segmenter.byteOffset(original_position);
+        const auto joined_byte =
+            original_byte + (object.position >= position ? utf8.size() : std::size_t{0});
+        object.position = graphemeIndexAtByte(text_, joined_byte, false);
+
+        // Insertion never removes a source grapheme. This clamp is only for
+        // size-less metadata anchors, which may legally point one past the end.
+        object.position = std::min(object.position, static_cast<GraphemeIndex>(joined_count));
+    }
+
+    formatting_ = std::move(adjusted_formatting);
+    inline_objects_ = std::move(adjusted_objects);
     markChanged();
 
     return static_cast<GraphemeIndex>(cursor_position);
@@ -562,6 +658,10 @@ void Paragraph::graphemeAdvances(const std::vector<const Font*>& fonts,
 
 auto Paragraph::revision() const noexcept -> std::uint64_t {
     return revision_;
+}
+
+auto Paragraph::instanceId() const noexcept -> std::uint64_t {
+    return instance_id_;
 }
 
 void Paragraph::markChanged() noexcept {

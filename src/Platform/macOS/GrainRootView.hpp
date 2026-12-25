@@ -6,16 +6,14 @@
 
 #include <cstdint>
 
-
 namespace Grain {
 
 class View;
 
 NSView* createGrainRootView(View* grain_view);
 
-void setGrainRootViewEventHandler(
-    NSView* native_view,
-    EventHandler handler
-);
+void detachGrainRootView(NSView* native_view);
+
+void setGrainRootViewEventHandler(NSView* native_view, EventHandler handler);
 
 } // namespace Grain

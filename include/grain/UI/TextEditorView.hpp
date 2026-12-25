@@ -1,5 +1,6 @@
 #pragma once
 
+#include <grain/Events/Emitter.hpp>
 #include <grain/Text/TextDocument.hpp>
 #include <grain/Text/TextPosition.hpp>
 #include <grain/UI/ParagraphLayoutView.hpp>
@@ -16,6 +17,8 @@ class TextEditorView : public View {
     TextEditorView();
 
     void setDocument(Text::TextDocument document);
+
+    Grain::Events::Emitter<> documentReplaced;
 
     void setLayoutWidth(double width);
 
@@ -40,6 +43,7 @@ class TextEditorView : public View {
     [[nodiscard]] auto textPositionAt(const Vec2d& position) -> Text::TextPosition;
 
     void setSelection(Text::TextSelection selection);
+    void setCursorVisible(bool visible);
 
     [[nodiscard]] auto moveCursorHorizontally(Text::TextPosition position, int direction,
                                               TextEditorState::CursorAffinity affinity,

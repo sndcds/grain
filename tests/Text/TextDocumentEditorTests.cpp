@@ -2,10 +2,14 @@
 
 #include <grain/Text/TextDocumentEditor.hpp>
 
+#include <grain/Image/Image.hpp>
+
+#include <memory>
 #include <stdexcept>
 #include <string>
 
 using namespace Grain::Text;
+using Grain::Image;
 
 TEST_CASE("TextDocumentEditor inserts text", "[TextDocumentEditor]") {
     TextDocument document;
@@ -799,4 +803,218 @@ TEST_CASE("TextDocumentEditor rejects malformed multiline input atomically",
 
     REQUIRE(editor.undo());
     CHECK(document.plainText() == "Hello");
+}
+
+TEST_CASE("TextDocumentEditor copies a rich single-paragraph fragment",
+          "[TextDocumentEditor][Fragment]") {
+    TextDocument document;
+    document.assign("Hello world");
+
+    ParagraphStyle style;
+    style.font_size = 22.0;
+    style.alignment = TextAlignment::Center;
+    const auto style_id = document.addParagraphStyle(style);
+    REQUIRE(document.setParagraphStyle(0, style_id));
+
+    TextFormatting bold;
+    bold.bold = true;
+    document.paragraph(0)->addFormatting({.range = {6, 5}, .formatting = bold});
+
+    auto image = std::make_shared<Image>();
+    REQUIRE(image->create(2, 2, 4, Image::PixelType::UInt8));
+    document.paragraph(0)->addInlineObject(
+        {.position = 6, .width = 20.0, .height = 10.0, .object_id = 42, .image = image});
+
+    TextDocumentEditor editor(document);
+    const auto fragment = editor.copyRange({0, 6}, {0, 11});
+
+    REQUIRE(fragment.paragraphCount() == 1);
+    CHECK(fragment.plainText() == "world");
+    CHECK(fragment.paragraph(0)->styleId() == style_id);
+    REQUIRE(fragment.paragraphStyle(style_id) != nullptr);
+    CHECK(fragment.paragraphStyle(style_id)->alignment == TextAlignment::Center);
+    CHECK(fragment.paragraph(0)->formattingAt(0).bold);
+    CHECK(fragment.paragraph(0)->formattingAt(4).bold);
+
+    REQUIRE(fragment.paragraph(0)->inlineObjects().size() == 1);
+    const auto& object = fragment.paragraph(0)->inlineObjects()[0];
+    CHECK(object.position == 0);
+    CHECK(object.object_id == 42);
+    CHECK(object.image == image);
+}
+
+TEST_CASE("TextDocumentEditor copies multiple paragraphs with styles and line endings",
+          "[TextDocumentEditor][Fragment]") {
+    TextDocument document;
+    document.assign("First\r\nSecond\nThird\r\nFourth");
+
+    ParagraphStyle style;
+    style.alignment = TextAlignment::Justified;
+    style.indent_left = 12.0;
+    const auto style_id = document.addParagraphStyle(style);
+    REQUIRE(document.setParagraphStyle(1, style_id));
+    document.paragraph(1)->setAlignmentOverride(TextAlignment::Right);
+
+    TextFormatting italic;
+    italic.italic = true;
+    document.paragraph(1)->addFormatting({.range = {1, 3}, .formatting = italic});
+    document.paragraph(1)->addInlineObject({.position = 4, .object_id = 99});
+
+    TextDocumentEditor editor(document);
+    const auto fragment = editor.copyRange({0, 2}, {2, 3});
+
+    REQUIRE(fragment.paragraphCount() == 3);
+    CHECK(fragment.plainText() == "rst\nSecond\nThi");
+    CHECK(fragment.paragraph(0)->lineEndingAfter() == LineEnding::LF);
+    CHECK(fragment.paragraph(1)->lineEndingAfter() == LineEnding::LF);
+    CHECK(fragment.paragraph(2)->lineEndingAfter() == LineEnding::None);
+
+    CHECK(fragment.paragraph(1)->styleId() == style_id);
+    CHECK(fragment.paragraph(1)->alignmentOverride() == std::optional{TextAlignment::Right});
+    CHECK(fragment.paragraph(1)->formattingAt(1).italic);
+    REQUIRE(fragment.paragraph(1)->inlineObjects().size() == 1);
+    CHECK(fragment.paragraph(1)->inlineObjects()[0].object_id == 99);
+}
+
+TEST_CASE("TextDocumentEditor rich replacement is atomic and preserves image ownership",
+          "[TextDocumentEditor][Fragment][Undo]") {
+    TextDocument source;
+    source.assign("First\nSecond\nThird");
+
+    ParagraphStyle source_style;
+    source_style.alignment = TextAlignment::Center;
+    source_style.font_size = 21.0;
+    const auto source_style_id = source.addParagraphStyle(source_style);
+    REQUIRE(source.setParagraphStyle(1, source_style_id));
+    REQUIRE(source.setParagraphStyle(2, source_style_id));
+
+    TextFormatting bold;
+    bold.bold = true;
+    source.paragraph(1)->addFormatting({.range = {0, 6}, .formatting = bold});
+
+    auto image = std::make_shared<Image>();
+    REQUIRE(image->create(2, 2, 4, Image::PixelType::UInt8));
+    source.paragraph(1)->addInlineObject(
+        {.position = 3, .width = 30.0, .height = 20.0, .object_id = 77, .image = image});
+
+    TextDocumentEditor source_editor(source);
+    const auto fragment = source_editor.copyRange({0, 2}, {2, 3});
+    REQUIRE(fragment.plainText() == "rst\nSecond\nThi");
+
+    TextDocument destination;
+    destination.assign("AB\nCD");
+    TextDocumentEditor editor(destination);
+
+    const auto cursor = editor.replaceRange({0, 1}, {1, 1}, fragment);
+
+    REQUIRE(destination.paragraphCount() == 3);
+    CHECK(destination.plainText() == "Arst\nSecond\nThiD");
+    CHECK(cursor == TextPosition{2, 3});
+    CHECK(destination.paragraph(1)->formattingAt(0).bold);
+    CHECK(destination.paragraph(1)->alignmentOverride() == std::nullopt);
+
+    const auto* pasted_style = destination.paragraphStyle(destination.paragraph(1)->styleId());
+    REQUIRE(pasted_style != nullptr);
+    CHECK(pasted_style->alignment == TextAlignment::Center);
+    CHECK(pasted_style->font_size == 21.0);
+
+    REQUIRE(destination.paragraph(1)->inlineObjects().size() == 1);
+    CHECK(destination.paragraph(1)->inlineObjects()[0].image == image);
+
+    REQUIRE(editor.undo());
+    CHECK(destination.plainText() == "AB\nCD");
+    REQUIRE(destination.paragraphCount() == 2);
+
+    REQUIRE(editor.redo());
+    CHECK(destination.plainText() == "Arst\nSecond\nThiD");
+    REQUIRE(destination.paragraph(1)->inlineObjects().size() == 1);
+    CHECK(destination.paragraph(1)->inlineObjects()[0].image == image);
+}
+
+TEST_CASE("TextDocumentEditor applies typing formatting in the insertion transaction",
+          "[TextDocumentEditor][TextFormatting][Undo]") {
+    TextDocument document;
+    document.assign("AB");
+
+    TextFormatting formatting;
+    formatting.bold = true;
+    formatting.foreground = TextColor{1.0F, 0.0F, 0.0F, 1.0F};
+
+    TextDocumentEditor editor(document);
+    const auto cursor = editor.replaceRange({0, 1}, {0, 1}, "X\nY", formatting);
+
+    CHECK(document.plainText() == "AX\nYB");
+    CHECK(cursor == TextPosition{1, 1});
+    CHECK(document.paragraph(0)->formattingAt(1).bold);
+    CHECK(document.paragraph(1)->formattingAt(0).bold);
+    CHECK(document.paragraph(1)->formattingAt(0).foreground == formatting.foreground);
+    CHECK_FALSE(document.paragraph(0)->formattingAt(0).bold);
+    CHECK_FALSE(document.paragraph(1)->formattingAt(1).bold);
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "AB");
+    CHECK(document.paragraph(0)->formatting().empty());
+
+    REQUIRE(editor.redo());
+    CHECK(document.plainText() == "AX\nYB");
+    CHECK(document.paragraph(0)->formattingAt(1).bold);
+    CHECK(document.paragraph(1)->formattingAt(0).bold);
+}
+
+TEST_CASE("TextDocumentEditor combining insertion preserves existing rich metadata",
+          "[TextDocumentEditor][Grapheme][Fragment]") {
+    TextDocument document;
+    document.assign("AB");
+
+    TextFormatting bold;
+    bold.bold = true;
+    document.paragraph(0)->addFormatting({.range = {1, 1}, .formatting = bold});
+    document.paragraph(0)->addInlineObject(
+        {.position = 1, .width = 10.0, .height = 10.0, .object_id = 42});
+
+    TextDocumentEditor editor(document);
+    const auto cursor = editor.insertText({0, 1}, "\xCC\x81");
+
+    CHECK(cursor == TextPosition{0, 1});
+    REQUIRE(document.paragraph(0)->graphemeCount() == 2);
+    CHECK(document.paragraph(0)->formattingAt(1).bold);
+    REQUIRE(document.paragraph(0)->formatting().size() == 1);
+    CHECK(document.paragraph(0)->formatting()[0].range == TextRange{1, 1});
+    REQUIRE(document.paragraph(0)->inlineObjects().size() == 1);
+    CHECK(document.paragraph(0)->inlineObjects()[0].position == 1);
+    CHECK(document.paragraph(0)->inlineObjects()[0].object_id == 42);
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "AB");
+    CHECK(document.paragraph(0)->formattingAt(1).bold);
+    REQUIRE(document.paragraph(0)->inlineObjects().size() == 1);
+    CHECK(document.paragraph(0)->inlineObjects()[0].position == 1);
+
+    REQUIRE(editor.redo());
+    CHECK(document.paragraph(0)->formattingAt(1).bold);
+    REQUIRE(document.paragraph(0)->inlineObjects().size() == 1);
+    CHECK(document.paragraph(0)->inlineObjects()[0].position == 1);
+}
+
+TEST_CASE("TextDocumentEditor typing attributes cover a merged grapheme cluster",
+          "[TextDocumentEditor][Grapheme][TextFormatting]") {
+    TextDocument document;
+    document.assign("AB");
+
+    TextFormatting bold;
+    bold.bold = true;
+    TextDocumentEditor editor(document);
+    const auto cursor = editor.replaceRange({0, 1}, {0, 1}, "\xCC\x81", bold);
+
+    CHECK(cursor == TextPosition{0, 1});
+    REQUIRE(document.paragraph(0)->graphemeCount() == 2);
+    CHECK(document.paragraph(0)->formattingAt(0).bold);
+    CHECK_FALSE(document.paragraph(0)->formattingAt(1).bold);
+
+    REQUIRE(editor.undo());
+    CHECK(document.plainText() == "AB");
+    CHECK(document.paragraph(0)->formatting().empty());
+    REQUIRE(editor.redo());
+    CHECK(document.paragraph(0)->formattingAt(0).bold);
+    CHECK_FALSE(document.paragraph(0)->formattingAt(1).bold);
 }

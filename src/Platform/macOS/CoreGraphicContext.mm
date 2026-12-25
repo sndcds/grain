@@ -791,7 +791,7 @@ void CoreGraphicContext::drawTextLayoutRange(const TextLayout& layout, const Vec
         return;
     }
 
-    // Clamp indices to the valid string-index range.
+    // Clamp grapheme-boundary indices to the valid range in offsetForIndex().
     start = std::max<int32_t>(0, start);
     end = std::max(start, end);
 

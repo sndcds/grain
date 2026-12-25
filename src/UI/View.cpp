@@ -4,12 +4,16 @@
 #include <grain/UI/UIStyles.hpp>
 #include <grain/UI/View.hpp>
 
+#include "LayoutUtils.hpp"
+
 #include <grain/Input/Event.hpp>
 #include <grain/Platform/Platform.hpp>
 
 #include <grain/Math/Random.hpp>
 
 #include <algorithm>
+#include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <ranges>
@@ -28,7 +32,40 @@ View::Impl::~Impl() = default;
 
 View::View() : impl_(std::make_unique<Impl>()) {}
 
-View::~View() = default;
+View::~View() {
+    prepareForDestructionFromDestructor();
+}
+
+void View::prepareForDestruction() {
+    // Invalidate adapters before detaching the native root. The base check
+    // aborts off-main before any native release or derived/member teardown
+    // initiated by an owner. Detach even when a public callback throws.
+    std::exception_ptr error;
+    try {
+        UIElement::prepareForDestruction();
+    } catch (...) {
+        error = std::current_exception();
+    }
+    if (impl_ != nullptr && impl_->platform_view_ != nullptr) {
+        try {
+            impl_->platform_view_->detach();
+        } catch (...) {
+            if (error == nullptr) {
+                error = std::current_exception();
+            }
+        }
+    }
+    if (error != nullptr) {
+        std::rethrow_exception(error);
+    }
+}
+
+void View::prepareForDestructionFromDestructor() noexcept {
+    UIElement::prepareForDestructionFromDestructor();
+    if (impl_ != nullptr && impl_->platform_view_ != nullptr) {
+        impl_->platform_view_->detach();
+    }
+}
 
 auto View::rootView() -> View* {
 
@@ -73,6 +110,7 @@ void View::setFocused(bool focused) {
     onFocusChanged(focused);
 
     requestRedraw();
+    emitAccessibilityChange();
 }
 
 void View::setCanGetFocus(bool can_get_focus) {
@@ -99,6 +137,81 @@ void View::setVisible(bool visible) {
     }
 
     requestRedraw();
+    notifyAccessibilityHierarchyChanged();
+    emitAccessibilityChange();
+}
+
+void View::setStyle(const LayoutViewStyle& style) {
+    if (style_ == style) {
+        return;
+    }
+
+    const bool layout_changed = Detail::layoutViewAffectsLayout(style_, style);
+    style_ = style;
+
+    if (layout_changed) {
+        requestLayout();
+    } else {
+        requestRedraw();
+    }
+}
+
+auto View::removeChild(UIElement* child) -> bool {
+    if (child == nullptr) {
+        return false;
+    }
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
+
+    const auto it =
+        std::find_if(children_.begin(), children_.end(),
+                     [child](const auto& candidate) { return candidate.get() == child; });
+
+    if (it == children_.end()) {
+        return false;
+    }
+
+    auto removed = std::move(*it);
+    children_.erase(it);
+    markAccessibilityHierarchyDirty();
+    requestLayout();
+
+    cancelInteraction(removed.get());
+    removed->prepareForDestruction();
+    removed.reset();
+    return true;
+}
+
+void View::removeAllChildren() {
+    if (children_.empty()) {
+        return;
+    }
+    if (!Platform::isMainThread()) {
+        std::abort();
+    }
+
+    auto removed = std::move(children_);
+    children_.clear();
+    markAccessibilityHierarchyDirty();
+    requestLayout();
+
+    std::exception_ptr error;
+    for (auto& child : removed) {
+        cancelInteraction(child.get());
+        try {
+            child->prepareForDestruction();
+        } catch (...) {
+            if (error == nullptr) {
+                error = std::current_exception();
+            }
+        }
+    }
+
+    removed.clear();
+    if (error != nullptr) {
+        std::rethrow_exception(error);
+    }
 }
 
 void View::attach() {
@@ -249,11 +362,14 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
         }
 
         if (auto* view = child->asView()) {
-            if (!view->contains(pos)) {
+            const auto mapped = view->mapRectFromParent(Rectd{pos.x, pos.y, 0.0, 0.0});
+            const Vec2d child_pos{mapped.x, mapped.y};
+
+            if (!view->visible() || !view->contains(child_pos)) {
                 continue;
             }
 
-            if (auto* target = view->hitTest(pos)) {
+            if (auto* target = view->hitTest(child_pos)) {
                 return target;
             }
 
@@ -336,7 +452,7 @@ void View::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     gc.clip(clipped_dirty);
 
     // Draw the background in global coordinates.
-    gc.setFillColor({.92, .92, .92, 1});
+    gc.setFillColor(style_.background);
     gc.fillRect(view_bounds);
 
     // Switch to local coordinates for this View's own content.
@@ -365,12 +481,9 @@ void View::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
 void View::layoutSizing() {
     const auto& element = style_.element;
-
     Sized new_size = {0, 0};
 
-    int32_t i = 0;
     for (const auto& child : children_) {
-
         const auto& child_size = child->layout_result_.preferred_size;
 
         if (style_.direction == LayoutDirection::TopToBottom) {
@@ -383,8 +496,8 @@ void View::layoutSizing() {
     }
 
     if (children_.size() > 1) {
-
-        const double gaps = (children_.size() - 1) * element.child_gap;
+        const double gaps = static_cast<double>(children_.size() - 1) *
+                            Detail::layoutNonNegativeFinite(element.child_gap);
 
         if (style_.direction == LayoutDirection::TopToBottom) {
             new_size.height += gaps;
@@ -397,120 +510,181 @@ void View::layoutSizing() {
 }
 
 void View::layoutPreferredSizing() {
-
     const auto& element = style_.element;
     const auto& sizing = element.sizing;
 
-    const double width =
-        layout_result_.intrinsic_size.width + element.padding.left + element.padding.right;
+    const double width = layout_result_.intrinsic_size.width +
+                         Detail::layoutNonNegativeFinite(element.padding.left) +
+                         Detail::layoutNonNegativeFinite(element.padding.right);
+    const double height = layout_result_.intrinsic_size.height +
+                          Detail::layoutNonNegativeFinite(element.padding.top) +
+                          Detail::layoutNonNegativeFinite(element.padding.bottom);
 
-    const double height =
-        layout_result_.intrinsic_size.height + element.padding.top + element.padding.bottom;
-
-    layout_result_.preferred_size.width =
-        std::clamp(width, sizing.width.min_value, sizing.width.max_value);
-
-    layout_result_.preferred_size.height =
-        std::clamp(height, sizing.height.min_value, sizing.height.max_value);
+    layout_result_.preferred_size.width = Detail::layoutPreferredAxisSize(sizing.width, width);
+    layout_result_.preferred_size.height = Detail::layoutPreferredAxisSize(sizing.height, height);
 }
 
 void View::layoutGrow() {
-
     const auto& element = style_.element;
     const bool vertical = style_.direction == LayoutDirection::TopToBottom;
 
-    const double available_space =
+    const double available_space = Detail::layoutNonNegativeFinite(
         vertical
             ? layout_result_.allocated_size.height - element.padding.top - element.padding.bottom
-            : layout_result_.allocated_size.width - element.padding.left - element.padding.right;
+            : layout_result_.allocated_size.width - element.padding.left - element.padding.right);
 
-    double used_space = 0.0;
-    double total_grow_weight = 0.0;
+    const double gap = children_.size() > 1 ? static_cast<double>(children_.size() - 1) *
+                                                  Detail::layoutNonNegativeFinite(element.child_gap)
+                                            : 0.0;
+    double used_space = gap;
+    bool has_flexible_children = false;
 
-    // Distribute space among this View's direct children.
+    struct GrowChild {
+        UIElement* element;
+        LayoutSizingAxis axis;
+        double weight;
+        double allocation;
+        bool active;
+    };
 
-    // Calculate space already occupied by non-growing children
-    // and the total Grow weight.
-    for (const auto& child : children_) {
-
-        const auto& sizing = child->element().sizing;
-        const auto& axis = vertical ? sizing.height : sizing.width;
-        const auto& size = child->layout_result_.allocated_size;
-
-        if (axis.type == LayoutSizingType::Grow) {
-            total_grow_weight += axis.value;
-        } else {
-            used_space += vertical ? size.height : size.width;
-        }
-    }
-
-    // Account for gaps between children.
-    if (children_.size() > 1) {
-        used_space += (children_.size() - 1) * element.child_gap;
-    }
-
-    // Calculate the remaining space.
-    const double remaining_space = std::max(0.0, available_space - used_space);
-
-    if (total_grow_weight > 0.0) {
-        // Distribute remaining space among growing children.
-        for (auto& child : children_) {
-
-            const auto& sizing = child->element().sizing;
-            const auto& axis = vertical ? sizing.height : sizing.width;
-
-            if (axis.type != LayoutSizingType::Grow) {
-                continue;
-            }
-
-            const double weight = axis.value;
-
-            if (weight <= 0.0) {
-                continue;
-            }
-
-            const double allocated = remaining_space * (weight / total_grow_weight);
-
-            if (vertical) {
-                child->layout_result_.allocated_size.height =
-                    std::clamp(allocated, axis.min_value, axis.max_value);
-            } else {
-                child->layout_result_.allocated_size.width =
-                    std::clamp(allocated, axis.min_value, axis.max_value);
-            }
-        }
-    }
-
-    // Allocate the cross axis.
-    //
-    // In a vertical layout, this is width.
-    // In a horizontal layout, this is height.
-
-    const double cross_available_space =
-        vertical
-            ? layout_result_.allocated_size.width - element.padding.left - element.padding.right
-            : layout_result_.allocated_size.height - element.padding.top - element.padding.bottom;
+    std::vector<GrowChild> grow_children;
 
     for (auto& child : children_) {
+        auto& result = child->layout_result_;
+        const auto sizing = child->element().sizing;
+        const auto& axis = vertical ? sizing.height : sizing.width;
+        const double preferred_main =
+            vertical ? result.preferred_size.height : result.preferred_size.width;
+        const double preferred_cross =
+            vertical ? result.preferred_size.width : result.preferred_size.height;
 
-        const auto& sizing = child->element().sizing;
+        if (axis.type == LayoutSizingType::Percent) {
+            has_flexible_children = true;
+            const double allocation = Detail::layoutClampToAxis(
+                axis, available_space * Detail::layoutPercentFraction(axis));
 
-        const auto& axis = vertical ? sizing.width : sizing.height;
-
-        if (axis.type != LayoutSizingType::Grow) {
+            if (vertical) {
+                result.allocated_size.height = allocation;
+            } else {
+                result.allocated_size.width = allocation;
+            }
+            used_space += allocation;
             continue;
         }
 
-        const double allocated = std::clamp(cross_available_space, axis.min_value, axis.max_value);
+        if (axis.type == LayoutSizingType::Grow) {
+            const double weight = Detail::layoutGrowWeight(axis);
+            if (weight > 0.0) {
+                has_flexible_children = true;
+                if (grow_children.capacity() == 0) {
+                    grow_children.reserve(children_.size());
+                }
+                grow_children.push_back(
+                    {child.get(), axis, weight, Detail::layoutClampToAxis(axis, 0.0), true});
+                continue;
+            }
+        }
 
         if (vertical) {
-            child->layout_result_.allocated_size.width = allocated;
+            result.allocated_size.height = preferred_main;
+            result.allocated_size.width = preferred_cross;
         } else {
-            child->layout_result_.allocated_size.height = allocated;
+            result.allocated_size.width = preferred_main;
+            result.allocated_size.height = preferred_cross;
+        }
+        used_space += preferred_main;
+    }
+
+    double remaining_space = Detail::layoutNonNegativeFinite(available_space - used_space);
+
+    while (!grow_children.empty()) {
+        double total_weight = 0.0;
+        for (const auto& child : grow_children) {
+            if (child.active) {
+                total_weight += child.weight;
+            }
+        }
+
+        if (total_weight <= 0.0) {
+            break;
+        }
+
+        bool clamped = false;
+        double next_remaining = remaining_space;
+
+        for (auto& child : grow_children) {
+            if (!child.active) {
+                continue;
+            }
+
+            const double share = remaining_space * (child.weight / total_weight);
+            const double minimum = Detail::layoutAxisMinimum(child.axis);
+            const double maximum = Detail::layoutAxisMaximum(child.axis);
+
+            if (share < minimum) {
+                child.allocation = minimum;
+                child.active = false;
+                next_remaining -= minimum;
+                clamped = true;
+            } else if (share > maximum) {
+                child.allocation = maximum;
+                child.active = false;
+                next_remaining -= maximum;
+                clamped = true;
+            }
+        }
+
+        if (!clamped) {
+            for (auto& child : grow_children) {
+                if (child.active) {
+                    child.allocation = remaining_space * (child.weight / total_weight);
+                }
+            }
+            break;
+        }
+
+        remaining_space = Detail::layoutNonNegativeFinite(next_remaining);
+    }
+
+    for (const auto& child : grow_children) {
+        if (vertical) {
+            child.element->layout_result_.allocated_size.height = child.allocation;
+        } else {
+            child.element->layout_result_.allocated_size.width = child.allocation;
         }
     }
 
-    // Recursively distribute space inside child Views.
+    if (has_flexible_children) {
+        const double cross_available_space = Detail::layoutNonNegativeFinite(
+            vertical
+                ? layout_result_.allocated_size.width - element.padding.left - element.padding.right
+                : layout_result_.allocated_size.height - element.padding.top -
+                      element.padding.bottom);
+
+        for (auto& child : children_) {
+            auto& result = child->layout_result_;
+            const auto sizing = child->element().sizing;
+            const auto& axis = vertical ? sizing.width : sizing.height;
+
+            double allocation = 0.0;
+            if (axis.type == LayoutSizingType::Percent) {
+                allocation = Detail::layoutClampToAxis(
+                    axis, cross_available_space * Detail::layoutPercentFraction(axis));
+            } else if (axis.type == LayoutSizingType::Grow &&
+                       Detail::layoutGrowWeight(axis) > 0.0) {
+                allocation = Detail::layoutClampToAxis(axis, cross_available_space);
+            } else {
+                continue;
+            }
+
+            if (vertical) {
+                result.allocated_size.width = allocation;
+            } else {
+                result.allocated_size.height = allocation;
+            }
+        }
+    }
+
     for (auto& child : children_) {
         if (auto* view = child->asView()) {
             view->layoutGrow();
@@ -520,32 +694,94 @@ void View::layoutGrow() {
 
 auto View::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     layout_result_.bounds = bounds;
-
     positionChildren({bounds.x, bounds.y});
-
     return layout_result_;
 }
 
 void View::positionChildren(const Vec2d& position) {
-
     const auto& element = style_.element;
-
     const bool vertical = style_.direction == LayoutDirection::TopToBottom;
 
-    Vec2d cursor{position.x + element.padding.left, position.y + element.padding.top};
+    const double padding_left = Detail::layoutNonNegativeFinite(element.padding.left);
+    const double padding_right = Detail::layoutNonNegativeFinite(element.padding.right);
+    const double padding_top = Detail::layoutNonNegativeFinite(element.padding.top);
+    const double padding_bottom = Detail::layoutNonNegativeFinite(element.padding.bottom);
+    const double gap = Detail::layoutNonNegativeFinite(element.child_gap);
+
+    if (style_.child_horizontal_alignment == LayoutAlignment::Start &&
+        style_.child_vertical_alignment == LayoutAlignment::Start) {
+        Vec2d cursor{position.x + padding_left, position.y + padding_top};
+
+        for (auto& child : children_) {
+            const auto& allocated = child->layout_result_.allocated_size;
+            const Rectd child_bounds{cursor.x, cursor.y, allocated.width, allocated.height};
+            auto& result = child->layoutPositioning(child_bounds);
+
+            if (vertical) {
+                cursor.y += result.bounds.height + gap;
+            } else {
+                cursor.x += result.bounds.width + gap;
+            }
+        }
+        return;
+    }
+
+    const double content_width =
+        Detail::layoutNonNegativeFinite(bounds().width - padding_left - padding_right);
+    const double content_height =
+        Detail::layoutNonNegativeFinite(bounds().height - padding_top - padding_bottom);
+
+    double main_used = children_.size() > 1 ? static_cast<double>(children_.size() - 1) * gap : 0.0;
+    for (const auto& child : children_) {
+        const auto& allocated = child->layout_result_.allocated_size;
+        main_used += vertical ? allocated.height : allocated.width;
+    }
+
+    const double main_available = vertical ? content_height : content_width;
+    const double main_leftover = Detail::layoutNonNegativeFinite(main_available - main_used);
+    const auto main_alignment =
+        vertical ? style_.child_vertical_alignment : style_.child_horizontal_alignment;
+    const auto cross_alignment =
+        vertical ? style_.child_horizontal_alignment : style_.child_vertical_alignment;
+
+    const auto alignmentOffset = [](LayoutAlignment alignment, double leftover) {
+        switch (alignment) {
+        case LayoutAlignment::Center:
+            return leftover * 0.5;
+        case LayoutAlignment::End:
+            return leftover;
+        case LayoutAlignment::Start:
+        default:
+            return 0.0;
+        }
+    };
+
+    const double main_offset = alignmentOffset(main_alignment, main_leftover);
+    Vec2d cursor{
+        position.x + padding_left + (vertical ? 0.0 : main_offset),
+        position.y + padding_top + (vertical ? main_offset : 0.0),
+    };
 
     for (auto& child : children_) {
-
         const auto& allocated = child->layout_result_.allocated_size;
+        const double cross_available = vertical ? content_width : content_height;
+        const double child_cross = vertical ? allocated.width : allocated.height;
+        const double cross_leftover =
+            Detail::layoutNonNegativeFinite(cross_available - child_cross);
+        const double cross_offset = alignmentOffset(cross_alignment, cross_leftover);
 
-        const Rectd child_bounds{cursor.x, cursor.y, allocated.width, allocated.height};
+        const Rectd child_bounds{
+            cursor.x + (vertical ? cross_offset : 0.0),
+            cursor.y + (vertical ? 0.0 : cross_offset),
+            allocated.width,
+            allocated.height,
+        };
 
         auto& result = child->layoutPositioning(child_bounds);
-
         if (vertical) {
-            cursor.y += result.bounds.height + element.child_gap;
+            cursor.y += result.bounds.height + gap;
         } else {
-            cursor.x += result.bounds.width + element.child_gap;
+            cursor.x += result.bounds.width + gap;
         }
     }
 }
@@ -561,7 +797,12 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
     }
 
     if (auto* component = target->asComponent()) {
-        if (component->handleEvent(event)) {
+        Event local_event = event;
+        if (const auto* parent = component->parentView()) {
+            local_event.mouse_pos_ = parent->mapPointFromRoot(event.mouse_pos_);
+        }
+
+        if (component->handleEvent(local_event)) {
             if (handled_target != nullptr) {
                 *handled_target = component;
             }
@@ -573,8 +814,9 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
     if (auto* view = target->asView()) {
         Event local_event = event;
         const auto& bounds = view->bounds();
+        const auto content_point = view->mapPointFromRoot(event.mouse_pos_);
 
-        local_event.mouse_pos_ = {event.mouse_pos_.x - bounds.x, event.mouse_pos_.y - bounds.y};
+        local_event.mouse_pos_ = {content_point.x - bounds.x, content_point.y - bounds.y};
 
         if (view->onMouseEvent(local_event)) {
             if (handled_target != nullptr) {
@@ -592,8 +834,9 @@ static auto dispatchToTarget(UIElement* target, const Event& event,
     while (parent != nullptr) {
         Event local_event = event;
         const auto& bounds = parent->bounds();
+        const auto content_point = parent->mapPointFromRoot(event.mouse_pos_);
 
-        local_event.mouse_pos_ = {event.mouse_pos_.x - bounds.x, event.mouse_pos_.y - bounds.y};
+        local_event.mouse_pos_ = {content_point.x - bounds.x, content_point.y - bounds.y};
 
         if (parent->onMouseEvent(local_event)) {
             if (handled_target != nullptr) {
@@ -915,15 +1158,36 @@ auto View::mousePos() const -> Vec2d {
     return {pos.x - b.x, pos.y - b.y};
 }
 
-void View::requestLayout() {
+void View::markAccessibilityHierarchyDirty() {
     auto* root = rootView();
+    root->accessibility_hierarchy_dirty_ = true;
+}
 
-    if (root != this) {
-        root->requestLayout();
+void View::flushAccessibilityHierarchyChange(bool emit_accessibility_change) {
+    if (auto* root = rootView(); root != this) {
+        root->flushAccessibilityHierarchyChange(emit_accessibility_change);
         return;
     }
 
-    layout_dirty_ = true;
+    if (!accessibility_hierarchy_dirty_) {
+        return;
+    }
+
+    accessibility_hierarchy_dirty_ = false;
+    accessibilityHierarchyChanged.emit();
+    if (emit_accessibility_change) {
+        emitAccessibilityChange();
+    }
+}
+
+void View::requestLayout() {
+    markLayoutDirty();
+
+    if (auto* parent = parentView()) {
+        parent->requestLayout();
+        return;
+    }
+
     requestRedraw();
 }
 
@@ -941,18 +1205,26 @@ void View::updateLayoutIfNeeded() {
 }
 
 void View::performLayout(const Rectd& bounds) {
-    // Invalidations during layout remain pending for the next flush.
-    layout_dirty_ = false;
-
     try {
         LayoutEngine engine;
-        engine.layout(*this, bounds);
+        engine.layoutDirty(*this, bounds);
     } catch (...) {
-        layout_dirty_ = true;
+        markLayoutDirty();
         throw;
     }
 
+    // Dirty flags are cleared immediately before each sizing call. Any
+    // invalidation during the remaining passes therefore stays pending.
     layoutChanged.emit();
+    flushAccessibilityHierarchyChange();
+}
+
+auto View::mapRectToParent(const Rectd& rect) const -> Rectd {
+    return rect;
+}
+
+auto View::mapRectFromParent(const Rectd& rect) const -> Rectd {
+    return rect;
 }
 
 void View::requestRedraw() {
@@ -982,7 +1254,7 @@ void View::requestRedraw(const Rectd& dirty_rect) {
         return;
     }
 
-    platform_view->requestRedraw(dirty_rect);
+    platform_view->requestRedraw(mapRectToRoot(dirty_rect));
 }
 
 auto View::queryMousePos() const -> Vec2d {

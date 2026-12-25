@@ -1,25 +1,40 @@
 #pragma once
 
 #include <grain/Events/Emitter.hpp>
+#include <grain/UI/Accessibility.hpp>
 #include <grain/UI/LayoutResult.hpp>
 #include <grain/UI/LayoutStyle.hpp>
 
 #include <sigslot/signal.hpp>
 
 #include <cstdint>
+#include <exception>
+#include <string>
+#include <utility>
 
 namespace Grain {
 
+class AccessibilityAdapter;
 class Component;
 class GraphicContext;
 class LayoutEngine;
 class View;
+class Window;
 
 class UIElement : public sigslot::observer_st {
   public:
-    UIElement() = default;
+    UIElement();
     UIElement(const UIElement&) = delete;
-    virtual ~UIElement() = default;
+    virtual ~UIElement();
+
+    // Owners call this on the main thread before resetting or tearing down an
+    // element, after stopping and joining its producers. It is idempotent and
+    // lets native adapters invalidate while the derived object is still alive.
+    // Standalone destruction must also be main-thread only. Explicit calls
+    // propagate public callback exceptions after critical teardown; destructor
+    // entry contains only those callback exceptions. Do not call it from this
+    // element's own accessibility emission callback; defer that teardown.
+    virtual void prepareForDestruction();
 
     auto operator=(const UIElement&) -> UIElement& = delete;
 
@@ -47,6 +62,10 @@ class UIElement : public sigslot::observer_st {
         return false;
     }
 
+    [[nodiscard]] virtual auto visible() const -> bool {
+        return true;
+    }
+
     virtual void setFocused(bool focused) {
         (void)focused;
     }
@@ -72,7 +91,25 @@ class UIElement : public sigslot::observer_st {
     [[nodiscard]] auto parentView() noexcept -> View*;
     [[nodiscard]] auto parentView() const noexcept -> const View*;
 
+    // Stable for this object's lifetime, including when an allocator reuses an address.
+    [[nodiscard]] auto accessibilityInstanceId() const noexcept -> std::uint64_t {
+        return accessibility_instance_id_;
+    }
+
     virtual void draw(GraphicContext& gc, const Rectd& dirty_rect) = 0;
+
+    [[nodiscard]] virtual auto bounds() const -> const Rectd& {
+        return layout_result_.bounds;
+    }
+
+    // Component rectangles start in their parent View's coordinate space. View
+    // rectangles start in their own content space. Both map through the same
+    // ancestor transforms to root/window-content coordinates.
+    [[nodiscard]] auto mapRectToRoot(const Rectd& rect) const -> Rectd;
+    [[nodiscard]] auto mapPointFromRoot(const Vec2d& point) const -> Vec2d;
+
+    // Non-owning. Standalone roots and roots being detached return nullptr.
+    [[nodiscard]] auto hostWindow() const noexcept -> Window*;
 
     // View draws this after the element content, using the parent's graphics state.
     void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const;
@@ -87,10 +124,56 @@ class UIElement : public sigslot::observer_st {
 
     [[nodiscard]] virtual auto element() const -> LayoutElementStyle = 0;
 
+    // Accessibility metadata belongs to the existing element hierarchy. Hidden
+    // elements and their subtrees are omitted by accessibility tree walkers.
+    void setAccessibilityLabel(std::string label);
+
+    [[nodiscard]] auto accessibilityLabel() const noexcept -> const std::string& {
+        return accessibility_label_;
+    }
+
+    void setAccessibilityHint(std::string hint);
+
+    [[nodiscard]] auto accessibilityHint() const noexcept -> const std::string& {
+        return accessibility_hint_;
+    }
+
+    virtual void setAccessibilityHidden(bool hidden);
+
+    [[nodiscard]] auto accessibilityHidden() const noexcept -> bool {
+        return accessibility_hidden_;
+    }
+
+    [[nodiscard]] virtual auto accessibilityRole() const -> AccessibilityRole;
+    [[nodiscard]] virtual auto accessibilityActiveDescendant() const -> const UIElement*;
+    [[nodiscard]] virtual auto accessibilityInfo() const -> AccessibilityInfo;
+    [[nodiscard]] virtual auto performAccessibilityAction(AccessibilityAction action) -> bool;
+
     Grain::Events::Emitter<> focusGained;
     Grain::Events::Emitter<> focusLost;
+    Grain::Events::ThreadSafeEmitter<> accessibilityChanged;
+    Grain::Events::ThreadSafeEmitter<> accessibilityHierarchyChanged;
+
+    // Emitted after critical native adapter invalidation. Slots must only
+    // invalidate adapters; they must not query the already-destroyed derived object.
+    Grain::Events::ThreadSafeEmitter<> accessibilityWillBeDestroyed;
+
+    // Nested batches used by model-backed popup hierarchies. Direct emission
+    // is unchanged while the batch depth is zero.
+    void beginAccessibilityNotificationBatch() noexcept;
+    auto endAccessibilityNotificationBatch() -> bool;
+    void emitAccessibilityChange();
 
   protected:
+    virtual void prepareForDestructionFromDestructor() noexcept;
+    virtual void beginPublicCallback() noexcept {}
+    virtual void endPublicCallback() noexcept {}
+    void notifyAccessibilityHierarchyChanged();
+    void deferAccessibilityHierarchyChange();
+    // Standalone components have no root View. Component layout entry points
+    // flush this after their geometry update; parented elements use the root.
+    void flushDeferredAccessibilityHierarchyChange();
+
     UIElement* parent_ = nullptr;
     LayoutResult layout_result_{};
 
@@ -98,7 +181,29 @@ class UIElement : public sigslot::observer_st {
     friend class LayoutEngine;
 
   private:
+    void prepareAccessibilityDestruction();
+    auto emitAccessibilityDestructionCallbacks() -> std::exception_ptr;
+
+    void markLayoutDirty() noexcept {
+        layout_dirty_ = true;
+    }
+
+    bool layout_dirty_ = true;
     std::int32_t focus_order_ = 0;
+    const std::uint64_t accessibility_instance_id_;
+    Grain::Events::ThreadSafeEmitter<> accessibility_adapter_will_be_destroyed_;
+    bool accessibility_adapter_destruction_prepared_ = false;
+    bool accessibility_destruction_prepared_ = false;
+    bool accessibility_hierarchy_change_pending_ = false;
+    std::uint32_t accessibility_notification_batch_depth_ = 0;
+    bool pending_accessibility_notification_ = false;
+
+    std::string accessibility_label_;
+    std::string accessibility_hint_;
+    bool accessibility_hidden_ = false;
+
+    friend class AccessibilityAdapter;
+    friend class Component;
 };
 
 } // namespace Grain

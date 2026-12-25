@@ -1,11 +1,14 @@
 #include <grain/UI/UIMenuItem.hpp>
 
+#include "MenuPopupView.hpp"
+
 #include <grain/Graphics/GraphicContext.hpp>
 #include <grain/Image/Image.hpp>
 #include <grain/Text/Font.hpp>
-#include <iostream>
 
+#include <cmath>
 #include <string>
+#include <utility>
 
 namespace Grain {
 
@@ -19,8 +22,11 @@ constexpr double HorizontalPadding = 8.0;
 
 } // namespace
 
-UIMenuItem::UIMenuItem(std::string title, const Image* icon, bool selected)
-    : Button(std::move(title)), icon_(icon), selected_(selected) {}
+UIMenuItem::UIMenuItem(std::string title, const Image* icon, bool selected, bool selectable)
+    : Button(std::move(title)), icon_(icon), selected_(selected),
+      selectable_(selectable || selected) {
+    style_.visual = defaultMenuItemVisualStyle();
+}
 
 auto UIMenuItem::icon() const -> const Image* {
     return icon_;
@@ -40,12 +46,36 @@ auto UIMenuItem::selected() const -> bool {
 }
 
 void UIMenuItem::setSelected(bool selected) {
-    if (selected_ == selected) {
+    const bool previous_selectable = selectable_;
+    if (selected) {
+        selectable_ = true;
+    }
+
+    if (selected_ == selected && previous_selectable == selectable_) {
         return;
     }
 
     selected_ = selected;
     invalidate();
+    emitAccessibilityChange();
+}
+
+auto UIMenuItem::selectable() const -> bool {
+    return selectable_;
+}
+
+void UIMenuItem::setSelectable(bool selectable) {
+    if (selectable_ == selectable) {
+        return;
+    }
+
+    selectable_ = selectable;
+    if (!selectable_) {
+        selected_ = false;
+    }
+
+    invalidate();
+    emitAccessibilityChange();
 }
 
 auto UIMenuItem::active() const -> bool {
@@ -53,45 +83,99 @@ auto UIMenuItem::active() const -> bool {
 }
 
 void UIMenuItem::setActive(bool active) {
+    if (owner_menu_ != nullptr) {
+        owner_menu_->setItemActive(this, active);
+        return;
+    }
+
+    setActiveState(active, true);
+}
+
+void UIMenuItem::setActiveState(bool active, bool notify) {
     if (active_ == active) {
         return;
     }
 
     active_ = active;
     invalidate();
+    if (notify) {
+        emitAccessibilityChange();
+    }
+}
+
+void UIMenuItem::clearOwnerActivation() {
+    if (owner_menu_ != nullptr) {
+        owner_menu_->setItemActive(this, false);
+    }
+}
+
+void UIMenuItem::setEnabled(bool enabled) {
+    if (!enabled) {
+        clearOwnerActivation();
+    }
+    Component::setEnabled(enabled);
+}
+
+void UIMenuItem::setVisible(bool visible) {
+    if (!visible) {
+        clearOwnerActivation();
+    }
+    Component::setVisible(visible);
+}
+
+void UIMenuItem::setAccessibilityHidden(bool hidden) {
+    if (hidden) {
+        clearOwnerActivation();
+    }
+    UIElement::setAccessibilityHidden(hidden);
+}
+
+auto UIMenuItem::accessibilityRole() const -> AccessibilityRole {
+    return AccessibilityRole::MenuItem;
+}
+
+auto UIMenuItem::accessibilityInfo() const -> AccessibilityInfo {
+    auto info = Button::accessibilityInfo();
+    if (selectable_) {
+        info.selected = selected_;
+    }
+    info.active = active_;
+    return info;
 }
 
 void UIMenuItem::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     (void)dirty_rect;
 
     const Rectd item_bounds = bounds();
-
     if (!visible()) {
         return;
     }
 
-    if (!enabled()) {
-        gc.setFillColor({0.92f, 0.92f, 0.92f, 0.5f});
-    } else if (pressed()) {
-        gc.setFillColor({0.72f, 0.72f, 0.72f, 1.0f});
-    } else if (hovered()) { // active_ ||
-        gc.setFillColor({0.82f, 0.82f, 0.82f, 1.0f});
-    } else {
-        gc.setFillColor({1.0f, 1.0f, 1.0f, 0.0f});
-    }
+    const auto& colors = !enabled()  ? style_.visual.disabled
+                         : pressed() ? style_.visual.pressed
+                         : hovered() ? style_.visual.hovered
+                         : active_   ? style_.visual.active
+                                     : style_.visual.normal;
 
-    gc.addRoundRectPath(item_bounds, 5.0);
+    gc.setFillColor(colors.background);
+    gc.addRoundRectPath(item_bounds, style_.visual.corner_radius);
     gc.fillPath();
+
+    if (std::isfinite(style_.visual.border_width) && style_.visual.border_width > 0.0) {
+        gc.setStrokeColor(colors.border);
+        gc.setStrokeWidth(style_.visual.border_width);
+        gc.addRoundRectPath(item_bounds, style_.visual.corner_radius);
+        gc.strokePath();
+    }
 
     // The checkmark column is always reserved.
     const double check_x = item_bounds.x + HorizontalPadding;
 
     if (selected_) {
-        gc.setStrokeColor({0.12f, 0.12f, 0.12f, 1.0f});
+        gc.setStrokeColor(colors.foreground);
         gc.setStrokeWidth(1.8);
 
         const double center_y = item_bounds.y + (item_bounds.height / 2.0);
-
         gc.beginPath();
         gc.moveTo({check_x + 2.0, center_y});
         gc.lineTo({check_x + 6.0, center_y + 4.0});
@@ -101,28 +185,23 @@ void UIMenuItem::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
     // The icon column is also always reserved.
     const double icon_x = check_x + CheckColumnWidth + CheckColumnGap;
-
     if (icon_ != nullptr) {
         constexpr double icon_size = 18.0;
-
         const Rectd icon_bounds{icon_x, item_bounds.y + ((item_bounds.height - icon_size) / 2.0),
                                 icon_size, icon_size};
-
         gc.drawImage(*icon_, icon_bounds);
     }
 
     const double text_left = icon_x + IconColumnWidth + IconColumnGap;
-
-    static Font* font = new Font("SFPro-Regular", 16.0f);
-
-    const Color text_color =
-        enabled() ? Color{0.12f, 0.12f, 0.12f, 1.0f} : Color{0.55f, 0.55f, 0.55f, 1.0f};
-
     const Rectd text_bounds{text_left, item_bounds.y,
                             item_bounds.right() - text_left - HorizontalPadding,
                             item_bounds.height};
 
-    gc.drawTextInRect(title(), text_bounds, Alignment::Left, font, text_color);
+    const auto& font = this->font();
+    if (font != nullptr && font->isValid()) {
+        gc.drawTextInRect(title(), text_bounds, style_.visual.text_alignment, font.get(),
+                          colors.foreground);
+    }
 }
 
 void UIMenuItem::layoutSizing() {
