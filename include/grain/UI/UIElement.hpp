@@ -55,19 +55,27 @@ class UIElement : public sigslot::observer_st {
     }
 
     [[nodiscard]] virtual auto canGetFocus() const -> bool {
-        return false;
+        return can_get_focus_ && visible_;
     }
 
     [[nodiscard]] virtual auto focused() const -> bool {
-        return false;
+        return focused_;
     }
 
     [[nodiscard]] virtual auto visible() const -> bool {
-        return true;
+        return visible_;
     }
 
-    virtual void setFocused(bool focused) {
-        (void)focused;
+    [[nodiscard]] auto hidden() const -> bool {
+        return !visible();
+    }
+
+    virtual void setCanGetFocus(bool can_get_focus);
+    virtual void setFocused(bool focused);
+    virtual void setVisible(bool visible);
+
+    void setHidden(bool hidden) {
+        setVisible(!hidden);
     }
 
     // Lower values come first in the root Tab chain. Equal values preserve tree order.
@@ -112,7 +120,7 @@ class UIElement : public sigslot::observer_st {
     [[nodiscard]] auto hostWindow() const noexcept -> Window*;
 
     // View draws this after the element content, using the parent's graphics state.
-    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const;
+    virtual void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const;
 
     // LayoutEngine calls sizing and preferred sizing once per element and
     // layout pass, in post-order (children before parents).
@@ -165,6 +173,20 @@ class UIElement : public sigslot::observer_st {
     void emitAccessibilityChange();
 
   protected:
+    // Zero keeps the default rectangular focus outline. Components with rounded
+    // geometry can override this without changing the shared focus policy.
+    [[nodiscard]] virtual auto focusIndicatorCornerRadius(const Rectd& bounds) const -> double;
+
+    virtual void onCanGetFocusChanged(bool can_get_focus);
+    virtual void onFocusChanged(bool focused) {
+        (void)focused;
+    }
+    virtual void onVisibleChanged(bool visible) {
+        (void)visible;
+    }
+    virtual void markMutationCommitted() noexcept {}
+    virtual void invalidate() {}
+
     virtual void prepareForDestructionFromDestructor() noexcept;
     virtual void beginPublicCallback() noexcept {}
     virtual void endPublicCallback() noexcept {}
@@ -176,6 +198,12 @@ class UIElement : public sigslot::observer_st {
 
     UIElement* parent_ = nullptr;
     LayoutResult layout_result_{};
+
+    // Shared element state. Component enables focusability by default; View keeps
+    // the UIElement default of false. Derived classes retain interaction policy.
+    bool can_get_focus_ = false;
+    bool focused_ = false;
+    bool visible_ = true;
 
     friend class View;
     friend class LayoutEngine;

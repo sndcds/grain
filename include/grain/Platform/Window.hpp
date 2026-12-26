@@ -47,6 +47,11 @@ class Window : public sigslot::observer_st {
     void show();
     void requestRedraw();
 
+    // Configures the native close button and close-request policy together.
+    // Returns false without changing state when the backend lacks support.
+    [[nodiscard]] auto setCloseEnabled(bool enabled) -> bool;
+    [[nodiscard]] auto closeEnabled() const -> bool;
+
     void setRootView(std::unique_ptr<View> view);
     virtual void handleEvent(const Event& event);
 

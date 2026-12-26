@@ -195,6 +195,43 @@ TEST_CASE("Toggle padding is shared by preferred size and indicator geometry",
     CHECK(box.preferredSize().height == unpadded.preferredSize().height + 10.0);
 }
 
+TEST_CASE("Toggle indicator geometry uses integer pixels and stays square",
+          "[CheckBox][Layout][Geometry]") {
+    InspectableCheckBox box("Integer");
+    auto style = box.style();
+    style.element.padding = {0.25, 0.5, 0.75, 1.25};
+    box.setStyle(style);
+    box.setIndicatorSize(5.5);
+    box.layoutPositioning(Rectd{0.25, 0.5, 20.25, 15.75});
+
+    const Rectd first = box.indicatorBounds();
+    CHECK(first == Rectd{1.0, 5.0, 6.0, 6.0});
+    CHECK(first.x == std::round(first.x));
+    CHECK(first.y == std::round(first.y));
+    CHECK(first.width == std::round(first.width));
+    CHECK(first.height == std::round(first.height));
+    CHECK(first.width == first.height);
+    CHECK(first.x >= 1.0);
+    CHECK(first.y >= 1.0);
+    CHECK(first.right() <= 20.0);
+    CHECK(first.bottom() <= 15.0);
+
+    box.setIndicatorSize(5.0);
+    const Rectd second = box.indicatorBounds();
+    CHECK(second == Rectd{1.0, 6.0, 5.0, 5.0});
+    CHECK(second.x == std::round(second.x));
+    CHECK(second.y == std::round(second.y));
+    CHECK(second.width == std::round(second.width));
+    CHECK(second.height == std::round(second.height));
+    CHECK(second.width == second.height);
+    CHECK(second.right() <= 20.0);
+    CHECK(second.bottom() <= 15.0);
+
+    InspectableCheckBox tiny("Tiny");
+    tiny.layoutPositioning(Rectd{0.5, 0.5, 0.1, 0.1});
+    CHECK(tiny.indicatorBounds() == Rectd{});
+}
+
 TEST_CASE("RadioButton group commits all states before notifications",
           "[RadioButton][Notifications][Accessibility]") {
     View group;

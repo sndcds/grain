@@ -51,6 +51,17 @@ class Window {
     virtual void setRootView(Grain::Platform::View* platformView) = 0;
     virtual void setEventHandler(EventHandler eventHandler) = 0;
 
+    // Returns false without changing state when the backend cannot configure
+    // both the native close control and its close-request policy.
+    [[nodiscard]] virtual auto setCloseEnabled(bool enabled) -> bool {
+        (void)enabled;
+        return false;
+    }
+
+    [[nodiscard]] virtual auto closeEnabled() const -> bool {
+        return true;
+    }
+
     [[nodiscard]] virtual auto contentBounds() const -> Rectd = 0;
 
   protected:

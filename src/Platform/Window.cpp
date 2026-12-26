@@ -77,6 +77,22 @@ void Window::requestRedraw() {
     impl_->platform_window_->requestRedraw();
 }
 
+auto Window::setCloseEnabled(bool enabled) -> bool {
+    if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
+        return false;
+    }
+
+    return impl_->platform_window_->setCloseEnabled(enabled);
+}
+
+auto Window::closeEnabled() const -> bool {
+    if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
+        return false;
+    }
+
+    return impl_->platform_window_->closeEnabled();
+}
+
 void Window::setRootView(std::unique_ptr<View> view) {
     if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
         return;

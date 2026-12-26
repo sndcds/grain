@@ -46,6 +46,8 @@ The current split between View-local `drawContent()` and root-space child/compon
 
 ## 4. Ownership and lifetimes
 
+See [UICreationManifest.md](UICreationManifest.md) for the API-level creation/deletion and styling manifest.
+
 - A `View` owns its children. Parent pointers are non-owning.
 - Removing or destroying a child must first cancel its focus, hover, mouse capture, drag state, and relevant callbacks.
 - Event dispatch revalidates the target and each ancestor against the current hierarchy after every user callback, before further bubbling or mouse-capture storage. Removed targets are not captured or dereferenced.

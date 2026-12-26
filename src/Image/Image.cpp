@@ -1,6 +1,8 @@
 
 #include <grain/Image/Image.hpp>
 
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <new>
 #include <utility>
@@ -114,14 +116,23 @@ Image::Image(Image&& other) noexcept
       components_per_pixel_(other.components_per_pixel_),
       pixel_type_(other.pixel_type_),
       storage_mode_(other.storage_mode_),
+      frozen_(other.frozen_),
       row_stride_(other.row_stride_),
       data_size_(other.data_size_) {
+#if defined(__APPLE__) && defined(__MACH__)
+    cg_image_ref_ = other.cg_image_ref_;
+    cg_image_data_ = other.cg_image_data_;
+    other.cg_image_ref_ = nullptr;
+    other.cg_image_data_ = nullptr;
+#endif
+
     other.data_ = nullptr;
     other.width_ = 0;
     other.height_ = 0;
     other.components_per_pixel_ = 0;
     other.pixel_type_ = PixelType::UInt8;
     other.storage_mode_ = StorageMode::Empty;
+    other.frozen_ = false;
     other.row_stride_ = 0;
     other.data_size_ = 0;
 }
@@ -140,6 +151,15 @@ auto Image::operator = (Image&& other) noexcept -> Image& {
         return *this;
     }
 
+    invalidateCGImageCache();
+
+#if defined(__APPLE__) && defined(__MACH__)
+    cg_image_ref_ = other.cg_image_ref_;
+    cg_image_data_ = other.cg_image_data_;
+    other.cg_image_ref_ = nullptr;
+    other.cg_image_data_ = nullptr;
+#endif
+
     owned_data_ = std::move(other.owned_data_);
 
     data_ = other.data_;
@@ -148,6 +168,7 @@ auto Image::operator = (Image&& other) noexcept -> Image& {
     components_per_pixel_ = other.components_per_pixel_;
     pixel_type_ = other.pixel_type_;
     storage_mode_ = other.storage_mode_;
+    frozen_ = other.frozen_;
     row_stride_ = other.row_stride_;
     data_size_ = other.data_size_;
 
@@ -157,10 +178,18 @@ auto Image::operator = (Image&& other) noexcept -> Image& {
     other.components_per_pixel_ = 0;
     other.pixel_type_ = PixelType::UInt8;
     other.storage_mode_ = StorageMode::Empty;
+    other.frozen_ = false;
     other.row_stride_ = 0;
     other.data_size_ = 0;
 
     return *this;
+}
+
+void Image::invalidateCGImageCache() noexcept {
+    frozen_ = false;
+#if defined(__APPLE__) && defined(__MACH__)
+    macos_releaseCGImageRef();
+#endif
 }
 
 
@@ -204,6 +233,7 @@ auto Image::create(
 
 
     // Commit only after validation and allocation succeed.
+    invalidateCGImageCache();
     owned_data_ = std::move(new_data);
     data_ = owned_data_.get();
 
@@ -263,12 +293,21 @@ auto Image::wrap(
         return false;
     }
 
-    // Do not invalidate this image if asked to wrap its own buffer.
-    if (owned_data_ && data == owned_data_.get()) {
-        return false;
+    // Reject every overlap with our own allocation, including interior pointers. Resetting
+    // owned_data_ below would otherwise free the buffer that this wrap adopts.
+    if (owned_data_ != nullptr) {
+        const auto owned_begin = reinterpret_cast<std::uintptr_t>(owned_data_.get());
+        const auto source_begin = reinterpret_cast<std::uintptr_t>(data);
+        const bool overlaps = source_begin >= owned_begin
+            ? source_begin - owned_begin < data_size_
+            : owned_begin - source_begin < data_span;
+        if (overlaps) {
+            return false;
+        }
     }
 
     // The external buffer is borrowed, never freed by Image.
+    invalidateCGImageCache();
     owned_data_.reset();
     data_ = data;
 
@@ -284,6 +323,7 @@ auto Image::wrap(
 }
 
 void Image::reset() noexcept {
+    invalidateCGImageCache();
     owned_data_.reset();
 
     data_ = nullptr;
@@ -336,6 +376,18 @@ auto Image::ownsPixelData() const noexcept -> bool {
            data_ == owned_data_.get();
 }
 
+auto Image::freeze() noexcept -> bool {
+    if (!isUsable() || !ownsPixelData()) {
+        return false;
+    }
+
+    // Capture the current bytes even if an escaped pointer changed them since
+    // the previous native cache build. Later mutable Image access unfreezes.
+    invalidateCGImageCache();
+    frozen_ = true;
+    return true;
+}
+
 
 //------------------------------------------------------------------------------
 //  Properties.
@@ -365,6 +417,7 @@ auto Image::rowData(uint32_t y) noexcept -> uint8_t* {
         return nullptr;
     }
 
+    invalidateCGImageCache();
     return data_ + (static_cast<size_t>(y) * row_stride_);
 }
 
@@ -385,10 +438,23 @@ auto Image::createGraphicContext() noexcept -> std::unique_ptr<GraphicContext> {
 
 auto Image::macos_cgImageRef() const noexcept -> CGImageRef {
 
-    if (cg_image_ref_ == nullptr) {
-        macos_buildCGImageRef();
+    if (cg_image_ref_ != nullptr) {
+        if (frozen_) {
+            return cg_image_ref_;
+        }
+
+        if (cg_image_data_ != nullptr && pixelData() != nullptr) {
+            const size_t size = pixelDataSize();
+            const auto* snapshot = CFDataGetBytePtr(cg_image_data_);
+            if (snapshot != nullptr &&
+                static_cast<size_t>(CFDataGetLength(cg_image_data_)) == size &&
+                (size == 0 || std::memcmp(snapshot, pixelData(), size) == 0)) {
+                return cg_image_ref_;
+            }
+        }
     }
 
+    macos_buildCGImageRef();
     return cg_image_ref_;
 }
 
@@ -398,6 +464,10 @@ auto Image::macos_releaseCGImageRef() const noexcept -> void {
     if (cg_image_ref_ != nullptr) {
         CGImageRelease(cg_image_ref_);
         cg_image_ref_ = nullptr;
+    }
+    if (cg_image_data_ != nullptr) {
+        CFRelease(cg_image_data_);
+        cg_image_data_ = nullptr;
     }
 }
 
@@ -497,11 +567,12 @@ auto Image::macos_buildCGImageRef() const noexcept -> bool {
         return false;
     }
 
-    CFDataRef data = CFDataCreateWithBytesNoCopy(
+    // A CGImage and its provider can outlive this Image and the current draw call.
+    // Own a snapshot of the pixels instead of borrowing storage that may be reused.
+    CFDataRef data = CFDataCreate(
         kCFAllocatorDefault,
         pixelData(),
-        static_cast<CFIndex>(pixelDataSize()),
-        kCFAllocatorNull
+        static_cast<CFIndex>(pixelDataSize())
     );
 
     if (data == nullptr) {
@@ -512,9 +583,8 @@ auto Image::macos_buildCGImageRef() const noexcept -> bool {
     CGDataProviderRef provider =
         CGDataProviderCreateWithCFData(data);
 
-    CFRelease(data);
-
     if (provider == nullptr) {
+        CFRelease(data);
         CGColorSpaceRelease(color_space);
         return false;
     }
@@ -535,6 +605,13 @@ auto Image::macos_buildCGImageRef() const noexcept -> bool {
 
     CGDataProviderRelease(provider);
     CGColorSpaceRelease(color_space);
+
+    if (cg_image_ref_ != nullptr) {
+        // Transfer our data reference to the cache. The provider retains its own reference.
+        cg_image_data_ = data;
+    } else {
+        CFRelease(data);
+    }
 
     return cg_image_ref_ != nullptr;
 }

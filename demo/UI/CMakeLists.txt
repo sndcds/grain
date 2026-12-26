@@ -1,17 +1,3 @@
-# window_demo
-
-# add_executable(
-#         window_demo
-#         WindowDemo.cpp
-# )
-
-# target_link_libraries(
-#         window_demo
-#         PRIVATE
-#         Grain
-# )
-
-
 # view_layout_demo
 
 add_executable(
@@ -73,6 +59,19 @@ add_executable(
 
 target_link_libraries(
         text_field_demo
+        PRIVATE
+        Grain
+)
+
+# signal_view_demo
+
+add_executable(
+        signal_view_demo
+        SignalViewDemo.cpp
+)
+
+target_link_libraries(
+        signal_view_demo
         PRIVATE
         Grain
 )

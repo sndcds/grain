@@ -222,9 +222,9 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
     auto& zoom_in = menu.addChild<Button>("+");
     zoom_in.setStyle(styles_.componentStyle("zoom-button"));
 
-    zoom_slider_ = &menu.addChild<Slider>(0.1, 8.0, 1.0);
+    zoom_slider_ = &menu.addChild<Slider>(FixValue(0.1), FixValue(8.0), FixValue(1.0));
     zoom_slider_->setStyle(styles_.componentStyle("zoom-slider"));
-    zoom_slider_->setStep(0.05);
+    zoom_slider_->setStep(FixValue(0.05));
 
     zoom_label_ = &menu.addChild<Label>("100%");
     zoom_label_->setStyle(styles_.componentStyle("zoom-label"));
@@ -296,8 +296,8 @@ ViewportDemoWindow::ViewportDemoWindow(App& app) {
         synchronizeZoomControls();
     });
 
-    zoom_slider_connection_ = zoom_slider_->valueChanged.connect([this](double value) {
-        viewport_->setZoom(value);
+    zoom_slider_connection_ = zoom_slider_->valueChanged.connect([this](FixValue value) {
+        viewport_->setZoom(value.asDouble());
         updateZoomLabel();
     });
 
@@ -320,6 +320,6 @@ void ViewportDemoWindow::updateZoomLabel() {
 }
 
 void ViewportDemoWindow::synchronizeZoomControls() {
-    zoom_slider_->setValue(viewport_->zoom());
+    zoom_slider_->setValue(FixValue(viewport_->zoom()));
     updateZoomLabel();
 }

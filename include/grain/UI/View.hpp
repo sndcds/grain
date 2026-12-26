@@ -47,26 +47,13 @@ class View : public UIElement {
     }
 
     // Visibility affects drawing and interaction, not layout space.
-    void setVisible(bool visible);
-
-    [[nodiscard]] auto visible() const -> bool override {
-        return visible_;
-    }
+    void setVisible(bool visible) override;
 
     //--------------------------------------------------------------------------
     //	Focus
     //--------------------------------------------------------------------------
 
-    [[nodiscard]] auto canGetFocus() const -> bool override {
-        return can_get_focus_ && visible_;
-    }
-
-    void setCanGetFocus(bool can_get_focus);
-
-    [[nodiscard]] auto focused() const -> bool override {
-        return focused_;
-    }
-
+    void setCanGetFocus(bool can_get_focus) override;
     void setFocused(bool focused) override;
 
     [[nodiscard]] auto focusedElement() noexcept -> UIElement* {
@@ -76,7 +63,7 @@ class View : public UIElement {
         return focused_element_;
     }
 
-    virtual void onFocusChanged(bool focused) {
+    void onFocusChanged(bool focused) override {
         (void)focused;
     }
 
@@ -198,6 +185,9 @@ class View : public UIElement {
 
     void prepareForDestructionFromDestructor() noexcept override;
     virtual void onInteractionCancelled() {}
+    void onCanGetFocusChanged(bool can_get_focus) override;
+    void onVisibleChanged(bool visible) override;
+    void invalidate() override;
 
     [[nodiscard]] virtual auto mapRectToParent(const Rectd& rect) const -> Rectd;
     [[nodiscard]] virtual auto mapRectFromParent(const Rectd& rect) const -> Rectd;
@@ -206,9 +196,6 @@ class View : public UIElement {
     class Impl;
     std::unique_ptr<Impl> impl_;
 
-    bool visible_ = true;
-    bool can_get_focus_ = false;
-    bool focused_ = false;
     bool accessibility_hierarchy_dirty_ = false;
 
     template <typename Visitor>

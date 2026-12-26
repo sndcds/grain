@@ -51,6 +51,26 @@ auto accessibilityRectToRoot(const Grain::UIElement& element) -> Grain::Rectd {
     return result;
 }
 
+class CoreGraphicsDrawGuard {
+  public:
+    explicit CoreGraphicsDrawGuard(CGContextRef context) : context_(context) {
+        CGContextSaveGState(context_);
+        CGContextBeginPath(context_);
+    }
+
+    ~CoreGraphicsDrawGuard() {
+        // The current path is not part of the saved graphics state.
+        CGContextBeginPath(context_);
+        CGContextRestoreGState(context_);
+    }
+
+    CoreGraphicsDrawGuard(const CoreGraphicsDrawGuard&) = delete;
+    auto operator=(const CoreGraphicsDrawGuard&) -> CoreGraphicsDrawGuard& = delete;
+
+  private:
+    CGContextRef context_;
+};
+
 } // namespace
 
 namespace Grain {
@@ -451,6 +471,7 @@ static auto mouseButtonFromEvent(NSEvent* event) -> MouseButton {
         return;
     }
 
+    CoreGraphicsDrawGuard draw_guard(context);
     Grain::CoreGraphicContext gc(context);
 
     Grain::Rectd dirty_rect = {dirtyRect.origin.x, dirtyRect.origin.y, dirtyRect.size.width,

@@ -12,6 +12,7 @@ namespace Grain {
 
 Component::Component(View* view) {
     parent_ = view;
+    can_get_focus_ = true;
 }
 
 void Component::invalidate() {
@@ -91,14 +92,11 @@ void Component::setEnabled(bool enabled) {
 }
 
 void Component::setCanGetFocus(bool can_get_focus) {
-    if (can_get_focus_ == can_get_focus) {
-        return;
-    }
+    UIElement::setCanGetFocus(can_get_focus);
+}
 
-    can_get_focus_ = can_get_focus;
-    markMutationCommitted();
-
-    if (!can_get_focus_ && focused_) {
+void Component::onCanGetFocusChanged(bool can_get_focus) {
+    if (!can_get_focus && focused_) {
         if (auto* view = parentView()) {
             view->updateFocusedElement(nullptr);
         } else {
@@ -116,30 +114,7 @@ void Component::setHovered(bool hovered) {
 }
 
 void Component::setFocused(bool focused) {
-    if (focused_ == focused) {
-        return;
-    }
-
-    focused_ = focused;
-    markMutationCommitted();
-
-    beginPublicCallback();
-    try {
-        if (focused) {
-            focusGained.emit();
-        } else {
-            focusLost.emit();
-        }
-    } catch (...) {
-        endPublicCallback();
-        throw;
-    }
-    endPublicCallback();
-
-    onFocusChanged(focused);
-
-    invalidate();
-    emitAccessibilityChange();
+    UIElement::setFocused(focused);
 }
 
 void Component::setPressed(bool pressed) {
@@ -152,20 +127,13 @@ void Component::setPressed(bool pressed) {
 }
 
 void Component::setVisible(bool visible) {
-    if (visible_ == visible) {
-        return;
-    }
+    UIElement::setVisible(visible);
+}
 
-    visible_ = visible;
-    markMutationCommitted();
-
-    if (!visible_) {
+void Component::onVisibleChanged(bool visible) {
+    if (!visible) {
         cancelInteraction();
     }
-
-    invalidate();
-    notifyAccessibilityHierarchyChanged();
-    emitAccessibilityChange();
 }
 
 void Component::setEditable(bool editable) {
@@ -214,9 +182,9 @@ void Component::setStyle(const LayoutComponentStyle& style) {
     }
 
     const auto previous = style_;
-    const bool layout_changed =
-        Detail::layoutElementAffectsLayout(previous.element, updated.element) ||
-        visualStyleAffectsLayout(previous, updated);
+    const bool layout_changed
+        = Detail::layoutElementAffectsLayout(previous.element, updated.element)
+        || visualStyleAffectsLayout(previous, updated);
     const bool font_changed = previous.visual.font != updated.visual.font;
 
     style_ = std::move(updated);
@@ -247,8 +215,10 @@ auto Component::font() const -> const std::shared_ptr<const Font>& {
     return font_;
 }
 
-auto Component::visualStyleAffectsLayout(const LayoutComponentStyle& previous,
-                                         const LayoutComponentStyle& next) const -> bool {
+auto Component::visualStyleAffectsLayout(
+    const LayoutComponentStyle& previous,
+    const LayoutComponentStyle& next
+) const -> bool {
     return previous.visual.font != next.visual.font;
 }
 
@@ -269,12 +239,12 @@ void Component::layoutPreferredSizing() {
     const auto& element = style_.element;
     const auto& sizing = element.sizing;
 
-    const double width = layout_result_.intrinsic_size.width +
-                         Detail::layoutNonNegativeFinite(element.padding.left) +
-                         Detail::layoutNonNegativeFinite(element.padding.right);
-    const double height = layout_result_.intrinsic_size.height +
-                          Detail::layoutNonNegativeFinite(element.padding.top) +
-                          Detail::layoutNonNegativeFinite(element.padding.bottom);
+    const double width = layout_result_.intrinsic_size.width
+        + Detail::layoutNonNegativeFinite(element.padding.left)
+        + Detail::layoutNonNegativeFinite(element.padding.right);
+    const double height = layout_result_.intrinsic_size.height
+        + Detail::layoutNonNegativeFinite(element.padding.top)
+        + Detail::layoutNonNegativeFinite(element.padding.bottom);
 
     layout_result_.preferred_size.width = Detail::layoutPreferredAxisSize(sizing.width, width);
     layout_result_.preferred_size.height = Detail::layoutPreferredAxisSize(sizing.height, height);

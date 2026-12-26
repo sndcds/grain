@@ -417,7 +417,7 @@ void Viewport::setMinZoom(double zoom) {
         return;
     }
 
-    min_zoom_ = std::max(0.001, zoom);
+    min_zoom_ = std::max(0.000000001, zoom);
 
     if (max_zoom_ < min_zoom_) {
         max_zoom_ = min_zoom_;

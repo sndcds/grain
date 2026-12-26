@@ -26,6 +26,8 @@ add_executable(
         Graphics/GraphicPathPointTests.cpp
         Graphics/GraphicPathTests.cpp
         Graphics/FontTests.cpp
+        Graphics/GradientTests.cpp
+        Image/ImageTests.cpp
         String/StringTests.cpp
         String/StringUtf8Tests.cpp
 
@@ -47,6 +49,17 @@ add_executable(
 
         UI/AccessibilityTests.cpp
         UI/ViewportTests.cpp
+        UI/SignalViewTests.cpp
+        UI/ValueComponentTests.cpp
+        UI/AngleDialTests.cpp
+        UI/GradientControlTests.cpp
+        UI/GradientControlDemoTests.cpp
+        UI/KnobTests.cpp
+        UI/KnobDemoTests.cpp
+        ../demo/UserInterfaceDemo/ContentPage.cpp
+        ../demo/UserInterfaceDemo/DemoStyles.cpp
+        ../demo/UserInterfaceDemo/Pages/KnobPage.cpp
+        ../demo/UserInterfaceDemo/Pages/GradientControlPage.cpp
         UI/SliderTests.cpp
         UI/ButtonTests.cpp
         UI/ImageViewTests.cpp
@@ -83,6 +96,7 @@ add_executable(
         UI/TextEditorInteractionTests.cpp
         Input/InputTests.cpp
         Platform/PopupGeometryTests.cpp
+        Platform/WindowTests.cpp
         DSP/FFTTests.cpp
         DSP/PartialsTests.cpp
         DSP/ConvolutionTests.cpp
@@ -104,6 +118,7 @@ add_executable(
         DSP/SpectralProcessorTests.cpp
         DSP/SpectralLowPassTests.cpp
         Signal/SignalTests.cpp
+        Signal/SignalRegionTests.cpp
         Signal/SignalConvolutionTests.cpp
         Signal/SignalFFTTests.cpp
         Signal/SignalWindowTests.cpp
@@ -130,6 +145,19 @@ add_executable(
 
         Raytracing/BSDFTests.cpp
         Raytracing/GeometrySceneTests.cpp
+
+        Raster/RasterTests.cpp
+        Raster/SceneViewTests.cpp
+        Raster/SceneViewBlendingTests.cpp
+        Raster/SceneViewTransformTests.cpp
+        Raster/SceneViewAspectTests.cpp
+        Raster/SceneViewLifetimeTests.cpp
+)
+
+target_include_directories(
+        GrainTests
+        PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../demo/UserInterfaceDemo"
 )
 
 target_link_libraries(

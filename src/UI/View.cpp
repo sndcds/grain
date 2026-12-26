@@ -94,51 +94,31 @@ auto View::rootView() const -> const View* {
 //------------------------------------------------------------------------------
 
 void View::setFocused(bool focused) {
-
-    if (focused_ == focused) {
-        return;
-    }
-
-    focused_ = focused;
-
-    if (focused) {
-        focusGained.emit();
-    } else {
-        focusLost.emit();
-    }
-
-    onFocusChanged(focused);
-
-    requestRedraw();
-    emitAccessibilityChange();
+    UIElement::setFocused(focused);
 }
 
 void View::setCanGetFocus(bool can_get_focus) {
-    if (can_get_focus_ == can_get_focus) {
-        return;
-    }
+    UIElement::setCanGetFocus(can_get_focus);
+}
 
-    can_get_focus_ = can_get_focus;
-
-    if (!can_get_focus_ && focused_) {
+void View::onCanGetFocusChanged(bool can_get_focus) {
+    if (!can_get_focus && focused_) {
         updateFocusedElement(nullptr);
     }
 }
 
 void View::setVisible(bool visible) {
-    if (visible_ == visible) {
-        return;
-    }
+    UIElement::setVisible(visible);
+}
 
-    visible_ = visible;
-
-    if (!visible_) {
+void View::onVisibleChanged(bool visible) {
+    if (!visible) {
         cancelInteraction(this);
     }
+}
 
+void View::invalidate() {
     requestRedraw();
-    notifyAccessibilityHierarchyChanged();
-    emitAccessibilityChange();
 }
 
 void View::setStyle(const LayoutViewStyle& style) {
@@ -369,7 +349,10 @@ void View::updateFocusedElement(UIElement* element) {
 
 auto View::hitTest(const Vec2d& pos) -> UIElement* {
 
-    if (!visible_) {
+    // Drawing clips every descendant to this View's bounds. Apply the same
+    // boundary before testing direct component children, whose own bounds may
+    // extend beyond the ancestor's visible clip.
+    if (!visible_ || !contains(pos)) {
         return nullptr;
     }
 
@@ -403,13 +386,15 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
         }
     }
 
-    return contains(pos) ? this : nullptr;
+    return this;
 }
 
 void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
     gc.clip(dirty_rect);
 
     // Each child starts with the parent state and cannot leak state to siblings.
+    // Native graphics state does not include the current path, so reset it at
+    // both sides of every child boundary as well.
     for (auto& child : children_) {
 
         if (auto* component = child->asComponent()) {
@@ -420,7 +405,9 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
 
             if (dirty_rect.intersects(component->bounds())) {
                 gc.save();
+                gc.beginPath();
                 component->draw(gc, dirty_rect);
+                gc.beginPath();
                 gc.restore();
 
                 // Draw the outline in the parent's state, not a state mutated by
@@ -437,7 +424,9 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
 
             if (dirty_rect.intersects(view->bounds())) {
                 gc.save();
+                gc.beginPath();
                 view->draw(gc, dirty_rect);
+                gc.beginPath();
                 gc.restore();
 
                 if (view->focused()) {

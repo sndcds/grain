@@ -18,6 +18,9 @@ class CocoaWindow final : public Window {
 
     void requestRedraw() override;
 
+    [[nodiscard]] auto setCloseEnabled(bool enabled) -> bool override;
+    [[nodiscard]] auto closeEnabled() const -> bool override;
+
     void setRootView(View* platform_view) override;
 
     virtual void handleEvent(const Event& event) {

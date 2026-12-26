@@ -73,15 +73,16 @@ void CocoaApp::run() {
     [impl_->application run];
 }
 
-
 void CocoaApp::quit() {
     if (impl_->application == nil) {
         return;
     }
 
-    [impl_->application terminate:nil];
+    // Return through App::run() so automatic C++ owners can finish their normal
+    // teardown before main() exits. terminate: can exit from inside the callback
+    // and bypass those owners' destructors.
+    [impl_->application stop:nil];
 }
-
 
 auto createApp() -> std::unique_ptr<App> {
     return std::make_unique<CocoaApp>();

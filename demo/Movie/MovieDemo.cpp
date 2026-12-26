@@ -445,6 +445,7 @@ bool renderFrame(
         gradient.addStop(1, {0, 1, .5, 1});
 
 		Vec2d center(mc->width / 2, mc->height / 2);
+        gc->beginPath();
         gc->addRingPath(center, mc->width / 4, mc->height / 4);
         // gc.setFillColor({1, 0, 0, 1});
         // gc.fillPathEvenOdd();

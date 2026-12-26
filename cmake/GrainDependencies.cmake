@@ -151,5 +151,6 @@ target_link_libraries(Grain INTERFACE
         "-framework CoreText"
         "-framework CoreFoundation"
         "-framework CoreVideo"
+        "-framework Metal"
         ${ACCELERATE_FRAMEWORK}
 )

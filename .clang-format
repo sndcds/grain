@@ -1,20 +1,39 @@
 BasedOnStyle: LLVM
 
+# Indentation
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
+ContinuationIndentWidth: 4
 
+# Line length
 ColumnLimit: 100
 
+# Braces
 BreakBeforeBraces: Attach
 
+# Wrapped declarations, definitions and function calls
+AlignAfterOpenBracket: BlockIndent
+BinPackParameters: false
+BinPackArguments: false
+AllowAllParametersOfDeclarationOnNextLine: false
+AllowAllArgumentsOnNextLine: false
+
+# Binary operators: put operators at the beginning of continuation lines
+BreakBeforeBinaryOperators: All
+AlignOperands: false
+
+# Pointers and references
 PointerAlignment: Left
 ReferenceAlignment: Left
 
+# Namespaces
 NamespaceIndentation: None
 
+# Short statements
 AllowShortFunctionsOnASingleLine: Empty
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 
+# Includes
 SortIncludes: CaseSensitive

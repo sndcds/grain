@@ -24,6 +24,8 @@
 
 ## 3. Ownership and dependency map
 
+See [UICreationManifest.md](UICreationManifest.md) for the creation/deletion manifest, Component/widget class model, and styling guide.
+
 ```text
 App
 └─ owns Window objects
@@ -49,6 +51,8 @@ TextDocumentLayout ──borrows──> TextDocument and owns revision-keyed lay
 Primary references: `src/Platform/App.cpp`, `src/Platform/Window.cpp`, `src/UI/View.cpp`, `src/UI/Viewport.cpp`, `include/grain/UI/TextEditor.hpp`, `include/grain/UI/TextEditorView.hpp`, `include/grain/UI/TextEditorController.hpp`, `include/grain/UI/ComboBox.hpp`, and `include/grain/UI/Popup.hpp`.
 
 ## 4. Runtime contracts to preserve
+
+`UIElement` owns local visibility, focus, and focusability state; `hidden()` and `setHidden()` are inverse-visibility conveniences. Component and View retain their specific cancellation and redraw policies through state-change hooks, while the root View coordinates the focused element, hover target, and mouse capture.
 
 1. Views own children; parent, host-window, focus, hover, and capture pointers are non-owning.
 2. Root View teardown precedes native Window destruction. UI construction/destruction and native attach/detach are main-thread-only.

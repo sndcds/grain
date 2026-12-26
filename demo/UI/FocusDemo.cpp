@@ -176,7 +176,7 @@ class FocusDemoWindow {
         auto& input_row = root.addChild<View>();
         input_row.setStyle(styles_.viewStyle("row"));
 
-        auto& slider = input_row.addChild<Slider>(0.0, 100.0, 35.0);
+        auto& slider = input_row.addChild<Slider>(0, 100, 35);
         slider.setStyle(styles_.componentStyle("slider"));
         slider.setFocusOrder(30);
 

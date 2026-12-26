@@ -65,7 +65,7 @@ class TextEditorDemoWindow {
     Label* zoom_label_ = nullptr;
 
     std::vector<Events::Emitter<>::Connection> connections_;
-    Events::Emitter<double>::Connection zoom_slider_connection_;
+    Events::Emitter<FixValue>::Connection zoom_slider_connection_;
 
     void createStyles() {
         LayoutViewStyle root;
@@ -172,9 +172,9 @@ class TextEditorDemoWindow {
         auto& zoom_in = formatting_row.addChild<Button>("+");
         zoom_in.setStyle(styles_.componentStyle("zoom-button"));
 
-        zoom_slider_ = &formatting_row.addChild<Slider>(0.1, 8.0, 1.0);
+        zoom_slider_ = &formatting_row.addChild<Slider>(FixValue(0.1), FixValue(8.0), FixValue(1.0));
         zoom_slider_->setStyle(styles_.componentStyle("zoom-slider"));
-        zoom_slider_->setStep(0.05);
+        zoom_slider_->setStep(FixValue(0.05));
 
         zoom_label_ = &formatting_row.addChild<Label>("100%");
         zoom_label_->setStyle(styles_.componentStyle("zoom-label"));
@@ -216,8 +216,8 @@ class TextEditorDemoWindow {
             synchronizeZoomControls();
         }));
 
-        zoom_slider_connection_ = zoom_slider_->valueChanged.connect([this](double value) {
-            editor_->setZoom(value);
+        zoom_slider_connection_ = zoom_slider_->valueChanged.connect([this](FixValue value) {
+            editor_->setZoom(value.asDouble());
             updateZoomLabel();
         });
     }
@@ -254,7 +254,7 @@ class TextEditorDemoWindow {
             return;
         }
 
-        zoom_slider_->setValue(editor_->zoom());
+        zoom_slider_->setValue(FixValue(editor_->zoom()));
         updateZoomLabel();
     }
 };

@@ -38,5 +38,5 @@ private:
     Grain::Events::Emitter<>::Connection zoom_in_connection_;
     Grain::Events::Emitter<>::Connection zoom_out_connection_;
     Grain::Events::Emitter<>::Connection zoom_reset_connection_;
-    Grain::Events::Emitter<double>::Connection zoom_slider_connection_;
+    Grain::Events::Emitter<Grain::FixValue>::Connection zoom_slider_connection_;
 };

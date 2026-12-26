@@ -18,8 +18,10 @@ void CheckBox::onClick() {
     setChecked(!checked());
 }
 
-void CheckBox::drawIndicator(GraphicContext& gc, const Rectd& rect,
-                             const ControlStateStyle& colors) {
+void CheckBox::drawIndicator(
+    GraphicContext& gc, const Rectd& rect,
+    const ControlStateStyle& colors
+) {
     const double radius =
         std::isfinite(style_.visual.corner_radius) && style_.visual.corner_radius > 0.0
             ? std::min(style_.visual.corner_radius, rect.width / 4.0)
@@ -30,8 +32,10 @@ void CheckBox::drawIndicator(GraphicContext& gc, const Rectd& rect,
     gc.fillPath();
 
     if (std::isfinite(style_.visual.border_width) && style_.visual.border_width > 0.0) {
+        auto r = rect;
+        r.inset(style_.visual.border_width / 2.0);
         gc.beginPath();
-        gc.addRoundRectPath(rect, radius);
+        gc.addRoundRectPath(r, radius);
         gc.setStrokeColor(colors.border);
         gc.setStrokeWidth(style_.visual.border_width);
         gc.strokePath();

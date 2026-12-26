@@ -143,7 +143,7 @@ TEST_CASE("Hiding a View cancels interactions in its subtree", "[View][Visibilit
 
 TEST_CASE("Window focus loss cancels Slider dragging and capture", "[View][Slider][Lifecycle]") {
     View root;
-    auto& slider = root.addChild<Slider>(0.0, 100.0, 0.0);
+    auto& slider = root.addChild<Slider>(0, 100, 0);
     root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
     root.updateLayoutIfNeeded();
     slider.layoutPositioning(Rectd{10.0, 10.0, 180.0, 30.0});
@@ -155,7 +155,7 @@ TEST_CASE("Window focus loss cancels Slider dragging and capture", "[View][Slide
     focus_lost.type_ = EventType::WindowFocusLost;
     root.handleEvent(focus_lost);
 
-    const double value_after_focus_loss = slider.value();
+    const FixValue value_after_focus_loss = slider.value();
 
     root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {190.0, 25.0}));
 
@@ -164,7 +164,7 @@ TEST_CASE("Window focus loss cancels Slider dragging and capture", "[View][Slide
 
 TEST_CASE("Disabling and re-enabling a Slider does not resume an old drag", "[Slider][Lifecycle]") {
     View root;
-    auto& slider = root.addChild<Slider>(0.0, 100.0, 0.0);
+    auto& slider = root.addChild<Slider>(0, 100, 0);
     root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
     root.updateLayoutIfNeeded();
     slider.layoutPositioning(Rectd{10.0, 10.0, 180.0, 30.0});
@@ -172,7 +172,7 @@ TEST_CASE("Disabling and re-enabling a Slider does not resume an old drag", "[Sl
     root.dispatchMouseEvent(
         mouseEvent(EventType::MouseButtonDown, {100.0, 25.0}, MouseButton::Left));
 
-    const double value_before_disable = slider.value();
+    const FixValue value_before_disable = slider.value();
 
     slider.setEnabled(false);
     slider.setEnabled(true);

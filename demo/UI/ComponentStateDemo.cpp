@@ -261,11 +261,12 @@ int main() {
     auto& click_me = addButton(interactive, styles, "Click me");
     static_cast<void>(click_me.clicked.connect([&status]() { status.setText("Button clicked"); }));
 
-    auto& interactive_slider = interactive.addChild<Slider>(0.0, 100.0, 40.0);
+    auto& interactive_slider = interactive.addChild<Slider>(0, 100, 40);
     interactive_slider.setStyle(styles.slider);
-    interactive_slider.setStep(5.0);
-    static_cast<void>(interactive_slider.valueChanged.connect([&status](double value) {
-        status.setText("Slider value: " + std::to_string(static_cast<int>(value)));
+    interactive_slider.setStep(FixValue(5));
+    static_cast<void>(interactive_slider.valueChanged.connect([&status](FixValue value) {
+        status.setText("Slider value: " +
+                       std::to_string(static_cast<int>(value.asDouble())));
     }));
     auto& interactive_field = addField(interactive, styles, "Edit me");
     static_cast<void>(interactive_field.textChanged.connect([&status, &interactive_field]() {
@@ -378,18 +379,18 @@ int main() {
     content.addChild<Label>("Slider and menu item states").setStyle(styles.label);
     auto& slider_states = content.addChild<View>();
     slider_states.setStyle(styles.row);
-    auto& normal_slider = slider_states.addChild<Slider>(0.0, 10.0, 5.0);
+    auto& normal_slider = slider_states.addChild<Slider>(0, 10, 5);
     normal_slider.setStyle(styles.slider);
-    auto& focused_slider = slider_states.addChild<Slider>(0.0, 10.0, 5.0);
+    auto& focused_slider = slider_states.addChild<Slider>(0, 10, 5);
     focused_slider.setStyle(styles.slider);
     focused_slider.setFocused(true);
-    auto& disabled_slider = slider_states.addChild<Slider>(0.0, 10.0, 5.0);
+    auto& disabled_slider = slider_states.addChild<Slider>(0, 10, 5);
     disabled_slider.setStyle(styles.slider);
     disabled_slider.setEnabled(false);
-    auto& invalid_slider = slider_states.addChild<Slider>(0.0, 1.0, 0.5);
+    auto& invalid_slider = slider_states.addChild<Slider>(0, 1, FixValue(0.5));
     invalid_slider.setStyle(styles.slider);
-    invalid_slider.setRange(10.0, 0.0);
-    slider_states.addChild<Label>("Invalid range rejected").setStyle(styles.label);
+    invalid_slider.setRange(FixValue(10), FixValue(0));
+    slider_states.addChild<Label>("Reversed range normalized").setStyle(styles.label);
 
     auto& menu_states = content.addChild<View>();
     menu_states.setStyle(styles.row);

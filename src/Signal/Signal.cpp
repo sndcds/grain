@@ -161,4 +161,46 @@ auto Signal::writeChannel(
     return Result::Success;
 }
 
+auto Signal::addRegion(std::string name, SignalSampleRange range) -> SignalRegion* {
+    if (!hasData() || !range.isValid() || range.right >= sampleCount()) {
+        return nullptr;
+    }
+
+    auto region = std::make_unique<SignalRegion>(std::move(name), range);
+    SignalRegion* result = region.get();
+    regions_.push_back(std::move(region));
+    return result;
+}
+
+auto Signal::removeRegion(const SignalRegion* region) noexcept -> bool {
+    const auto iterator
+        = std::find_if(regions_.begin(), regions_.end(), [region](const auto& candidate) {
+              return candidate.get() == region;
+          });
+    if (iterator == regions_.end()) {
+        return false;
+    }
+
+    regions_.erase(iterator);
+    return true;
+}
+
+auto Signal::removeRegionAt(std::size_t index) noexcept -> bool {
+    return removeRegion(regionAt(index));
+}
+
+void Signal::clearRegions() noexcept {
+    regions_.clear();
+}
+
+auto Signal::ownsRegion(const SignalRegion* region) const noexcept -> bool {
+    if (region == nullptr) {
+        return false;
+    }
+
+    return std::any_of(regions_.begin(), regions_.end(), [region](const auto& candidate) {
+        return candidate.get() == region;
+    });
+}
+
 } // namespace Grain

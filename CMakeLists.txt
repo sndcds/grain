@@ -347,6 +347,11 @@ target_sources(
         src/Graphics/Gradient.cpp
         src/Graphics/Font.cpp
 
+        src/Raster/Mesh.cpp
+        src/Raster/Scene.cpp
+        src/Raster/Camera.cpp
+        src/Raster/SceneView.cpp
+
         src/Image/Image.cpp
         src/Image/ImageAccess.cpp
         src/Image/ImageTransfer.cpp
@@ -357,6 +362,7 @@ target_sources(
 
         src/Signal/SignalData.cpp
         src/Signal/Signal.cpp
+        src/Signal/SignalRegion.cpp
         src/Signal/SignalWindow.cpp
         src/Signal/SignalFilter.cpp
         src/Signal/SignalConvolution.cpp
@@ -373,6 +379,9 @@ target_sources(
         src/UI/UIElement.cpp
         src/UI/View.cpp
         src/UI/Viewport.cpp
+        src/UI/SignalView.cpp
+        src/UI/SignalViewDrawing.cpp
+        src/UI/SignalViewInteraction.cpp
         src/UI/Popup.cpp
         src/UI/PopupInteraction.cpp
         src/UI/MenuPopup.cpp
@@ -389,6 +398,12 @@ target_sources(
         src/UI/RadioButton.cpp
         src/UI/ImageView.cpp
         src/UI/ProgressIndicator.cpp
+        src/UI/ValueComponent.cpp
+        src/UI/AngleDial.cpp
+        src/UI/GradientControl.cpp
+        src/UI/GradientControlDrawing.cpp
+        src/UI/GradientControlInteraction.cpp
+        src/UI/Knob.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
         src/UI/TextFieldInputClient.cpp
@@ -534,6 +549,11 @@ target_sources(
         include/grain/Graphics/GraphicCompoundPath.hpp
         include/grain/Graphics/Gradient.hpp
 
+        include/grain/Raster/Mesh.hpp
+        include/grain/Raster/Scene.hpp
+        include/grain/Raster/Camera.hpp
+        include/grain/Raster/SceneView.hpp
+
         include/grain/Text/Font.hpp
         include/grain/Text/FontPath.hpp
         include/grain/Text/TextDocumentFormat.hpp
@@ -555,6 +575,7 @@ target_sources(
 
         include/grain/Signal/SignalData.hpp
         include/grain/Signal/Signal.hpp
+        include/grain/Signal/SignalRegion.hpp
         include/grain/Signal/SignalWindow.hpp
         include/grain/Signal/SignalFilter.hpp
         include/grain/Signal/SignalConvolution.hpp
@@ -571,6 +592,7 @@ target_sources(
         include/grain/UI/Accessibility.hpp
         include/grain/UI/View.hpp
         include/grain/UI/Viewport.hpp
+        include/grain/UI/SignalView.hpp
         include/grain/UI/Popup.hpp
         include/grain/UI/MenuPopup.hpp
         include/grain/UI/PopUpButton.hpp
@@ -584,6 +606,10 @@ target_sources(
         include/grain/UI/RadioButton.hpp
         include/grain/UI/ImageView.hpp
         include/grain/UI/ProgressIndicator.hpp
+        include/grain/UI/ValueComponent.hpp
+        include/grain/UI/AngleDial.hpp
+        include/grain/UI/GradientControl.hpp
+        include/grain/UI/Knob.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp
         include/grain/UI/SearchField.hpp
@@ -684,6 +710,7 @@ if(NOT APPLE)
             Grain
             PRIVATE
             src/Platform/UnsupportedPopup.cpp
+            src/Raster/UnsupportedSceneRenderer.cpp
     )
 
 endif()
@@ -706,7 +733,13 @@ if(APPLE)
             src/Platform/macOS/GrainRootView.mm
             src/Platform/macOS/GrainAccessibilityElement.mm
             src/Platform/macOS/CocoaAnimationDriver.mm
+            src/Raster/macOS/MetalSceneRenderer.mm
             src/DSP/FFT/macOS/AccelerateFFT.cpp
+    )
+
+    set_property(
+            SOURCE src/Raster/macOS/MetalSceneRenderer.mm
+            APPEND PROPERTY COMPILE_OPTIONS "-fobjc-arc"
     )
 
     target_compile_definitions(
@@ -723,6 +756,7 @@ if(APPLE)
             "-framework CoreText"
             "-framework CoreFoundation"
             "-framework CoreVideo"
+            "-framework Metal"
             "-framework Accelerate"
     )
 

@@ -63,6 +63,7 @@ class CocoaWindow::Impl {
     Grain::EventHandler event_handler;
 
     bool closing = false;
+    bool close_enabled = true;
 };
 
 CocoaWindow::CocoaWindow(uint64_t id, std::string_view title, const Recti& rect,
@@ -108,8 +109,8 @@ CocoaWindow::CocoaWindow(uint64_t id, std::string_view title, const Recti& rect,
 
     impl_->delegate = [[CocoaWindowDelegate alloc] init];
 
-    impl_->delegate.shouldCloseHandler = ^BOOL {
-      return YES;
+    impl_->delegate.shouldCloseHandler = [this]() -> BOOL {
+        return impl_ != nullptr && impl_->close_enabled ? YES : NO;
     };
 
     impl_->delegate.willCloseHandler = [this]() {
@@ -171,6 +172,38 @@ void CocoaWindow::requestRedraw() {
     }
 
     [impl_->native_root_view_ setNeedsDisplay:YES];
+}
+
+auto CocoaWindow::setCloseEnabled(bool enabled) -> bool {
+    if (impl_ == nullptr || impl_->window_ == nil) {
+        return false;
+    }
+    if (!Grain::Platform::isMainThread()) {
+        std::abort();
+    }
+    if (impl_->close_enabled == enabled) {
+        return true;
+    }
+
+    NSWindow* window = impl_->window_;
+    const NSWindowStyleMask current_mask = window.styleMask;
+    const NSWindowStyleMask updated_mask = enabled ? current_mask | NSWindowStyleMaskClosable
+                                                   : current_mask & ~NSWindowStyleMaskClosable;
+
+    // Commit the policy before AppKit can deliver another close request.
+    impl_->close_enabled = enabled;
+    window.styleMask = updated_mask;
+
+    NSButton* close_button = [window standardWindowButton:NSWindowCloseButton];
+    if (close_button != nil) {
+        close_button.hidden = !enabled;
+        close_button.enabled = enabled;
+    }
+    return true;
+}
+
+auto CocoaWindow::closeEnabled() const -> bool {
+    return impl_ != nullptr && impl_->window_ != nil && impl_->close_enabled;
 }
 
 void CocoaWindow::setRootView(Grain::Platform::View* platform_view) {

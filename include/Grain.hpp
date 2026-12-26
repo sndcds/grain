@@ -119,6 +119,7 @@
 #include "grain/Signal/AudioFile.hpp"
 #include "grain/Signal/Signal.hpp"
 #include "grain/Signal/SignalData.hpp"
+#include "grain/Signal/SignalRegion.hpp"
 #include "grain/Signal/SignalFFT.hpp"
 #include "grain/Signal/SignalFilter.hpp"
 #include "grain/Signal/SignalWindow.hpp"
@@ -144,6 +145,10 @@
 #include "grain/UI/RadioButton.hpp"
 #include "grain/UI/SearchField.hpp"
 #include "grain/UI/SelectionModel.hpp"
+#include "grain/UI/ValueComponent.hpp"
+#include "grain/UI/AngleDial.hpp"
+#include "grain/UI/GradientControl.hpp"
+#include "grain/UI/Knob.hpp"
 #include "grain/UI/Slider.hpp"
 #include "grain/UI/TextEditor.hpp"
 #include "grain/UI/TextEditorClipboard.hpp"
@@ -157,6 +162,7 @@
 #include "grain/UI/UIStyles.hpp"
 #include "grain/UI/View.hpp"
 #include "grain/UI/Viewport.hpp"
+#include "grain/UI/SignalView.hpp"
 
 #include "grain/Animation/Animation.hpp"
 #include "grain/Animation/AnimationDriver.hpp"
@@ -187,5 +193,10 @@
 #include "grain/Synth/SynthJSONLoader.hpp"
 #include "grain/Synth/SynthNodeFactory.hpp"
 #include "grain/Synth/Wire.hpp"
+
+#include "grain/Raster/Camera.hpp"
+#include "grain/Raster/Mesh.hpp"
+#include "grain/Raster/Scene.hpp"
+#include "grain/Raster/SceneView.hpp"
 
 #include "grain/Raytracing/Ray.hpp"

@@ -83,23 +83,29 @@ Use `[[nodiscard]]` for functions whose return values should not be ignored.
 
 ## 6. Parameters and Line Breaks
 
-Break long parameter lists into individual lines.
+When a function declaration or definition wraps, place every parameter on its own line and place the closing parenthesis on its own line. Do not pack several parameters onto one line or align them beneath the first parameter. Short declarations that fit within the column limit remain on one line.
+
+This applies to pure virtual declarations as well; keep `= 0` after the closing parenthesis:
 
 ```cpp
-[[nodiscard]] auto remap(
-    double in_min,
-    double in_max,
-    double out_min,
-    double out_max,
-    double value
-) -> double {
-    return in_min != in_max
-        ? lerp(
-            out_min,
-            out_max,
-            inverseLerp(in_min, in_max, value)
-        )
-        : out_min;
+virtual void fillGradient(
+    Gradient* gradient,
+    const Vec2d& start_pos,
+    const Vec2d& end_pos,
+    bool draw_before,
+    bool draw_after
+) = 0;
+```
+
+The same rule applies to definitions:
+
+```cpp
+void ContentPage::addCommonStateControls(
+    View& parent,
+    const DemoStyles& styles,
+    Component& target
+) {
+    addCommonStateControls(parent, styles, std::vector<Component*>{&target});
 }
 ```
 
@@ -112,6 +118,15 @@ const double range = max - min;
 const float amplitude = 0.3f;
 
 const int32_t sample_count = 512;
+```
+
+When an assignment wraps, break immediately after `=` and indent each continuation line by one level. Keep binary operators at the end of the preceding line; do not align operands beneath the first operand.
+
+```cpp
+const double width =
+    layout_result_.intrinsic_size.width +
+    Detail::layoutNonNegativeFinite(element.padding.left) +
+    Detail::layoutNonNegativeFinite(element.padding.right);
 ```
 
 Use `auto` when the type is obvious or when it is particularly useful for complex types.
@@ -246,6 +261,10 @@ Use clang-format with an LLVM-based configuration:
 - Indentation width: 4.
 - Column limit: 100.
 - Braces on the same line.
+- `AlignAfterOpenBracket: BlockIndent` for a separate closing parenthesis on wrapped declarations.
+- `BinPackParameters: false` and `AllowAllParametersOfDeclarationOnNextLine: false` to enforce one parameter per line when a declaration wraps.
+- `AlignOperands: false` and `BreakBeforeBinaryOperators: None` for indented continuations and trailing binary operators.
+- Breaking immediately after `=` in a wrapped assignment is a manual rule. Clang-format 16 may move the first operand back onto the assignment line when it fits; use `// clang-format off` and `// clang-format on` around statements where the exact layout must be preserved.
 - Preserve the project's established line-breaking style.
 
 The `Grain::Math` implementation is the primary reference for formatting and naming conventions.

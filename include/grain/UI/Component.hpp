@@ -56,16 +56,12 @@ class Component : public UIElement {
     void setHovered(bool hovered);
 
     [[nodiscard]] auto canGetFocus() const -> bool override {
-        return can_get_focus_ && enabled_ && visible_;
+        return UIElement::canGetFocus() && enabled_;
     }
-    void setCanGetFocus(bool can_get_focus);
+    void setCanGetFocus(bool can_get_focus) override;
 
-    virtual void onFocusChanged(bool focused) {
+    void onFocusChanged(bool focused) override {
         (void)focused;
-    }
-
-    [[nodiscard]] auto focused() const -> bool override {
-        return focused_;
     }
 
     void setFocused(bool focused) override;
@@ -76,12 +72,8 @@ class Component : public UIElement {
 
     void setPressed(bool pressed);
 
-    [[nodiscard]] auto visible() const -> bool override {
-        return visible_;
-    }
-
     // Visibility affects drawing and interaction, not layout space.
-    virtual void setVisible(bool visible);
+    void setVisible(bool visible) override;
 
     [[nodiscard]] auto editable() const -> bool {
         return editable_;
@@ -131,12 +123,14 @@ class Component : public UIElement {
     Grain::Events::Emitter<bool> numberModeChanged;
 
   protected:
-    virtual void markMutationCommitted() noexcept {}
+    void onCanGetFocusChanged(bool can_get_focus) override;
+    void onVisibleChanged(bool visible) override;
+    void markMutationCommitted() noexcept override {}
     [[nodiscard]] virtual auto mutationGeneration() const noexcept -> std::uint64_t {
         return 0;
     }
 
-    void invalidate();
+    void invalidate() override;
     void invalidateLayout();
     void cancelInteraction();
     virtual void onInteractionCancelled();
@@ -150,13 +144,9 @@ class Component : public UIElement {
 
     LayoutComponentStyle style_{};
 
-    // Interactive components join the Tab chain unless they explicitly opt out.
-    bool can_get_focus_ = true;
     bool enabled_ = true;
     bool hovered_ = false;
-    bool focused_ = false;
     bool pressed_ = false;
-    bool visible_ = true;
     bool editable_ = false;
     bool number_mode_ = false;
 

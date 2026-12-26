@@ -282,8 +282,8 @@ TEST_CASE("Native wrapper keeps menu active and selected descendants distinct",
 TEST_CASE("Native wrapper maps Slider values and standard increment actions",
           "[Accessibility][Native][Slider]") {
     FakeAccessibilityRoot* root = [[FakeAccessibilityRoot alloc] init];
-    Slider slider(0.0, 10.0, 5.0);
-    slider.setStep(1.0);
+    Slider slider(0, 10, 5);
+    slider.setStep(FixValue(1));
     slider.layoutPositioning(Rectd{0.0, 0.0, 100.0, 30.0});
 
     GrainAccessibilityElement* wrapper = [[GrainAccessibilityElement alloc] initWithElement:&slider
@@ -295,9 +295,9 @@ TEST_CASE("Native wrapper maps Slider values and standard increment actions",
     CHECK([[wrapper accessibilityMinValue] doubleValue] == Approx(0.0));
     CHECK([[wrapper accessibilityMaxValue] doubleValue] == Approx(10.0));
     CHECK([wrapper accessibilityPerformIncrement]);
-    CHECK(slider.value() == Approx(6.0));
+    CHECK(slider.value() == FixValue(6));
     CHECK([wrapper accessibilityPerformDecrement]);
-    CHECK(slider.value() == Approx(5.0));
+    CHECK(slider.value() == FixValue(5));
     CHECK([wrapper accessibilityCustomActions] == nil);
 
     [wrapper release];

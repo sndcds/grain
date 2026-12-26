@@ -212,8 +212,8 @@ TEST_CASE("Label accessibility exposes static text", "[UI][Accessibility][Label]
 
 TEST_CASE("Slider accessibility exposes range and shares keyboard stepping",
           "[UI][Accessibility][Slider]") {
-    Slider slider(0.0, 10.0, 5.0);
-    slider.setStep(0.5);
+    Slider slider(0, 10, 5);
+    slider.setStep(FixValue(0.5));
 
     auto info = slider.accessibilityInfo();
     REQUIRE(info.role == AccessibilityRole::Slider);
@@ -226,25 +226,25 @@ TEST_CASE("Slider accessibility exposes range and shares keyboard stepping",
     CHECK(hasAccessibilityAction(info.actions, AccessibilityAction::Decrement));
 
     CHECK(slider.performAccessibilityAction(AccessibilityAction::Increment));
-    CHECK(slider.value() == Approx(5.5));
+    CHECK(slider.value() == FixValue(5.5));
     CHECK(slider.performAccessibilityAction(AccessibilityAction::Decrement));
-    CHECK(slider.value() == Approx(5.0));
+    CHECK(slider.value() == FixValue(5));
     CHECK_FALSE(slider.performAccessibilityAction(AccessibilityAction::Press));
 
-    slider.setValue(10.0);
+    slider.setValue(FixValue(10));
     CHECK(slider.performAccessibilityAction(AccessibilityAction::Increment));
-    CHECK(slider.value() == Approx(10.0));
+    CHECK(slider.value() == FixValue(10));
 
     slider.setEnabled(false);
     CHECK_FALSE(slider.performAccessibilityAction(AccessibilityAction::Decrement));
-    CHECK(slider.value() == Approx(10.0));
+    CHECK(slider.value() == FixValue(10));
     info = slider.accessibilityInfo();
     CHECK_FALSE(info.enabled);
     CHECK(info.actions == AccessibilityAction::None);
 }
 
 TEST_CASE("Slider accessibility reports the default keyboard step", "[UI][Accessibility][Slider]") {
-    const Slider slider(10.0, 20.0, 15.0);
+    const Slider slider(10, 20, 15);
     const auto info = slider.accessibilityInfo();
     REQUIRE(info.numeric_value.has_value());
     CHECK(info.numeric_value->step == Approx(0.1));

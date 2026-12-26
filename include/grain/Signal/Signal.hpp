@@ -2,11 +2,16 @@
 
 
 #include <grain/Signal/SignalData.hpp>
+#include <grain/Signal/SignalRegion.hpp>
 #include <grain/Core/Result.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace Grain {
 
@@ -34,12 +39,12 @@ public:
         int64_t sample_count,
         SignalSampleType sample_type
     ) -> int32_t {
-        return data_.configure(
-            channel_count,
-            sample_rate,
-            sample_count,
-            sample_type
-        );
+        const int32_t result
+            = data_.configure(channel_count, sample_rate, sample_count, sample_type);
+        if (result == SignalData::kErrNone) {
+            regions_.clear();
+        }
+        return result;
     }
 
     [[nodiscard]]
@@ -53,6 +58,7 @@ public:
 
     void free() {
         data_.free();
+        regions_.clear();
     }
 
 
@@ -338,8 +344,39 @@ public:
         std::span<const float> input
     ) noexcept -> Result;
 
+    //--------------------------------------------------------------------------
+    //  Regions.
+    //--------------------------------------------------------------------------
+
+    // Regions have stable addresses until they are removed, cleared, or their Signal is destroyed.
+    // Invalid, unconfigured, and out-of-bounds ranges return nullptr.
+    [[nodiscard]] auto addRegion(std::string name, SignalSampleRange range) -> SignalRegion*;
+
+    [[nodiscard]] auto addRegion(std::string name, int64_t left, int64_t right) -> SignalRegion* {
+        return addRegion(std::move(name), SignalSampleRange{left, right});
+    }
+
+    [[nodiscard]] auto removeRegion(const SignalRegion* region) noexcept -> bool;
+    [[nodiscard]] auto removeRegionAt(std::size_t index) noexcept -> bool;
+    void clearRegions() noexcept;
+
+    [[nodiscard]] auto regionCount() const noexcept -> std::size_t {
+        return regions_.size();
+    }
+
+    [[nodiscard]] auto regionAt(std::size_t index) noexcept -> SignalRegion* {
+        return index < regions_.size() ? regions_[index].get() : nullptr;
+    }
+
+    [[nodiscard]] auto regionAt(std::size_t index) const noexcept -> const SignalRegion* {
+        return index < regions_.size() ? regions_[index].get() : nullptr;
+    }
+
+    [[nodiscard]] auto ownsRegion(const SignalRegion* region) const noexcept -> bool;
+
 private:
     SignalData data_;
+    std::vector<std::unique_ptr<SignalRegion>> regions_;
 };
 
 } // namespace Grain

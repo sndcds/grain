@@ -77,11 +77,87 @@ TEST_CASE("Components are focusable by default and passive elements opt out",
     CHECK_FALSE(component.canGetFocus());
 }
 
+TEST_CASE("UIElement owns shared visibility and focus accessors", "[UIElement][State][Focus]") {
+    Component component;
+    View view;
+    UIElement& component_element = component;
+    UIElement& view_element = view;
+
+    CHECK(component_element.visible());
+    CHECK_FALSE(component_element.hidden());
+    CHECK(component_element.canGetFocus());
+    CHECK_FALSE(view_element.canGetFocus());
+
+    view_element.setCanGetFocus(true);
+    CHECK(view_element.canGetFocus());
+
+    int gained_count = 0;
+    int lost_count = 0;
+    auto gained_connection = component_element.focusGained.connect([&] { ++gained_count; });
+    auto lost_connection = component_element.focusLost.connect([&] { ++lost_count; });
+
+    component_element.setFocused(true);
+    CHECK(component_element.focused());
+    CHECK(gained_count == 1);
+
+    component_element.setFocused(true);
+    CHECK(gained_count == 1);
+
+    component_element.setHidden(true);
+    CHECK(component_element.hidden());
+    CHECK_FALSE(component_element.visible());
+    CHECK_FALSE(component_element.focused());
+    CHECK_FALSE(component_element.canGetFocus());
+    CHECK(lost_count == 1);
+
+    component_element.setHidden(false);
+    CHECK_FALSE(component_element.hidden());
+    CHECK(component_element.visible());
+    CHECK(component_element.canGetFocus());
+
+    view_element.setHidden(true);
+    CHECK(view_element.hidden());
+    CHECK_FALSE(view_element.canGetFocus());
+
+    view_element.setHidden(false);
+    CHECK_FALSE(view_element.hidden());
+    CHECK(view_element.canGetFocus());
+}
+
+TEST_CASE(
+    "UIElement focusability changes preserve root View coordination",
+    "[UIElement][State][Focus][View]"
+) {
+    View root;
+    auto& group = root.addChild<View>();
+    auto& component = root.addChild<Component>();
+    group.setCanGetFocus(true);
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 300.0, 200.0});
+    root.updateLayoutIfNeeded();
+
+    pressTab(root);
+    REQUIRE(group.focused());
+
+    UIElement& group_element = group;
+    group_element.setCanGetFocus(false);
+    CHECK_FALSE(group.focused());
+    CHECK(root.focusedElement() == nullptr);
+
+    pressTab(root);
+    REQUIRE(component.focused());
+
+    UIElement& component_element = component;
+    component_element.setCanGetFocus(false);
+    CHECK_FALSE(component.focused());
+    CHECK(root.focusedElement() == nullptr);
+}
+
 TEST_CASE("Tab and Shift+Tab wrap through eligible Components", "[Focus][Keyboard]") {
     View root;
     auto& first = root.addChild<Button>("First");
     auto& label = root.addChild<Label>("Passive label");
-    auto& second = root.addChild<Slider>(0.0, 100.0, 25.0);
+    auto& second = root.addChild<Slider>(0, 100, 25);
     auto& separator = root.addChild<UIMenuSeparator>();
     auto& disabled = root.addChild<Button>("Disabled");
     auto& third = root.addChild<Component>();

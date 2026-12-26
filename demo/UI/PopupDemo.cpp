@@ -41,7 +41,7 @@ class PopupDemoWindow {
                              "It flips when the opposite side fits and otherwise clamps.")
             .setStyle(styles_.componentStyle("label"));
 
-        auto& slider = root.addChild<Slider>(0.0, 100.0, 40.0);
+        auto& slider = root.addChild<Slider>(0, 100, 40);
         slider.setStyle(styles_.componentStyle("slider"));
 
         keyboard_button_ = &root.addChild<Button>("Open keyboard-accepting popup");
@@ -165,7 +165,7 @@ class PopupDemoWindow {
             }
         }));
 
-        auto& slider = content->addChild<Slider>(0.0, 100.0, 25.0);
+        auto& slider = content->addChild<Slider>(0, 100, 25);
         slider.setStyle(styles_.componentStyle("popup-slider"));
 
         PopupOptions options;

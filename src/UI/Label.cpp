@@ -185,6 +185,7 @@ void Label::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     gc.clip(bounds);
 
     const auto add_background_path = [&] {
+        gc.beginPath();
         if (std::isfinite(style_.visual.corner_radius) && style_.visual.corner_radius > 0.0) {
             gc.addRoundRectPath(bounds, style_.visual.corner_radius);
         } else {

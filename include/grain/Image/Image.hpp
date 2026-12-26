@@ -47,6 +47,7 @@ public:
         PixelType pixel_type
     ) noexcept -> bool;
 
+    // Cached native images compare against the current bytes, including borrowed storage.
     [[nodiscard]]
     auto wrap(
         uint32_t width,
@@ -63,6 +64,13 @@ public:
     [[nodiscard]] auto isUsable() const noexcept -> bool;
     [[nodiscard]] auto ownsPixelData() const noexcept -> bool;
 
+    // Freeze the current owned pixels for native-cache lookups. The next cache
+    // build snapshots these bytes; subsequent hits skip coherence memcmp calls.
+    // Mutable Image access clears the freeze and invalidates the cache. Callers
+    // must not write through escaped pointers after freezing. Borrowed images
+    // cannot be frozen and retain the default coherence checks.
+    [[nodiscard]] auto freeze() noexcept -> bool;
+
     [[nodiscard]] auto width() const noexcept -> uint32_t { return width_; }
     [[nodiscard]] auto height() const noexcept -> uint32_t { return height_; }
     [[nodiscard]] auto pixelType() const noexcept -> PixelType { return pixel_type_; }
@@ -73,7 +81,11 @@ public:
     [[nodiscard]] auto pixelDataSize() const noexcept -> size_t { return data_size_; }
 
     [[nodiscard]] auto pixelData() const noexcept -> const uint8_t* { return data_; }
-    [[nodiscard]] auto mutPixelData() noexcept -> uint8_t* { return data_; }
+    // Mutable access invalidates cached native images before returning the writable bytes.
+    [[nodiscard]] auto mutPixelData() noexcept -> uint8_t* {
+        invalidateCGImageCache();
+        return data_;
+    }
     [[nodiscard]] auto rowData(uint32_t y) noexcept -> uint8_t*;
     [[nodiscard]] auto rowData(uint32_t y) const noexcept -> const uint8_t*;
 
@@ -135,10 +147,14 @@ private:
     auto macos_buildCGImageRef() const noexcept -> bool;
     auto macos_releaseCGImageRef() const noexcept -> void;
     mutable CGImageRef cg_image_ref_ = nullptr;
+    // Owned snapshot used to detect writes through escaped or borrowed pointers.
+    mutable CFDataRef cg_image_data_ = nullptr;
 #endif
 
 
 private:
+    void invalidateCGImageCache() noexcept;
+
     std::unique_ptr<uint8_t[]> owned_data_;
     uint8_t* data_ = nullptr;
 
@@ -148,6 +164,7 @@ private:
 
     PixelType pixel_type_ = PixelType::UInt8;
     StorageMode storage_mode_ = StorageMode::Empty;
+    bool frozen_ = false;
 
     size_t row_stride_ = 0;
     size_t data_size_ = 0;

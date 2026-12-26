@@ -121,12 +121,22 @@ class GraphicContext {
     virtual void fillEllipse(const Rectd& rect) = 0;
 
     virtual void strokePath() = 0;
-    virtual void fillStrokedPath(float line_width, StrokeCapStyle cap_style,
-                                 StrokeJoinStyle join_style, float miter_limit) = 0;
+    // Converts the current path to a stroked outline and fills it with the
+    // current stroke color. The current path is consumed, including on failure.
+    virtual void fillStrokedPath(
+        float line_width,
+        StrokeCapStyle cap_style,
+        StrokeJoinStyle join_style,
+        float miter_limit = 4.0) = 0;
     virtual void strokeRect(const Rectd& rect) = 0;
     virtual void strokeCircle(const Vec2d& center, double radius) = 0;
     virtual void strokeEllipse(const Rectd& rect) = 0;
 
+    // Axial gradients evaluate Gradient::lookupColor() at normalized positions
+    // chosen by the backend, keeping endpoint colors, steps, and blend mode
+    // consistent at those samples. Discontinuous and subpixel features remain
+    // subject to backend sampling and antialiasing. draw_before/draw_after
+    // extend the corresponding endpoint lookup colors.
     virtual void fillGradient(Gradient* gradient, const Vec2d& start_pos, const Vec2d& end_pos,
                               bool draw_before, bool draw_after) = 0;
 

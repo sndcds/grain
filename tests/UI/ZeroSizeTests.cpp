@@ -93,7 +93,7 @@ TEST_CASE("ProgressIndicator zero-size drawing is a no-op",
 }
 
 TEST_CASE("Slider zero-size drawing is a no-op", "[Slider][ZeroSize][Rendering]") {
-    Slider slider(0.0, 100.0, 50.0);
+    Slider slider(0, 100, 50);
     CHECK(drawAtZeroSize(slider));
 }
 

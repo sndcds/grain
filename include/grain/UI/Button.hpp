@@ -12,14 +12,33 @@ namespace Grain {
 
 class Button : public Component {
   public:
-    explicit Button(std::string title = {});
+    explicit Button(std::string title = {}, bool selected = false);
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const override;
 
     virtual void setTitle(std::string title);
     [[nodiscard]] auto title() const noexcept -> const std::string&;
 
     virtual void click();
+
+    virtual void setSelected(bool selected);
+    [[nodiscard]] auto selected() const noexcept -> bool {
+        return selected_;
+    }
+
+    void setPrimary(bool primary);
+    [[nodiscard]] auto primary() const noexcept -> bool {
+        return primary_;
+    }
+
+    // Compatibility aliases for the original default-button terminology.
+    void setDefault(bool default_state) {
+        setPrimary(default_state);
+    }
+    [[nodiscard]] auto isDefault() const noexcept -> bool {
+        return primary();
+    }
 
     [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
     [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
@@ -38,6 +57,10 @@ class Button : public Component {
     // Shared by drawing and derived controls that reserve accessory geometry.
     [[nodiscard]] virtual auto titleContentRect(const Rectd& bounds) const -> Rectd;
 
+    [[nodiscard]] auto currentColors() const -> const ControlStateStyle&;
+    [[nodiscard]] auto currentBorderWidth(const ControlStateStyle& colors) const -> double;
+    [[nodiscard]] auto focusIndicatorCornerRadius(const Rectd& bounds) const -> double override;
+
     // Called after the enabled check and before clicked observers. Derived
     // controls commit their activation state here.
     virtual void onClick();
@@ -51,8 +74,11 @@ class Button : public Component {
 
   private:
     void deliverNotifications(bool title_changed, bool accessibility_changed);
+    [[nodiscard]] auto cornerRadius(const Rectd& bounds) const -> double;
 
     std::string title_;
+    bool selected_ = false;
+    bool primary_ = false;
     bool keyboard_pressed_ = false;
     std::uint32_t notification_batch_depth_ = 0;
     bool pending_title_notification_ = false;

@@ -16,9 +16,7 @@ class UIMenuItem final : public Button {
 
     void setIcon(const Image* icon);
 
-    [[nodiscard]] auto selected() const -> bool;
-
-    void setSelected(bool selected);
+    void setSelected(bool selected) override;
 
     [[nodiscard]] auto selectable() const -> bool;
 
@@ -48,7 +46,6 @@ class UIMenuItem final : public Button {
     // Non-owning. The Image must outlive this component.
     const Image* icon_ = nullptr;
 
-    bool selected_ = false;
     bool selectable_ = false;
     bool active_ = false;
 

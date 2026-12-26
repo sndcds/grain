@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace Grain {
@@ -29,6 +30,9 @@ struct ControlStateStyle {
     Color border{0.0F, 0.0F, 0.0F, 1.0F};
     Color accent{0.2F, 0.5F, 1.0F, 1.0F};
 
+    // Empty inherits ComponentVisualStyle::border_width.
+    std::optional<double> border_width;
+
     auto operator==(const ControlStateStyle&) const -> bool = default;
 };
 
@@ -49,6 +53,11 @@ struct ComponentVisualStyle {
     ControlStateStyle active;
     ControlStateStyle selected;
 
+    // Primary button appearance; the field name is retained for compatibility.
+    ControlStateStyle default_state;
+    // Combined selected+hovered appearance.
+    ControlStateStyle selected_hovered;
+
     // Zero preserves the component's automatic corner-radius behavior.
     double corner_radius = 0.0;
     // Borders are drawn inside the component bounds and do not affect layout.
@@ -66,6 +75,9 @@ struct ComponentVisualStyle {
 [[nodiscard]] auto defaultTextFieldVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultSearchFieldVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultSliderVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultAngleDialVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultKnobVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultGradientControlVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultToggleVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultProgressIndicatorVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultImageViewVisualStyle() -> ComponentVisualStyle;

@@ -3,7 +3,6 @@
 
 #include "../../include/grain/UI/View.hpp"
 #include "LayoutUtils.hpp"
-#include "RangeMath.hpp"
 #include "grain/Graphics/GraphicContext.hpp"
 
 #include <algorithm>
@@ -22,10 +21,9 @@ auto hasShortcutModifier(const Event& event) -> bool {
 
 } // namespace
 
-Slider::Slider(double min, double max, double value) {
+Slider::Slider(FixValue min, FixValue max, FixValue value) {
     style_.visual = defaultSliderVisualStyle();
-    setRange(min, max);
-    setValue(value);
+    setup(min, max, min, value, FixValue(0), FixValue(0));
 }
 
 void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
@@ -41,6 +39,7 @@ void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     const auto& colors = enabled() ? style_.visual.normal : style_.visual.disabled;
 
     // Draw the visual track.
+    gc.beginPath();
     gc.addRoundBarPath(track);
     gc.save();
     gc.clipPath();
@@ -73,6 +72,7 @@ void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     const Rectd handle = handleRect();
 
     gc.setFillColor(colors.foreground);
+    gc.beginPath();
     gc.addEllipsePath(handle);
     gc.fillPath();
 }
@@ -84,30 +84,30 @@ auto Slider::handleEvent(const Event& event) -> bool {
 
     switch (event.type_) {
     case EventType::KeyDown: {
-        if (dragging_ || hasShortcutModifier(event)) {
+        if (dragging_) {
+            return false;
+        }
+
+        // The base owns arrows, Shift-big-step, and Alt+Return reset.
+        if (ValueComponent::handleKeyDown(event)) {
+            return true;
+        }
+        if (hasShortcutModifier(event)) {
             return false;
         }
 
         switch (event.key_) {
-        case KeyCode::Right:
-        case KeyCode::Up:
-            adjustValue(1.0);
-            return true;
-        case KeyCode::Left:
-        case KeyCode::Down:
-            adjustValue(-1.0);
-            return true;
         case KeyCode::PageUp:
-            adjustValue(1.0, 10);
+            static_cast<void>(incrementValue(true));
             return true;
         case KeyCode::PageDown:
-            adjustValue(-1.0, 10);
+            static_cast<void>(decrementValue(true));
             return true;
         case KeyCode::Home:
-            setValue(min_);
+            static_cast<void>(setValue(min_));
             return true;
         case KeyCode::End:
-            setValue(max_);
+            static_cast<void>(setValue(max_));
             return true;
         default:
             return false;
@@ -121,6 +121,15 @@ auto Slider::handleEvent(const Event& event) -> bool {
 
         if (!layout_result_.bounds.contains(event.mouse_pos_)) {
             return false;
+        }
+
+        // Match the old value component: a double click restores the
+        // configured default instead of starting a new drag.
+        if (event.mouse_click_count_ > 1) {
+            dragging_ = false;
+            drag_offset_ = {};
+            static_cast<void>(resetValue());
+            return true;
         }
 
         const Rectd handle_rect = handleRect();
@@ -168,53 +177,7 @@ void Slider::onInteractionCancelled() {
     dragging_ = false;
     drag_offset_ = {};
 
-    Component::onInteractionCancelled();
-}
-
-void Slider::setRange(double min, double max) {
-    if (!std::isfinite(min) || !std::isfinite(max) || min > max || (min_ == min && max_ == max)) {
-        return;
-    }
-
-    const double previous_value = value_;
-    min_ = min;
-    max_ = max;
-    value_ = clampValue(value_);
-
-    if (value_ != previous_value) {
-        valueChanged.emit(value_);
-    }
-
-    invalidate();
-    accessibilityChanged.emit();
-}
-
-void Slider::setValue(double value) {
-    const double new_value = clampValue(value);
-
-    if (value_ == new_value) {
-        return;
-    }
-
-    value_ = new_value;
-    invalidate();
-
-    valueChanged.emit(value_);
-    accessibilityChanged.emit();
-}
-
-void Slider::setStep(double step) {
-    const double new_step = std::isfinite(step) ? std::max(0.0, step) : 0.0;
-    if (step_ == new_step) {
-        return;
-    }
-
-    const double previous_value = value_;
-    step_ = new_step;
-    setValue(value_);
-    if (value_ == previous_value) {
-        accessibilityChanged.emit();
-    }
+    ValueComponent::onInteractionCancelled();
 }
 
 void Slider::setOrientation(Orientation orientation) {
@@ -289,58 +252,8 @@ auto Slider::indicatorColor() const -> Color {
     return style_.visual.normal.accent;
 }
 
-auto Slider::normalizedValue() const -> double {
-    return Detail::normalizedRangeValue(value_, min_, max_);
-}
-
 auto Slider::orientation() const -> Slider::Orientation {
     return orientation_;
-}
-
-auto Slider::clampValue(double value) const -> double {
-    if (!std::isfinite(value)) {
-        return min_;
-    }
-
-    value = std::clamp(value, min_, max_);
-
-    if (step_ > 0.0) {
-        value = Detail::roundToRangeStep(value, min_, max_, step_);
-    }
-
-    return value;
-}
-
-auto Slider::normalStep() const -> double {
-    if (step_ > 0.0) {
-        return step_;
-    }
-    if (max_ <= min_) {
-        return 0.0;
-    }
-    return Detail::rangeValueForNormalized(min_, max_, 0.01) - min_;
-}
-
-void Slider::adjustValue(double direction, int multiplier) {
-    if (multiplier <= 0 || direction == 0.0) {
-        return;
-    }
-
-    const double step = normalStep();
-    const double delta = direction * step * static_cast<double>(multiplier);
-    if (std::isfinite(delta)) {
-        setValue(Detail::addClampedToRange(value_, delta, min_, max_));
-        return;
-    }
-
-    // The product can overflow even when the final clamped result is
-    // representable. The internal multipliers are small integers, so apply
-    // bounded additions instead of forming that product.
-    double candidate = value_;
-    for (int index = 0; index < multiplier; ++index) {
-        candidate = Detail::addClampedToRange(candidate, direction * step, min_, max_);
-    }
-    setValue(candidate);
 }
 
 auto Slider::accessibilityRole() const -> AccessibilityRole {
@@ -349,7 +262,8 @@ auto Slider::accessibilityRole() const -> AccessibilityRole {
 
 auto Slider::accessibilityInfo() const -> AccessibilityInfo {
     auto info = Component::accessibilityInfo();
-    info.numeric_value = AccessibilityNumericValue{value_, min_, max_, normalStep()};
+    info.numeric_value = AccessibilityNumericValue{value_.asDouble(), min_.asDouble(),
+                                                   max_.asDouble(), normalStep().asDouble()};
     if (enabled_) {
         info.actions = AccessibilityAction::Increment | AccessibilityAction::Decrement;
     }
@@ -363,10 +277,10 @@ auto Slider::performAccessibilityAction(AccessibilityAction action) -> bool {
 
     switch (action) {
     case AccessibilityAction::Increment:
-        adjustValue(1.0);
+        static_cast<void>(incrementValue(false));
         return true;
     case AccessibilityAction::Decrement:
-        adjustValue(-1.0);
+        static_cast<void>(decrementValue(false));
         return true;
     default:
         return false;
@@ -468,7 +382,7 @@ auto Slider::handleCenter() const -> Vec2d {
     return handleRect().center();
 }
 
-auto Slider::valueFromPosition(const Vec2d& position) const -> double {
+auto Slider::valueFromPosition(const Vec2d& position) const -> FixValue {
     const auto bounds = layout_result_.bounds;
     const bool horizontal = orientation_ == Orientation::Horizontal;
 
@@ -490,12 +404,15 @@ auto Slider::valueFromPosition(const Vec2d& position) const -> double {
                                      : (bounds.y + bounds.height - inset) - position.y;
 
     const double normalized = std::clamp(offset / travel, 0.0, 1.0);
+    if (!std::isfinite(normalized)) {
+        return min_;
+    }
 
-    return Detail::rangeValueForNormalized(min_, max_, normalized);
+    return valueForNormalized(normalized);
 }
 
 void Slider::updateValueFromPosition(const Vec2d& position) {
-    setValue(valueFromPosition(position));
+    static_cast<void>(setValue(valueFromPosition(position)));
 }
 
 } // namespace Grain

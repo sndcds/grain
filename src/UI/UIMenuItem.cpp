@@ -23,8 +23,7 @@ constexpr double HorizontalPadding = 8.0;
 } // namespace
 
 UIMenuItem::UIMenuItem(std::string title, const Image* icon, bool selected, bool selectable)
-    : Button(std::move(title)), icon_(icon), selected_(selected),
-      selectable_(selectable || selected) {
+    : Button(std::move(title), selected), icon_(icon), selectable_(selectable || selected) {
     style_.visual = defaultMenuItemVisualStyle();
 }
 
@@ -41,23 +40,22 @@ void UIMenuItem::setIcon(const Image* icon) {
     invalidate();
 }
 
-auto UIMenuItem::selected() const -> bool {
-    return selected_;
-}
-
 void UIMenuItem::setSelected(bool selected) {
+    const bool previous_selected = this->selected();
     const bool previous_selectable = selectable_;
     if (selected) {
         selectable_ = true;
     }
 
-    if (selected_ == selected && previous_selectable == selectable_) {
+    if (previous_selected == selected && previous_selectable == selectable_) {
         return;
     }
 
-    selected_ = selected;
-    invalidate();
-    emitAccessibilityChange();
+    Button::setSelected(selected);
+    if (previous_selected == selected) {
+        invalidate();
+        emitAccessibilityChange();
+    }
 }
 
 auto UIMenuItem::selectable() const -> bool {
@@ -69,9 +67,11 @@ void UIMenuItem::setSelectable(bool selectable) {
         return;
     }
 
+    const bool had_selection = selected();
     selectable_ = selectable;
-    if (!selectable_) {
-        selected_ = false;
+    if (!selectable_ && had_selection) {
+        Button::setSelected(false);
+        return;
     }
 
     invalidate();
@@ -137,7 +137,9 @@ auto UIMenuItem::accessibilityRole() const -> AccessibilityRole {
 auto UIMenuItem::accessibilityInfo() const -> AccessibilityInfo {
     auto info = Button::accessibilityInfo();
     if (selectable_) {
-        info.selected = selected_;
+        info.selected = selected();
+    } else {
+        info.selected.reset();
     }
     info.active = active_;
     return info;
@@ -158,12 +160,14 @@ void UIMenuItem::draw(GraphicContext& gc, const Rectd& dirty_rect) {
                                      : style_.visual.normal;
 
     gc.setFillColor(colors.background);
+    gc.beginPath();
     gc.addRoundRectPath(item_bounds, style_.visual.corner_radius);
     gc.fillPath();
 
     if (std::isfinite(style_.visual.border_width) && style_.visual.border_width > 0.0) {
         gc.setStrokeColor(colors.border);
         gc.setStrokeWidth(style_.visual.border_width);
+        gc.beginPath();
         gc.addRoundRectPath(item_bounds, style_.visual.corner_radius);
         gc.strokePath();
     }
@@ -171,7 +175,7 @@ void UIMenuItem::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     // The checkmark column is always reserved.
     const double check_x = item_bounds.x + HorizontalPadding;
 
-    if (selected_) {
+    if (selected()) {
         gc.setStrokeColor(colors.foreground);
         gc.setStrokeWidth(1.8);
 

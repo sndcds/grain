@@ -20,6 +20,46 @@ TEST_CASE("UIMenuItem reset clears active and hovered state", "[UIMenuItem]") {
     CHECK_FALSE(item.hovered());
 }
 
+TEST_CASE(
+    "UIMenuItem shares Button selection state without duplicate notifications",
+    "[UIMenuItem][Button][Accessibility]"
+) {
+    UIMenuItem item("Item");
+    int notification_count = 0;
+    auto connection = item.accessibilityChanged.connect([&] { ++notification_count; });
+
+    CHECK_FALSE(item.selected());
+    CHECK_FALSE(item.selectable());
+    CHECK_FALSE(item.accessibilityInfo().selected.has_value());
+
+    item.setSelected(true);
+    CHECK(notification_count == 1);
+    CHECK(item.selected());
+    CHECK(item.selectable());
+    REQUIRE(item.accessibilityInfo().selected.has_value());
+    CHECK(*item.accessibilityInfo().selected);
+
+    item.setSelected(true);
+    CHECK(notification_count == 1);
+
+    item.setSelectable(false);
+    CHECK(notification_count == 2);
+    CHECK_FALSE(item.selected());
+    CHECK_FALSE(item.selectable());
+    CHECK_FALSE(item.accessibilityInfo().selected.has_value());
+
+    item.setSelectable(false);
+    CHECK(notification_count == 2);
+
+    item.setSelected(true);
+    CHECK(notification_count == 3);
+    CHECK(item.selected());
+    CHECK(item.selectable());
+
+    item.setSelectable(true);
+    CHECK(notification_count == 3);
+}
+
 #if defined(__APPLE__) && defined(__MACH__)
 TEST_CASE("UIMenuItem active state has a visible rendering", "[UIMenuItem][Rendering]") {
     const Rectd bounds{0.0, 0.0, 180.0, 32.0};

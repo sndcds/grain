@@ -183,7 +183,7 @@ TEST_CASE("Label policies invalidate layout only when measurement can change",
 TEST_CASE("Slider color and geometry setters use their required invalidation",
           "[Style][Slider][Invalidation]") {
     View root;
-    auto& slider = root.addChild<Slider>(0.0, 100.0, 50.0);
+    auto& slider = root.addChild<Slider>(0, 100, 50);
     root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 40.0});
     root.updateLayoutIfNeeded();
 

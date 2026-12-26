@@ -778,7 +778,7 @@ void Gradient::rememberSelectedStops() {
 }
 
 bool Gradient::moveSelectedStops(float delta) {
-    if (!std::isfinite(delta) || delta == 0.0f || stops_.empty()) {
+    if (!std::isfinite(delta) || stops_.empty()) {
         return false;
     }
 
@@ -792,29 +792,36 @@ bool Gradient::moveSelectedStops(float delta) {
         }
 
         found = true;
-        min_pos = std::min(min_pos, stop.pos_);
-        max_pos = std::max(max_pos, stop.pos_);
+        min_pos = std::min(min_pos, stop.remembered_pos_);
+        max_pos = std::max(max_pos, stop.remembered_pos_);
     }
 
     if (!found) {
         return false;
     }
 
-    // Preserve relative spacing between selected stops.
+    // The delta is measured from the mouse-down origin. Always apply it to
+    // the remembered positions so repeated drag events do not accumulate it.
+    // Zero and boundary-clamped deltas still restore the remembered positions.
     delta = std::clamp(delta, -min_pos, 1.0f - max_pos);
 
-    if (delta == 0.0f) {
-        return false;
-    }
-
+    bool changed = false;
     for (auto& stop : stops_) {
-        if (stop.selected_) {
-            stop.pos_ = clampPosition(stop.pos_ + delta);
+        if (!stop.selected_) {
+            continue;
+        }
+
+        const float new_pos = clampPosition(stop.remembered_pos_ + delta);
+        if (stop.pos_ != new_pos) {
+            stop.pos_ = new_pos;
+            changed = true;
         }
     }
 
-    needsUpdate();
-    return true;
+    if (changed) {
+        needsUpdate();
+    }
+    return changed;
 }
 
 bool Gradient::setColorOfSelectedStops(const Color& color) {
@@ -898,6 +905,7 @@ void Gradient::needsUpdate(bool flag) {
     }
 
     must_sort_ = true;
+    lut_must_update_ = true;
 }
 
 bool Gradient::reset() {

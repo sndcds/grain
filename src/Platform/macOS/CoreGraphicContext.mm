@@ -8,8 +8,48 @@
 #include <CoreText/CoreText.h>
 
 #include <cmath>
+#include <new>
 
 namespace Grain {
+namespace {
+
+struct GradientEvaluationInfo {
+    explicit GradientEvaluationInfo(const Gradient* source) : gradient(source) {
+        gradient.setBlendMode(source->blendMode());
+    }
+
+    Gradient gradient;
+};
+
+void releaseGradientEvaluationInfo(void* info) {
+    delete static_cast<GradientEvaluationInfo*>(info);
+}
+
+void evaluateGradient(void* info, const CGFloat* input, CGFloat* output) {
+    if (output == nullptr) {
+        return;
+    }
+
+    Color color = Color::transparent();
+    auto* evaluation = static_cast<GradientEvaluationInfo*>(info);
+    if (evaluation != nullptr && input != nullptr) {
+        try {
+            static_cast<void>(
+                evaluation->gradient.lookupColor(static_cast<float>(input[0]), color)
+            );
+        } catch (...) {
+            // C callbacks must not unwind through Core Graphics.
+            color = Color::transparent();
+        }
+    }
+
+    output[0] = static_cast<CGFloat>(color.red);
+    output[1] = static_cast<CGFloat>(color.green);
+    output[2] = static_cast<CGFloat>(color.blue);
+    output[3] = static_cast<CGFloat>(color.alpha);
+}
+
+} // namespace
 
 CoreGraphicContext::CoreGraphicContext(CGContextRef context)
     : context_(context ? CGContextRetain(context) : nullptr) {
@@ -31,6 +71,9 @@ void CoreGraphicContext::save() {
         return;
     }
 
+    // Mirror Grain's state alongside the native state. The current path is
+    // intentionally not part of this stack.
+    state_stack_.push_back(state_);
     CGContextSaveGState(context_);
 }
 
@@ -40,6 +83,10 @@ void CoreGraphicContext::restore() {
     }
 
     CGContextRestoreGState(context_);
+    if (!state_stack_.empty()) {
+        state_ = state_stack_.back();
+        state_stack_.pop_back();
+    }
 }
 
 //------------------------------------------------------------------------------
@@ -115,6 +162,7 @@ void CoreGraphicContext::setBlendMode(ColorBlendMode mode) {
         return;
     }
 
+    GraphicContext::setBlendMode(mode);
     CGContextSetBlendMode(context_, cg_modes[index]);
 }
 
@@ -164,6 +212,7 @@ void CoreGraphicContext::setFillColor(const Color& color) {
         return;
     }
 
+    GraphicContext::setFillColor(color);
     CGContextSetRGBFillColor(context_, color.red, color.green, color.blue, color.alpha);
 }
 
@@ -176,6 +225,7 @@ void CoreGraphicContext::setStrokeColor(const Color& color) {
         return;
     }
 
+    GraphicContext::setStrokeColor(color);
     CGContextSetRGBStrokeColor(context_, color.red, color.green, color.blue, color.alpha);
 }
 
@@ -184,6 +234,7 @@ void CoreGraphicContext::setStrokeWidth(double width) {
         return;
     }
 
+    GraphicContext::setStrokeWidth(width);
     CGContextSetLineWidth(context_, width);
 }
 
@@ -211,6 +262,7 @@ void CoreGraphicContext::setStrokeJoinStyle(StrokeJoinStyle style) {
         return;
     }
 
+    GraphicContext::setStrokeJoinStyle(style);
     CGContextSetLineJoin(context_, join);
 }
 
@@ -238,6 +290,7 @@ void CoreGraphicContext::setStrokeCapStyle(StrokeCapStyle style) {
         return;
     }
 
+    GraphicContext::setStrokeCapStyle(style);
     CGContextSetLineCap(context_, cap);
 }
 
@@ -258,6 +311,7 @@ void CoreGraphicContext::setStrokeMiterLimit(double limit) {
         return;
     }
 
+    state_.miter_limit_ = limit;
     CGContextSetMiterLimit(context_, static_cast<CGFloat>(limit));
 }
 
@@ -425,106 +479,88 @@ void CoreGraphicContext::strokePath() {
     }
 }
 
-void CoreGraphicContext::fillStrokedPath(float line_width, StrokeCapStyle cap_style,
-                                         StrokeJoinStyle join_style, float miter_limit) {
+void CoreGraphicContext::fillStrokedPath(
+    float line_width,
+    StrokeCapStyle cap_style,
+    StrokeJoinStyle join_style,
+    float miter_limit
+) {
     if (context_ == nullptr) {
         return;
     }
 
-    CGPathRef path = CGContextCopyPath(context_);
-    if (path == nullptr) {
+    CFObject<CGPathRef> path(CGContextCopyPath(context_));
+    if (!path) {
+        CGContextBeginPath(context_);
         return;
     }
 
-    CGPathRef stroked_path = CGPathCreateCopyByStrokingPath(
-        path, nullptr, 1.5, toCGLineCap(cap_style), toCGLineJoin(join_style), miter_limit);
-
-    CGPathRelease(path);
-
-    if (stroked_path == nullptr) {
-        return;
-    }
-
+    // Copying a path does not consume it. Clear the native current path before
+    // any early return so failed stroking cannot leak geometry into later draws.
     CGContextBeginPath(context_);
-    CGContextAddPath(context_, stroked_path);
-    CGContextFillPath(context_);
 
-    CGPathRelease(stroked_path);
+    if (!std::isfinite(line_width) || line_width <= 0.0F || !std::isfinite(miter_limit) ||
+        miter_limit < 1.0F) {
+        return;
+    }
+
+    CFObject<CGPathRef> stroked_path(CGPathCreateCopyByStrokingPath(
+        path.get(), nullptr, static_cast<CGFloat>(line_width), toCGLineCap(cap_style),
+        toCGLineJoin(join_style), static_cast<CGFloat>(miter_limit)
+    ));
+    if (!stroked_path) {
+        return;
+    }
+
+    save();
+    setFillColor(state_.stroke_color_);
+    CGContextAddPath(context_, stroked_path.get());
+    CGContextFillPath(context_);
+    restore();
 }
 
 void CoreGraphicContext::fillGradient(Gradient* gradient, const Vec2d& start_pos,
                                       const Vec2d& end_pos, bool draw_before, bool draw_after) {
-    if (gradient == nullptr || gradient->stopCount() < 2) {
+    if (context_ == nullptr || color_space_ == nullptr || gradient == nullptr
+        || gradient->stopCount() < 2 || !std::isfinite(start_pos.x)
+        || !std::isfinite(start_pos.y) || !std::isfinite(end_pos.x)
+        || !std::isfinite(end_pos.y)
+        || (start_pos.x == end_pos.x && start_pos.y == end_pos.y)) {
         return;
     }
 
-    std::vector<CGFloat> locations;
-    std::vector<CGFloat> components;
-
-    locations.reserve(static_cast<size_t>(gradient->stopCount()) * 2);
-
-    components.reserve(static_cast<size_t>(gradient->stopCount()) * 8);
-
-    for (int32_t i = 0; i < gradient->stopCount(); ++i) {
-        const GradientStop* stop = gradient->stopPtrAtIndex(i);
-        if (stop == nullptr) {
-            return;
-        }
-
-        const CGFloat pos = std::clamp(static_cast<CGFloat>(stop->pos()), 0.0, 1.0);
-
-        const Color left = stop->leftColor();
-        const Color right = stop->rightColor();
-
-        auto appendColor = [&](const Color& color, CGFloat location) {
-            locations.push_back(location);
-
-            components.push_back(color.red);
-            components.push_back(color.green);
-            components.push_back(color.blue);
-            components.push_back(color.alpha);
-        };
-
-        if (stop->isTwoColored()) {
-            appendColor(left, pos);
-            appendColor(right, pos);
-        } else {
-            appendColor(left, pos);
-        }
-    }
-
-    if (locations.size() < 2) {
+    // Evaluate the portable model at shading positions instead of asking Core
+    // Graphics to reinterpret raw stops with different endpoint, step, and
+    // blending semantics. Discontinuous and subpixel features still depend on
+    // native sampling. The function owns its model copy until Core Graphics
+    // has finished with it, including any deferred drawing work.
+    auto* info = new (std::nothrow) GradientEvaluationInfo(gradient);
+    if (info == nullptr) {
         return;
     }
 
-    CGColorSpaceRef color_space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    if (color_space == nullptr) {
+    CGFunctionCallbacks callbacks = {0, evaluateGradient, releaseGradientEvaluationInfo};
+    const CGFloat domain[2] = {0.0, 1.0};
+    const CGFloat range[8] = {0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0};
+    CGFunctionRef function = CGFunctionCreate(info, 1, domain, 4, range, &callbacks);
+    if (function == nullptr) {
+        releaseGradientEvaluationInfo(info);
         return;
     }
 
-    CGGradientRef cg_gradient = CGGradientCreateWithColorComponents(
-        color_space, components.data(), locations.data(), locations.size());
-
-    CGColorSpaceRelease(color_space);
-
-    if (cg_gradient == nullptr) {
-        return;
+    CGShadingRef shading = CGShadingCreateAxial(
+        color_space_,
+        CGPointMake(start_pos.x, start_pos.y),
+        CGPointMake(end_pos.x, end_pos.y),
+        function,
+        draw_before,
+        draw_after
+    );
+    if (shading != nullptr) {
+        CGContextDrawShading(context_, shading);
+        CGShadingRelease(shading);
     }
-
-    CGGradientDrawingOptions options = 0;
-
-    if (draw_before) {
-        options |= kCGGradientDrawsBeforeStartLocation;
-    }
-
-    if (draw_after) {
-        options |= kCGGradientDrawsAfterEndLocation;
-    }
-
-    CGContextDrawLinearGradient(context_, cg_gradient, CGPointMake(start_pos.x, start_pos.y),
-                                CGPointMake(end_pos.x, end_pos.y), options);
-
-    CGGradientRelease(cg_gradient);
+    CGFunctionRelease(function);
 }
 
 void CoreGraphicContext::fillRadialGradient(Gradient* gradient, const Vec2d& start_center,
@@ -705,13 +741,13 @@ double CoreGraphicContext::drawTextInRect(const String& text, const Rectd& rect,
         return 0.0;
     }
 
-    CGContextSaveGState(context_);
+    save();
 
     setTextMatrix(1.0, 0.0, 0.0, -1.0, 0.0, 0.0);
 
     CFObject<CTLineRef> line = createTextLine(text, font);
     if (!line) {
-        CGContextRestoreGState(context_);
+        restore();
         return 0.0;
     }
 
@@ -770,7 +806,7 @@ double CoreGraphicContext::drawTextInRect(const String& text, const Rectd& rect,
 
     const CGRect lineBounds = CTLineGetImageBounds(line.get(), context_);
 
-    CGContextRestoreGState(context_);
+    restore();
 
     return lineBounds.size.width;
 }
@@ -867,6 +903,7 @@ void CoreGraphicContext::translate(double x, double y) {
         return;
     }
 
+    GraphicContext::translate(x, y);
     CGContextTranslateCTM(context_, x, y);
 }
 
@@ -875,6 +912,7 @@ void CoreGraphicContext::scale(double x, double y) {
         return;
     }
 
+    GraphicContext::scale(x, y);
     CGContextScaleCTM(context_, x, y);
 }
 
@@ -883,6 +921,7 @@ void CoreGraphicContext::rotate(double radians) {
         return;
     }
 
+    GraphicContext::rotate(radians);
     CGContextRotateCTM(context_, radians);
 }
 
@@ -893,6 +932,7 @@ void CoreGraphicContext::rotateDegrees(double degrees) {
 
     const double radians = degrees * std::numbers::pi / 180.0;
 
+    GraphicContext::rotateDegrees(degrees);
     CGContextRotateCTM(context_, radians);
 }
 

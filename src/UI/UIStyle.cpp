@@ -61,6 +61,8 @@ ComponentVisualStyle::ComponentVisualStyle() {
     disabled = normal;
     active = normal;
     selected = normal;
+    default_state = normal;
+    selected_hovered = normal;
     disabled.foreground = {0.55F, 0.55F, 0.55F, 1.0F};
 }
 
@@ -129,6 +131,44 @@ auto defaultSliderVisualStyle() -> ComponentVisualStyle {
     return style;
 }
 
+auto defaultAngleDialVisualStyle() -> ComponentVisualStyle {
+    auto style = defaultSliderVisualStyle();
+    style.normal.background = {0.5F, 0.5F, 0.5F, 0.5F};
+    style.normal.accent = {0.2F, 0.5F, 1.0F, 1.0F};
+    style.disabled = style.normal;
+    return style;
+}
+
+auto defaultKnobVisualStyle() -> ComponentVisualStyle {
+    auto style = defaultSliderVisualStyle();
+    style.normal.background = {0.5F, 0.5F, 0.5F, 0.5F};
+    style.normal.accent = {0.2F, 0.5F, 1.0F, 1.0F};
+    style.normal.foreground = Color::black();
+    style.normal.border = Color::black();
+    style.disabled = style.normal;
+    style.disabled.background = {0.75F, 0.75F, 0.75F, 0.5F};
+    style.disabled.accent = {0.65F, 0.65F, 0.65F, 1.0F};
+    style.disabled.foreground = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.disabled.border = {0.55F, 0.55F, 0.55F, 1.0F};
+    return style;
+}
+
+auto defaultGradientControlVisualStyle() -> ComponentVisualStyle {
+    auto style = defaultSliderVisualStyle();
+    style.normal.foreground = Color::black();
+    style.normal.background = {0.85F, 0.85F, 0.85F, 1.0F};
+    style.normal.border = {0.35F, 0.35F, 0.35F, 1.0F};
+    style.normal.accent = {0.2F, 0.5F, 1.0F, 1.0F};
+    style.disabled = style.normal;
+    style.disabled.foreground = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.disabled.background = {0.92F, 0.92F, 0.92F, 1.0F};
+    style.disabled.border = {0.65F, 0.65F, 0.65F, 1.0F};
+    style.disabled.accent = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.corner_radius = 6.0;
+    style.border_width = 1.0;
+    return style;
+}
+
 auto defaultToggleVisualStyle() -> ComponentVisualStyle {
     ComponentVisualStyle style;
     style.text_alignment = Alignment::Left;
@@ -139,7 +179,7 @@ auto defaultToggleVisualStyle() -> ComponentVisualStyle {
     style.hovered.background = {0.90F, 0.90F, 0.90F, 1.0F};
     style.pressed.background = {0.80F, 0.80F, 0.80F, 1.0F};
     style.border_width = 1.0;
-    style.corner_radius = 3.0;
+    style.corner_radius = 8.0;
     return style;
 }
 

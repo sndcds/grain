@@ -609,13 +609,13 @@ LayoutWindow::LayoutWindow(App& app) {
     }
 
     // Dedicated slider for controlling the text layout width.
-    // auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
-    auto& width_slider = left.addChild<Slider>(80.0, 640.0, 640.0);
+    // auto& width_slider = left.addChild<Slider>(80, 640, 640);
+    auto& width_slider = left.addChild<Slider>(80, 640, 640);
     width_slider.setStyle(styles_.componentStyle("panel-label"));
 
     left.addChild<Label>("View rotation").setStyle(styles_.componentStyle("panel-label"));
 
-    auto& rotation_slider = left.addChild<Slider>(0.0, 360.0, 0.0);
+    auto& rotation_slider = left.addChild<Slider>(0, 360, 0);
     rotation_slider.setStyle(styles_.componentStyle("panel-label"));
 
     //--------------------------------------------------------------------------
@@ -627,8 +627,9 @@ LayoutWindow::LayoutWindow(App& app) {
 
     // Observer-tracked connections manage their own lifetimes. Their returned
     // connections are non-RAII, so there is no need to store them here.
-    static_cast<void>(
-        width_slider.valueChanged.connect(&TextWordLayoutView::setTextWidth, &drawing_view));
+    static_cast<void>(width_slider.valueChanged.connect([&drawing_view](FixValue value) {
+        drawing_view.setTextWidth(value.asDouble());
+    }));
 
     // Connect all buttons to the drawing view.
     for (auto* button : buttons) {
@@ -636,8 +637,9 @@ LayoutWindow::LayoutWindow(App& app) {
             button->clicked.connect(&TextWordLayoutView::onButtonClicked, &drawing_view));
     }
 
-    static_cast<void>(
-        rotation_slider.valueChanged.connect(&TextWordLayoutView::setRotation, &drawing_view));
+    static_cast<void>(rotation_slider.valueChanged.connect([&drawing_view](FixValue value) {
+        drawing_view.setRotation(value.asDouble());
+    }));
 
     //--------------------------------------------------------------------------
     //  Right panel

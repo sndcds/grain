@@ -15,40 +15,32 @@ namespace Grain {
 //------------------------------------------------------------------------------
 
 void GraphicContext::clip(const Rectd& clipRect) {
-
     (void)clipRect;
 }
-
 
 //------------------------------------------------------------------------------
 //  Blend
 //------------------------------------------------------------------------------
 
 void GraphicContext::setBlendMode(ColorBlendMode blendMode) {
-
     state_.blend_mode_ = blendMode;
 }
-
 
 //------------------------------------------------------------------------------
 //  Fill
 //------------------------------------------------------------------------------
 
 void GraphicContext::setFillColor(const Color& color) {
-
     state_.fill_color_ = color;
 }
-
 
 //--------------------------------------------------------------------------
 //  Stroke
 //--------------------------------------------------------------------------
 
 void GraphicContext::setStrokeColor(const Color& color) {
-
     state_.stroke_color_ = color;
 }
-
 
 void GraphicContext::setStrokeWidth(double width) {
 

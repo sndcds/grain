@@ -97,8 +97,22 @@ auto ToggleComponent::indicatorRect() const -> Rectd {
     if (!Detail::layoutHasDrawableArea(content)) {
         return {};
     }
-    const double side = std::min({indicator_size_, content.width, content.height});
-    return {content.x, content.y + (content.height - side) / 2.0, side, side};
+
+    // Round the content edges first, then center a square indicator using only
+    // integer coordinates so it remains inside the snapped content rectangle.
+    const double content_left = std::round(content.x);
+    const double content_top = std::round(content.y);
+    const double content_right = std::round(content.right());
+    const double content_bottom = std::round(content.bottom());
+    const double content_width = content_right - content_left;
+    const double content_height = content_bottom - content_top;
+    const double side = std::min({std::round(indicator_size_), content_width, content_height});
+    if (side <= 0.0) {
+        return {};
+    }
+
+    const double y = content_top + std::round((content_height - side) / 2.0);
+    return {content_left, y, side, side};
 }
 
 auto ToggleComponent::textRect() const -> Rectd {
