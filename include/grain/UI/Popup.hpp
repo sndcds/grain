@@ -53,11 +53,17 @@ class Popup {
     void hide();
 
     // First close wins for the current show generation. Duplicate/stale closes
-    // return false. hide() forwards to dismiss(Programmatic).
+    // return false. hide() forwards to dismiss(Programmatic). If the backend
+    // remains visible or its visibility cannot be determined, the generation
+    // stays armed, no closed event is emitted, and the first error is rethrown.
     auto dismiss(PopupCloseReason reason) -> bool;
 
     [[nodiscard]] auto isSupported() const -> bool;
     [[nodiscard]] auto generation() const noexcept -> std::uint64_t;
+    // True through programmatic/native dismissal, focus and interaction cleanup,
+    // closed emission, and finalization. Owners must also wait for a native
+    // backend handler to return before destroying the popup.
+    [[nodiscard]] auto isDismissalActive() const noexcept -> bool;
 
     void reposition(const Rectd& anchor);
     // The rectangle is expressed in coordinate_view's content coordinates and

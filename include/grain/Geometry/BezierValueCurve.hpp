@@ -117,6 +117,8 @@ public:
     auto setVerticalFixed(bool flag) -> bool { return changeStatus(Status::FixedY, flag); }
 
     void setPos(const Vec2d& pos);
+    void setLeft(const Vec2d& left);
+    void setRight(const Vec2d& right);
     void setX(double x);
     void setY(double y);
 
@@ -239,7 +241,13 @@ public:
     void clear();
     void flipVertical();
 
+    // Splitting is atomic and conservative: automatic continuity, invalid
+    // anchors, non-finite geometry, and handles changed by model limiting are
+    // rejected up front.
     auto split(int32_t segment_index, float t, bool select = false) -> bool;
+    auto canSplitSegment(int32_t segment_index, float t) -> bool;
+    // Central geometry shared by drawing, hit-testing, splitting, and lookup.
+    auto segmentAtIndex(int32_t segment_index) -> Bezier;
 
     void rememberAllPoints();
     auto moveRememberedSelectedPoints(const Vec2d& delta) -> bool;
@@ -247,6 +255,7 @@ public:
     void mustSort();
     void mustUpdate();
 
+    // Returns zero when samples cannot be rebuilt instead of exposing stale data.
     [[nodiscard]] auto lookup(float t) -> float { return lookup(t, default_resolution_); }
     [[nodiscard]] auto lookup(float t, int32_t resolution) -> float;
 

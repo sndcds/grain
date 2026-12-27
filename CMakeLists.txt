@@ -305,6 +305,7 @@ target_sources(
         src/DSP/Convolution.cpp
         src/DSP/ConvolutionStream.cpp
         src/DSP/SpectralProcessor.cpp
+        src/DSP/LevelCurve.cpp
 
         src/String/String.cpp
         src/String/StringUtf8.cpp
@@ -394,6 +395,7 @@ target_sources(
         src/UI/Label.cpp
         src/UI/Button.cpp
         src/UI/ToggleComponent.cpp
+        src/UI/Toggle.cpp
         src/UI/CheckBox.cpp
         src/UI/RadioButton.cpp
         src/UI/ImageView.cpp
@@ -403,6 +405,12 @@ target_sources(
         src/UI/GradientControl.cpp
         src/UI/GradientControlDrawing.cpp
         src/UI/GradientControlInteraction.cpp
+        src/UI/LevelCurveControl.cpp
+        src/UI/LevelCurveControlDrawing.cpp
+        src/UI/LevelCurveControlInteraction.cpp
+        src/UI/BezierCurveControl.cpp
+        src/UI/BezierCurveControlDrawing.cpp
+        src/UI/BezierCurveControlInteraction.cpp
         src/UI/Knob.cpp
         src/UI/Slider.cpp
         src/UI/TextField.cpp
@@ -500,6 +508,7 @@ target_sources(
         include/grain/DSP/SpectralEffect.hpp
         include/grain/DSP/SpectralProcessor.hpp
         include/grain/DSP/SpectralLowPass.hpp
+        include/grain/DSP/LevelCurve.hpp
 
         include/grain/Geometry/Arc.hpp
         include/grain/Geometry/Circle.hpp
@@ -602,6 +611,7 @@ target_sources(
         include/grain/UI/Label.hpp
         include/grain/UI/Button.hpp
         include/grain/UI/ToggleComponent.hpp
+        include/grain/UI/Toggle.hpp
         include/grain/UI/CheckBox.hpp
         include/grain/UI/RadioButton.hpp
         include/grain/UI/ImageView.hpp
@@ -609,6 +619,8 @@ target_sources(
         include/grain/UI/ValueComponent.hpp
         include/grain/UI/AngleDial.hpp
         include/grain/UI/GradientControl.hpp
+        include/grain/UI/LevelCurveControl.hpp
+        include/grain/UI/BezierCurveControl.hpp
         include/grain/UI/Knob.hpp
         include/grain/UI/Slider.hpp
         include/grain/UI/TextField.hpp

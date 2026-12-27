@@ -3,6 +3,8 @@
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Math/Vec2.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iosfwd>
 #include <optional>
@@ -43,8 +45,10 @@ public:
     [[nodiscard]] auto controlPos2() const -> Vec2d;
     [[nodiscard]] auto endPos() const -> Vec2d;
 
-    [[nodiscard]] auto posAtPointIndex(size_t index) const -> Vec2d;
+    [[nodiscard]] auto posAtPointIndex(std::size_t index) const -> Vec2d;
     [[nodiscard]] auto posOnCurve(double t) const -> Vec2d;
+    // Evaluation and bounds share a local-origin std::fma cubic evaluator with
+    // an overflow-safe scaled fallback; bounds are rounded outward.
     [[nodiscard]] auto bounds() const -> Rectd;
 
     [[nodiscard]] auto approximatedCurveLength(
@@ -74,7 +78,7 @@ public:
         double x3, double y3
     );
 
-    void setPointAtIndex(size_t index, const Vec2d& position);
+    void setPointAtIndex(std::size_t index, const Vec2d& position);
 
     void setHorizontalSegment(
         const Vec2d& left,
@@ -90,6 +94,8 @@ public:
         const Vec2d& tangent2
     );
 
+    // Returns the parameter of the global closest point within radius, or
+    // std::numeric_limits<double>::max() when no point is close enough.
     [[nodiscard]] auto hit(
         const Vec2d& position,
         double radius = kDefaultHitRadius

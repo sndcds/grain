@@ -145,6 +145,18 @@ DemoStyles::DemoStyles() {
     setGrow(gradient_control_preview.element.sizing.width);
     setFixedSize(gradient_control_preview.element.sizing.height, 90.0);
 
+    level_curve_control_preview.direction = LayoutDirection::TopToBottom;
+    level_curve_control_preview.child_horizontal_alignment = LayoutAlignment::Center;
+    setViewColors(level_curve_control_preview, preview.background);
+    setGrow(level_curve_control_preview.element.sizing.width);
+    setFixedSize(level_curve_control_preview.element.sizing.height, 260.0);
+
+    bezier_curve_control_preview.direction = LayoutDirection::TopToBottom;
+    bezier_curve_control_preview.child_horizontal_alignment = LayoutAlignment::Center;
+    setViewColors(bezier_curve_control_preview, preview.background);
+    setGrow(bezier_curve_control_preview.element.sizing.width);
+    setFixedSize(bezier_curve_control_preview.element.sizing.height, 300.0);
+
     setViewColors(progress_preview, preview.background);
     setGrow(progress_preview.element.sizing.width);
     setFixedSize(progress_preview.element.sizing.height, 60.0);
@@ -263,6 +275,13 @@ DemoStyles::DemoStyles() {
     setFixedSize(preview_toggle.element.sizing.width, 220.0);
     setFixedSize(preview_toggle.element.sizing.height, 32.0);
 
+    preview_toggle_switch.visual = defaultToggleSwitchVisualStyle();
+    preview_toggle_switch.visual.border_width = 1.0;
+    setToggleStates(preview_toggle_switch);
+    preview_toggle_switch.element.padding = {8.0, 8.0, 4.0, 4.0};
+    setFixedSize(preview_toggle_switch.element.sizing.width, 220.0);
+    setFixedSize(preview_toggle_switch.element.sizing.height, 32.0);
+
     preview_slider_horizontal.visual = defaultSliderVisualStyle();
     setSliderStates(preview_slider_horizontal);
     setFixedSize(preview_slider_horizontal.element.sizing.width, 320.0);
@@ -306,6 +325,32 @@ DemoStyles::DemoStyles() {
     preview_gradient_control.visual.disabled.background = DemoColors::kDisabledGrey;
     setFixedSize(preview_gradient_control.element.sizing.width, 420.0);
     setFixedSize(preview_gradient_control.element.sizing.height, 64.0);
+
+    preview_level_curve_control.visual = defaultLevelCurveControlVisualStyle();
+    const auto level_curve_state = makeState(
+        DemoColors::kBlack,
+        DemoColors::kWhite,
+        Color{0.0F, 0.0F, 0.0F, 0.5F},
+        DemoColors::kBlack
+    );
+    setStates(
+        preview_level_curve_control,
+        level_curve_state,
+        level_curve_state,
+        level_curve_state
+    );
+    preview_level_curve_control.visual.normal.border = {0.0F, 0.0F, 0.0F, 0.5F};
+    preview_level_curve_control.visual.disabled.background = DemoColors::kDisabledGrey;
+    preview_level_curve_control.visual.disabled.border = {0.55F, 0.55F, 0.55F, 0.5F};
+    preview_level_curve_control.visual.corner_radius = 4.0;
+    setFixedSize(preview_level_curve_control.element.sizing.width, 420.0);
+    setFixedSize(preview_level_curve_control.element.sizing.height, 240.0);
+
+    preview_bezier_curve_control.visual = defaultBezierCurveControlVisualStyle();
+    preview_bezier_curve_control.visual.font.family = kClassicFontFamily;
+    preview_bezier_curve_control.element.focus.color = DemoColors::kFocusRed;
+    setFixedSize(preview_bezier_curve_control.element.sizing.width, 420.0);
+    setFixedSize(preview_bezier_curve_control.element.sizing.height, 280.0);
 
     preview_progress.visual = defaultProgressIndicatorVisualStyle();
     preview_progress.visual.corner_radius = 0.0;

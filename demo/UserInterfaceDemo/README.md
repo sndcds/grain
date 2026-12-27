@@ -15,21 +15,30 @@ UserInterfaceDemo/
     ├── LabelPage.cpp
     ├── ButtonPage.cpp
     ├── CheckBoxPage.cpp
+    ├── TogglePage.cpp
     ├── RadioButtonPage.cpp
     ├── SliderPage.cpp
     ├── AngleDialPage.cpp
     ├── KnobPage.cpp
     ├── GradientControlPage.cpp
+    ├── LevelCurveControlPage.cpp
+    ├── BezierCurveControlPage.cpp
     └── ProgressIndicatorPage.cpp
 ```
 
 Each page class is private to its `.cpp` file. Its factory is the only page-specific interface used by the shell.
+
+The Toggle page presents the switch-style `Toggle` separately from the square-indicator `CheckBox`. Its live feedback follows `checkedChanged`, and its accessibility hint documents the legacy orientation: Checked moves the thumb left and Unchecked moves it right. Common Disabled/Hidden controls apply to the switch.
 
 The AngleDial page shows a live angle and step readout, normal/big-step radio presets, and appearance controls for the hue ring, handle size, and indicator color. Its Disabled/Hidden controls apply to the dial.
 
 The Knob page starts with value 35 and offset 20. It demonstrates absolute outer-track dragging, vertical inner-body precision dragging, double-click reset, live value/offset/gap/step feedback, full-gap presets, value-display and track-width controls, indicator color, and common Disabled/Hidden state controls. Its accessibility label is “Knob value” and its hint describes track dragging, vertical precision adjustment, keyboard input, and reset.
 
 The GradientControl page starts with the old four-stop default gradient. It provides stop insertion, selection and dragging instructions, Select All/Flip/Stretch/Distribute/Delete/Reset actions, selected-color presets, single/two-color mode buttons, and a linked 0–32 step Slider with unit normal and big steps. Live feedback reports stop count, selection count, active position, step count, and color mode. Its accessibility label is “Gradient stops”; common Disabled/Hidden controls apply to the gradient and all of its editing controls.
+
+The LevelCurveControl page starts with the legacy standalone curve. It demonstrates fixed-x endpoints, total-displacement dragging, number-key/Space selection, arrow nudging, per-point and whole-curve reset, and Escape cancellation. Linear/Smooth/Reset buttons apply model presets; Smooth imports the existing six-integer GradientStop default without coupling the controls. Live feedback reports all six normalized values and the selected point. Control-line, point, and thick-curve checkboxes demonstrate `LevelCurveControlStyle`, while common Disabled/Hidden controls apply to the editor and its editing controls. Its accessibility label is “Level curve points”.
+
+The BezierCurveControl page uses the legacy four-point example and 0–510 × 190–410 range. It demonstrates point/tangent dragging, segment splitting, marquee selection, the right-click editing menu, Alt-drag and keyboard viewport commands, Legacy/Linear/Smooth/Fit presets, live point/selection/range feedback, and Grid/Keyboard/Thick-curve appearance controls. The page and control share the `BezierValueCurve`; teardown keeps the page alive until the widget hierarchy is destroyed. Common Disabled/Hidden controls apply to the editor and all editing controls.
 
 ## Programming model
 

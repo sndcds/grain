@@ -40,6 +40,23 @@ void recordError(std::exception_ptr& target) {
     }
 }
 
+class OperationDepthGuard {
+  public:
+    explicit OperationDepthGuard(std::uint32_t& depth) : depth_(depth) {
+        ++depth_;
+    }
+
+    ~OperationDepthGuard() {
+        --depth_;
+    }
+
+    OperationDepthGuard(const OperationDepthGuard&) = delete;
+    auto operator=(const OperationDepthGuard&) -> OperationDepthGuard& = delete;
+
+  private:
+    std::uint32_t& depth_;
+};
+
 } // namespace
 
 class MenuPopup::Impl {
@@ -65,6 +82,8 @@ class MenuPopup::Impl {
     std::unique_ptr<Popup> popup_;
     Events::Emitter<PopupCloseEvent>::ScopedConnection close_connection_;
     std::optional<SelectionItemId> pending_activation_;
+    std::uint32_t legacy_activation_depth_ = 0;
+    std::uint32_t presentation_depth_ = 0;
 
     Impl(MenuPopup& owner, Window& parent, std::vector<PopupItem> items, const Rectd& anchor,
          const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options,
@@ -78,10 +97,11 @@ class MenuPopup::Impl {
         menu_view_->setActivateHandler([this](std::size_t index) { activateItem(index); });
         menu_view_->setEscapeHandler([this] {
             if (popup_) {
-                popup_->hide();
+                owner_->hide();
             }
         });
         close_connection_ = popup_->closed.connect([this](PopupCloseEvent event) {
+            OperationDepthGuard depth_guard{presentation_depth_};
             pending_activation_.reset();
             owner_->closed.emit(event);
         });
@@ -108,12 +128,13 @@ class MenuPopup::Impl {
         menu_view_->setActivateHandler([this](std::size_t index) { activateItem(index); });
         menu_view_->setEscapeHandler([this] {
             if (popup_) {
-                static_cast<void>(popup_->dismiss(PopupCloseReason::Escape));
+                static_cast<void>(owner_->dismiss(PopupCloseReason::Escape));
             }
         });
         menu_view_->setActiveHandler(
             [this](std::optional<std::size_t> index) { ensureItemVisible(index); });
         close_connection_ = popup_->closed.connect([this](PopupCloseEvent event) {
+            OperationDepthGuard depth_guard{presentation_depth_};
             pending_activation_.reset();
             owner_->closed.emit(event);
         });
@@ -224,6 +245,8 @@ class MenuPopup::Impl {
     }
 
     void activateLegacyItem(std::size_t index) {
+        OperationDepthGuard depth_guard{legacy_activation_depth_};
+
         PopupItem& item = items_[index];
         const bool selectable = hasStatus(item.status, PopupItemStatus::Selectable);
         if (selectable) {
@@ -245,7 +268,7 @@ class MenuPopup::Impl {
 
         owner_->selected.emit(item.tag);
         if (popup_) {
-            popup_->hide();
+            owner_->hide();
         }
     }
 
@@ -276,7 +299,7 @@ class MenuPopup::Impl {
             recordError(error);
         }
         try {
-            static_cast<void>(popup_->dismiss(PopupCloseReason::Activation));
+            static_cast<void>(owner_->dismiss(PopupCloseReason::Activation));
         } catch (...) {
             recordError(error);
         }
@@ -460,8 +483,13 @@ class MenuPopup::Impl {
 
 MenuPopup::MenuPopup(Window& parent, std::vector<PopupItem> items, const Rectd& anchor,
                      const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options)
+    : MenuPopup(parent, std::move(items), anchor, size, layout, options, Platform::createPopup()) {}
+
+MenuPopup::MenuPopup(Window& parent, std::vector<PopupItem> items, const Rectd& anchor,
+                     const Sized& size, const MenuPopupLayout& layout, const PopupOptions& options,
+                     std::unique_ptr<Platform::Popup> backend)
     : impl_(std::make_unique<Impl>(*this, parent, std::move(items), anchor, size, layout, options,
-                                   Platform::createPopup())) {}
+                                   std::move(backend))) {}
 
 MenuPopup::MenuPopup(Window& parent, SelectionModel& model, const Rectd& anchor, const Sized& size,
                      const MenuPopupLayout& layout, const PopupOptions& options)
@@ -495,23 +523,40 @@ auto MenuPopup::endAccessibilityNotificationBatch() -> bool {
 }
 
 void MenuPopup::show() {
-    if (impl_) {
-        impl_->show();
+    if (impl_ == nullptr) {
+        return;
     }
+    OperationDepthGuard depth_guard{impl_->presentation_depth_};
+    impl_->show();
 }
 
 void MenuPopup::hide() {
     if (impl_ && impl_->popup_) {
+        OperationDepthGuard depth_guard{impl_->presentation_depth_};
         impl_->popup_->hide();
     }
 }
 
 auto MenuPopup::dismiss(PopupCloseReason reason) -> bool {
-    return impl_ && impl_->popup_ && impl_->popup_->dismiss(reason);
+    if (impl_ && impl_->popup_) {
+        OperationDepthGuard depth_guard{impl_->presentation_depth_};
+        return impl_->popup_->dismiss(reason);
+    }
+    return false;
 }
 
 auto MenuPopup::isSupported() const -> bool {
     return impl_ && impl_->popup_ && impl_->popup_->isSupported();
+}
+
+auto MenuPopup::isLegacyActivationActive() const noexcept -> bool {
+    return impl_ != nullptr && impl_->legacy_activation_depth_ != 0;
+}
+
+auto MenuPopup::isPresentationActive() const noexcept -> bool {
+    return impl_ != nullptr
+        && (impl_->presentation_depth_ != 0
+            || (impl_->popup_ != nullptr && impl_->popup_->isDismissalActive()));
 }
 
 void MenuPopup::reposition(const Rectd& anchor) {

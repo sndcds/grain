@@ -42,11 +42,14 @@ Demo::Demo(App& app) : app_(&app) {
     addPage("Label", makeLabelPage);
     addPage("Button", makeButtonPage);
     addPage("CheckBox", makeCheckBoxPage);
+    addPage("Toggle", makeTogglePage);
     addPage("RadioButton", makeRadioButtonPage);
     addPage("Slider", makeSliderPage);
     addPage("AngleDial", makeAngleDialPage);
     addPage("Knob", makeKnobPage);
     addPage("GradientControl", makeGradientControlPage);
+    addPage("LevelCurveControl", makeLevelCurveControlPage);
+    addPage("BezierCurveControl", makeBezierCurveControlPage);
     addPage("ProgressIndicator", makeProgressIndicatorPage);
 
     // Cross-axis Percent sizing is resolved when the vertical stack has a

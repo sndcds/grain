@@ -7,11 +7,14 @@ add_executable(
         Pages/LabelPage.cpp
         Pages/ButtonPage.cpp
         Pages/CheckBoxPage.cpp
+        Pages/TogglePage.cpp
         Pages/RadioButtonPage.cpp
         Pages/SliderPage.cpp
         Pages/AngleDialPage.cpp
         Pages/KnobPage.cpp
         Pages/GradientControlPage.cpp
+        Pages/LevelCurveControlPage.cpp
+        Pages/BezierCurveControlPage.cpp
         Pages/ProgressIndicatorPage.cpp
 )
 

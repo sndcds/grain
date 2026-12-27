@@ -104,6 +104,9 @@ class MenuPopup {
   public:
     MenuPopup(Window& parent, std::vector<PopupItem> items, const Rectd& anchor, const Sized& size,
               const MenuPopupLayout& layout = {}, const PopupOptions& options = {});
+    MenuPopup(Window& parent, std::vector<PopupItem> items, const Rectd& anchor, const Sized& size,
+              const MenuPopupLayout& layout, const PopupOptions& options,
+              std::unique_ptr<Platform::Popup> backend);
 
     // Opt-in stable-ID mode. The model must outlive this popup. Size is the
     // initial maximum fit constraint; content scrolls when it exceeds that size.
@@ -126,6 +129,14 @@ class MenuPopup {
     auto dismiss(PopupCloseReason reason) -> bool;
 
     [[nodiscard]] auto isSupported() const -> bool;
+    // True until legacy selected emission and the subsequent hide have returned.
+    // Owners must defer destruction while this is true.
+    [[nodiscard]] auto isLegacyActivationActive() const noexcept -> bool;
+    // True for complete show/hide calls and programmatic/native dismissal,
+    // including focus/cancellation cleanup, closed emission, and finalization.
+    // Owners must defer destruction and hide requests while this is true and
+    // until any native backend callback has returned.
+    [[nodiscard]] auto isPresentationActive() const noexcept -> bool;
 
     void reposition(const Rectd& anchor);
     void repositionInView(const View& coordinate_view, const Rectd& anchor);

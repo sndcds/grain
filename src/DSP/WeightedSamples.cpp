@@ -1,4 +1,5 @@
 #include <grain/DSP/WeightedSamples.hpp>
+#include <grain/Geometry/Bezier.hpp>
 #include <grain/Math/Vec2.hpp>
 
 #include <algorithm>

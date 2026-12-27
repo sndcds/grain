@@ -58,6 +58,9 @@ class FakePlatformPopup final : public Platform::Popup {
 
     void hide() override {
         ++hide_count;
+        if (throw_hide) {
+            throw std::runtime_error("hide");
+        }
         if (!fail_hide) {
             visible_ = false;
         }
@@ -72,6 +75,10 @@ class FakePlatformPopup final : public Platform::Popup {
     }
 
     auto isVisible() const -> bool override {
+        if (throw_visibility_once) {
+            throw_visibility_once = false;
+            throw std::runtime_error("visibility");
+        }
         return visible_;
     }
 
@@ -99,6 +106,8 @@ class FakePlatformPopup final : public Platform::Popup {
     int native_dismiss_count = 0;
     bool visible_ = false;
     bool fail_hide = false;
+    bool throw_hide = false;
+    mutable bool throw_visibility_once = false;
     std::uint64_t presentation_generation_ = 0;
     Platform::Window* parent_ = nullptr;
     Platform::View* content_ = nullptr;
@@ -246,6 +255,62 @@ TEST_CASE("Popup failed hides remain armed and close exceptions preserve state",
     popup.show();
     CHECK(popup.isVisible());
     CHECK(popup.generation() == 3);
+}
+
+TEST_CASE("Popup visibility failures preserve errors and permit recovery",
+          "[Popup][Native][Errors]") {
+    SECTION("show recovers after a one-shot visibility failure") {
+        Window* window = makeWindow("popup-visibility-show-recovery-test");
+        auto backend = std::make_unique<FakePlatformPopup>();
+        auto* fake = backend.get();
+        Popup popup(*window, std::make_unique<View>(), Rectd{}, Sized{100.0, 80.0}, PopupOptions{},
+                    std::move(backend));
+        std::vector<PopupCloseEvent> events;
+        auto connection = popup.closed.connect([&](PopupCloseEvent event) { events.push_back(event); });
+
+        popup.show();
+        REQUIRE(popup.generation() == 1);
+        fake->throw_visibility_once = true;
+        CHECK_THROWS_WITH(popup.dismiss(PopupCloseReason::Programmatic), "visibility");
+        CHECK(events.empty());
+        CHECK_FALSE(popup.isVisible());
+
+        popup.show();
+        CHECK(popup.isVisible());
+        CHECK(popup.generation() == 2);
+        CHECK(popup.dismiss(PopupCloseReason::Escape));
+        REQUIRE(events.size() == 1);
+        CHECK(events[0].reason == PopupCloseReason::Escape);
+        CHECK(events[0].generation == 2);
+        CHECK_FALSE(popup.dismiss(PopupCloseReason::Escape));
+        CHECK(events.size() == 1);
+    }
+
+    SECTION("the first hide error survives and a later dismiss closes once") {
+        Window* window = makeWindow("popup-visibility-dismiss-recovery-test");
+        auto backend = std::make_unique<FakePlatformPopup>();
+        auto* fake = backend.get();
+        Popup popup(*window, std::make_unique<View>(), Rectd{}, Sized{100.0, 80.0}, PopupOptions{},
+                    std::move(backend));
+        std::vector<PopupCloseEvent> events;
+        auto connection = popup.closed.connect([&](PopupCloseEvent event) { events.push_back(event); });
+
+        popup.show();
+        REQUIRE(popup.generation() == 1);
+        fake->throw_hide = true;
+        fake->throw_visibility_once = true;
+        CHECK_THROWS_WITH(popup.dismiss(PopupCloseReason::Activation), "hide");
+        CHECK(events.empty());
+        CHECK(popup.isVisible());
+
+        fake->throw_hide = false;
+        CHECK(popup.dismiss(PopupCloseReason::Activation));
+        REQUIRE(events.size() == 1);
+        CHECK(events[0].reason == PopupCloseReason::Activation);
+        CHECK(events[0].generation == 1);
+        CHECK_FALSE(popup.dismiss(PopupCloseReason::Activation));
+        CHECK(events.size() == 1);
+    }
 }
 
 TEST_CASE("Popup view anchoring maps exactly once and preserves legacy reposition",

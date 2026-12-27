@@ -12,6 +12,27 @@
 
 namespace Grain {
 
+namespace {
+
+class DismissalDepthGuard {
+  public:
+    explicit DismissalDepthGuard(std::uint32_t& depth) : depth_(depth) {
+        ++depth_;
+    }
+
+    ~DismissalDepthGuard() {
+        --depth_;
+    }
+
+    DismissalDepthGuard(const DismissalDepthGuard&) = delete;
+    auto operator=(const DismissalDepthGuard&) -> DismissalDepthGuard& = delete;
+
+  private:
+    std::uint32_t& depth_;
+};
+
+} // namespace
+
 class Popup::Impl {
   public:
     Popup* owner_ = nullptr;
@@ -30,6 +51,7 @@ class Popup::Impl {
     bool initialized_ = false;
     bool close_armed_ = false;
     bool closing_ = false;
+    std::uint32_t dismissal_depth_ = 0;
     std::uint64_t generation_ = 0;
     std::uint64_t platform_generation_ = 0;
 
@@ -91,6 +113,7 @@ class Popup::Impl {
         platform_view->setEventHandler([this](const Event& event) { dispatchEvent(event); });
         platform_popup_->setDismissalHandler(
             [this](PopupCloseReason reason, std::uint64_t presentation_generation) {
+                DismissalDepthGuard depth_guard{dismissal_depth_};
                 platformDismissed(reason, presentation_generation);
             });
 
@@ -190,10 +213,17 @@ class Popup::Impl {
     }
 
     auto completeDismiss(PopupCloseReason reason, bool hide_platform) -> bool {
+        DismissalDepthGuard depth_guard{dismissal_depth_};
         if (!isValidReason(reason) || !close_armed_ || closing_) {
             return false;
         }
 
+        struct ClosingResetGuard {
+            bool& closing;
+            ~ClosingResetGuard() {
+                closing = false;
+            }
+        } closing_reset{closing_};
         closing_ = true;
         std::exception_ptr error;
         try {
@@ -207,8 +237,20 @@ class Popup::Impl {
         }
 
         // A backend that failed to hide remains armed for a retry and must not
-        // emit a misleading closed event.
-        if (platform_popup_ != nullptr && platform_popup_->isVisible()) {
+        // emit a misleading closed event. If visibility itself cannot be
+        // determined, preserve the first error and leave the generation armed.
+        bool visible = false;
+        if (platform_popup_ != nullptr) {
+            try {
+                visible = platform_popup_->isVisible();
+            } catch (...) {
+                if (error == nullptr) {
+                    error = std::current_exception();
+                }
+                std::rethrow_exception(error);
+            }
+        }
+        if (visible) {
             closing_ = false;
             if (error != nullptr) {
                 std::rethrow_exception(error);
@@ -275,6 +317,10 @@ auto Popup::isSupported() const -> bool {
 
 auto Popup::generation() const noexcept -> std::uint64_t {
     return impl_ != nullptr ? impl_->generation_ : 0;
+}
+
+auto Popup::isDismissalActive() const noexcept -> bool {
+    return impl_ != nullptr && impl_->dismissal_depth_ != 0;
 }
 
 void Popup::reposition(const Rectd& anchor) {

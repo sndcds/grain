@@ -1,5 +1,6 @@
 #include "Grain.hpp"
 #include <algorithm>
+#include <cmath>
 #include <grain/Geometry/BezierValueCurve.hpp>
 #include <grain/Geometry/Line.hpp>
 #include <grain/Math/Math.hpp>
@@ -7,6 +8,61 @@
 #include <new> // Include this header for placement new
 
 namespace Grain {
+namespace {
+
+auto limitedRight(Vec2d relative, double width) -> Vec2d {
+    relative.x = std::max(relative.x, 0.0);
+    Vec2d result = relative;
+    if (result.x > width) {
+        result.x = width;
+        result.y = relative.y * result.x / relative.x;
+    }
+    return result;
+}
+
+auto limitedLeft(Vec2d relative, double width) -> Vec2d {
+    relative.x = std::min(relative.x, 0.0);
+    Vec2d result = relative;
+    if (result.x < width) {
+        result.x = width;
+        result.y = relative.y * result.x / relative.x;
+    }
+    return result;
+}
+
+auto nearPoint(const Vec2d& first, const Vec2d& second) -> bool {
+    if (!std::isfinite(first.x) || !std::isfinite(first.y) || !std::isfinite(second.x) ||
+        !std::isfinite(second.y)) {
+        return false;
+    }
+    const double scale = std::max(
+        {std::abs(first.x), std::abs(first.y), std::abs(second.x), std::abs(second.y)}
+    );
+    if (scale == 0.0) {
+        return first.x == second.x && first.y == second.y;
+    }
+    const double tolerance = scale * 1.0e-9;
+    const double delta_x = std::abs(first.x - second.x);
+    const double delta_y = std::abs(first.y - second.y);
+    return std::isfinite(delta_x) && std::isfinite(delta_y) && delta_x <= tolerance
+        && delta_y <= tolerance;
+}
+
+auto finitePoint(const Vec2d& point) -> bool {
+    return std::isfinite(point.x) && std::isfinite(point.y);
+}
+
+auto finiteBezier(const Bezier& bezier) -> bool {
+    return std::ranges::all_of(bezier.pos_, [](const Vec2d& point) {
+        return finitePoint(point);
+    });
+}
+
+auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2d {
+    return {std::lerp(first.x, second.x, t), std::lerp(first.y, second.y, t)};
+}
+
+} // namespace
 
     auto BezierValueCurvePoint::setPointType(PointType point_type) -> bool {
         bool changed = false;
@@ -55,7 +111,7 @@ namespace Grain {
         }
 
         if (changed) {
-            bezier_value_curve_->mustUpdate();
+            curveMustUpdate();
         }
 
         return changed;
@@ -141,18 +197,47 @@ namespace Grain {
 
 
     void BezierValueCurvePoint::setPos(const Vec2d& pos) {
+        if (pos_ == pos) {
+            return;
+        }
         pos_ = pos;
         curveMustUpdate();
     }
 
 
+    void BezierValueCurvePoint::setLeft(const Vec2d& left) {
+        if (left_ == left) {
+            return;
+        }
+        left_ = left;
+        curveMustUpdate();
+    }
+
+
+    void BezierValueCurvePoint::setRight(const Vec2d& right) {
+        if (right_ == right) {
+            return;
+        }
+        right_ = right;
+        curveMustUpdate();
+    }
+
+
     void BezierValueCurvePoint::setX(double x) {
-        pos_.x = x; curveMustUpdate();
+        if (pos_.x == x) {
+            return;
+        }
+        pos_.x = x;
+        curveMustUpdate();
     }
 
 
     void BezierValueCurvePoint::setY(double y) {
-        pos_.y = y; curveMustUpdate();
+        if (pos_.y == y) {
+            return;
+        }
+        pos_.y = y;
+        curveMustUpdate();
     }
 
 
@@ -491,6 +576,9 @@ namespace Grain {
             }
         }
 
+        if (changed) {
+            mustUpdate();
+        }
         return changed;
     }
 
@@ -504,8 +592,11 @@ namespace Grain {
         for (auto& point : points_) {
             if ((a != nullptr) && (b != nullptr)) {
                 if (b->isSelected() && !a->isSelected() && !point.isSelected()) {
-                    b->pos_.x = a->pos_.x + ((point.pos_.x - a->pos_.x) / 2);
-                    changed = true;
+                    const double new_x = a->pos_.x + ((point.pos_.x - a->pos_.x) / 2);
+                    if (b->pos_.x != new_x) {
+                        b->pos_.x = new_x;
+                        changed = true;
+                    }
                 }
             }
             a = b;
@@ -529,8 +620,11 @@ namespace Grain {
         for (auto& point : points_) {
             if ((a != nullptr) && (b != nullptr)) {
                 if (b->isSelected() && !a->isSelected() && !point.isSelected()) {
-                    b->pos_.y = a->pos_.y + ((point.pos_.y - a->pos_.y) / 2);
-                    changed = true;
+                    const double new_y = a->pos_.y + ((point.pos_.y - a->pos_.y) / 2);
+                    if (b->pos_.y != new_y) {
+                        b->pos_.y = new_y;
+                        changed = true;
+                    }
                 }
             }
 
@@ -570,7 +664,7 @@ namespace Grain {
         }
 
         for (auto& point : points_) {
-            if (point.isSelected()) {
+            if (point.isSelected() && point.pos_.y != y) {
                 point.pos_.y = y;
                 changed = true;
             }
@@ -635,98 +729,245 @@ namespace Grain {
 
 
     auto BezierValueCurve::removePoint(int32_t index) -> bool {
-        if (index >= 0 && index < static_cast<int32_t>(points_.size()) - 1) {
-            points_.removeAtIndex(index);
-            mustUpdate();
-            return true;
+        auto* point = mutPointAtIndex(index);
+        if (point == nullptr || !point->isDeleteable() || point->isDecayBegin()) {
+            return false;
         }
 
-        return false;
+        points_.removeAtIndex(index);
+        mustUpdate();
+        return true;
     }
 
 
     auto BezierValueCurve::removeSelectedPoints() -> int32_t {
         int32_t result = 0;
-
-        if (selectedPointsCount() > 0) {
-            const auto n = static_cast<int32_t>(points_.size());
-            for (int32_t i = n - 1; i >= 0; i--) {
-                if (points_[i].isSelected()) {
-                    points_.removeAtIndex(i);
-                    result++;
-                }
-            }
-
-            if (result > 0) {
-                mustUpdate();
+        const auto n = static_cast<int32_t>(points_.size());
+        for (int32_t i = n - 1; i >= 0; i--) {
+            const auto& point = points_[i];
+            if (point.isSelected() && point.isDeleteable() && !point.isDecayBegin()) {
+                points_.removeAtIndex(i);
+                result++;
             }
         }
 
+        if (result > 0) {
+            mustUpdate();
+        }
         return result;
     }
 
 
     void BezierValueCurve::clear() {
+        if (points_.empty()) {
+            return;
+        }
         points_.clear();
+        mustUpdate();
     }
 
 
     void BezierValueCurve::flipVertical() {
-        if (hasPoints()) {
-            double min_y;
-            double max_y;
-            rangeY(min_y, max_y);
-            double offset = min_y + max_y;
+        if (!hasPoints()) {
+            return;
+        }
 
-            for (auto& point : points_) {
-                point.pos_.y = offset - point.pos_.y;
-                point.left_.y = -point.left_.y;
-                point.right_.y = -point.right_.y;
+        double min_y;
+        double max_y;
+        rangeY(min_y, max_y);
+        const double offset = min_y + max_y;
+        bool changed = false;
+        for (auto& point : points_) {
+            const double new_y = offset - point.pos_.y;
+            if (point.pos_.y != new_y) {
+                point.pos_.y = new_y;
+                changed = true;
             }
+            if (point.left_.y != -point.left_.y) {
+                point.left_.y = -point.left_.y;
+                changed = true;
+            }
+            if (point.right_.y != -point.right_.y) {
+                point.right_.y = -point.right_.y;
+                changed = true;
+            }
+        }
 
+        if (changed) {
             mustUpdate();
         }
     }
 
 
-    auto BezierValueCurve::split(int32_t segment_index, float t, bool select) -> bool {
-        if (segment_index < 0 || segment_index > length() - 1 || t <= 0 || t >= 1) {
+    auto BezierValueCurve::segmentAtIndex(int32_t segment_index) -> Bezier {
+        if (segment_index < 0 || segment_index >= length() - 1) {
+            return {};
+        }
+        static_cast<void>(_update());
+        const auto* first = pointAtIndex(segment_index);
+        const auto* second = pointAtIndex(segment_index + 1);
+        if (first == nullptr || second == nullptr) {
+            return {};
+        }
+
+        Bezier result(*first, *second);
+        if (first->pointType() == BezierValueCurvePoint::PointType::Linear &&
+            second->pointType() == BezierValueCurvePoint::PointType::Linear) {
+            result.set(
+                first->pos(),
+                interpolatePoint(first->pos(), second->pos(), 1.0 / 3.0),
+                interpolatePoint(first->pos(), second->pos(), 2.0 / 3.0),
+                second->pos()
+            );
+        }
+        return result;
+    }
+
+
+    auto BezierValueCurve::canSplitSegment(int32_t segment_index, float t) -> bool {
+        if (segment_index < 0 || segment_index >= length() - 1 || !std::isfinite(t) || t <= 0 ||
+            t >= 1) {
+            return false;
+        }
+        for (const auto& point : points_) {
+            if (point.pointType() == BezierValueCurvePoint::PointType::Left ||
+                point.pointType() == BezierValueCurvePoint::PointType::Right) {
+                // Automatic continuity can recompute neighboring segments after insertion.
+                return false;
+            }
+            if (!finitePoint(point.pos()) || !finitePoint(point.left()) ||
+                !finitePoint(point.right())) {
+                return false;
+            }
+        }
+
+        const Bezier original = segmentAtIndex(segment_index);
+        const auto* point_a = pointAtIndex(segment_index);
+        const auto* point_b = pointAtIndex(segment_index + 1);
+        if (point_a == nullptr || point_b == nullptr || !finiteBezier(original)) {
             return false;
         }
 
-        _update();
+        Bezier sub_bezier0;
+        Bezier sub_bezier1;
+        static_cast<void>(original.split(static_cast<double>(t), sub_bezier0, sub_bezier1));
+        if (!finiteBezier(sub_bezier0) || !finiteBezier(sub_bezier1)) {
+            return false;
+        }
+        const Vec2d new_pos = sub_bezier1.pos_[0];
+        const double left_width = new_pos.x - point_a->pos_.x;
+        const double right_width = point_b->pos_.x - new_pos.x;
+        if (!std::isfinite(left_width) || !std::isfinite(right_width) || left_width <= 0.0 ||
+            right_width <= 0.0) {
+            // Sorting must not reconnect the curve around the inserted anchor.
+            return false;
+        }
 
+        const auto new_type = point_a->pointType() == BezierValueCurvePoint::PointType::Linear &&
+                point_b->pointType() == BezierValueCurvePoint::PointType::Linear
+            ? BezierValueCurvePoint::PointType::Linear
+            : BezierValueCurvePoint::PointType::Smooth1;
+        const Vec2d new_left = sub_bezier0.pos_[2] - sub_bezier0.pos_[3];
+        const Vec2d new_right = sub_bezier1.pos_[1] - sub_bezier1.pos_[0];
+        const Vec2d a_right = sub_bezier0.pos_[1] - sub_bezier0.pos_[0];
+        const Vec2d b_left = sub_bezier1.pos_[2] - sub_bezier1.pos_[3];
+        if (!finitePoint(new_left) || !finitePoint(new_right) || !finitePoint(a_right) ||
+            !finitePoint(b_left)) {
+            return false;
+        }
+
+        const Vec2d left_control1 = point_a->usesRightControl()
+            ? point_a->pos_ + limitedRight(a_right, left_width)
+            : point_a->pos_;
+        const Vec2d left_control2 = new_type != BezierValueCurvePoint::PointType::Linear
+            ? new_pos + limitedLeft(new_left, -left_width)
+            : new_pos;
+        const Vec2d right_control1 = new_type != BezierValueCurvePoint::PointType::Linear
+            ? new_pos + limitedRight(new_right, right_width)
+            : new_pos;
+        const Vec2d right_control2 = point_b->usesLeftControl()
+            ? point_b->pos_ + limitedLeft(b_left, -right_width)
+            : point_b->pos_;
+        if (!finitePoint(left_control1) || !finitePoint(left_control2) ||
+            !finitePoint(right_control1) || !finitePoint(right_control2)) {
+            return false;
+        }
+
+        const bool left_linear = point_a->pointType() == BezierValueCurvePoint::PointType::Linear &&
+            new_type == BezierValueCurvePoint::PointType::Linear;
+        const bool right_linear = new_type == BezierValueCurvePoint::PointType::Linear &&
+            point_b->pointType() == BezierValueCurvePoint::PointType::Linear;
+        if (!left_linear &&
+            (!nearPoint(
+                 left_control1 - point_a->pos_, sub_bezier0.pos_[1] - point_a->pos_
+             ) ||
+             !nearPoint(left_control2 - new_pos, sub_bezier0.pos_[2] - new_pos))) {
+            return false;
+        }
+        if (!right_linear &&
+            (!nearPoint(
+                 right_control1 - new_pos, sub_bezier1.pos_[1] - new_pos
+             ) ||
+             !nearPoint(right_control2 - point_b->pos_, sub_bezier1.pos_[2] - point_b->pos_))) {
+            return false;
+        }
+        return true;
+    }
+
+
+    auto BezierValueCurve::split(int32_t segment_index, float t, bool select) -> bool {
+        if (!canSplitSegment(segment_index, t)) {
+            return false;
+        }
+
+        const Bezier bezier = segmentAtIndex(segment_index);
         auto *point_a = mutPointAtIndex(segment_index);
         auto *point_b = mutPointAtIndex(segment_index + 1);
         if ((point_a == nullptr) || (point_b == nullptr)) {
             return false;
         }
 
-        Bezier bezier(*point_a, *point_b);
-
         Bezier sub_bezier0;
         Bezier sub_bezier1;
-        bezier.split(t, sub_bezier0, sub_bezier1);
+        static_cast<void>(bezier.split(static_cast<double>(t), sub_bezier0, sub_bezier1));
 
-        BezierValueCurvePoint::PointType point_type = BezierValueCurvePoint::PointType::Smooth1;
-        if (point_a->point_type_ == BezierValueCurvePoint::PointType::Linear && point_b->point_type_ == BezierValueCurvePoint::PointType::Linear) {
+        auto point_type = BezierValueCurvePoint::PointType::Smooth1;
+        if (point_a->point_type_ == BezierValueCurvePoint::PointType::Linear &&
+            point_b->point_type_ == BezierValueCurvePoint::PointType::Linear) {
             point_type = BezierValueCurvePoint::PointType::Linear;
         }
 
-        auto *new_point = addPoint(sub_bezier1.pos_[0].x, sub_bezier1.pos_[0].y, 0, 0, 0, 0, point_type);
+        const Vec2d new_left = sub_bezier0.pos_[2] - sub_bezier0.pos_[3];
+        const Vec2d new_right = sub_bezier1.pos_[1] - sub_bezier1.pos_[0];
+        const Vec2d a_right = sub_bezier0.pos_[1] - sub_bezier0.pos_[0];
+        const Vec2d b_left = sub_bezier1.pos_[2] - sub_bezier1.pos_[3];
+        const Vec2d new_pos = sub_bezier1.pos_[0];
+
+        auto *new_point = addPoint(
+            new_pos.x, new_pos.y,
+            new_left.x, new_left.y,
+            new_right.x, new_right.y,
+            point_type
+        );
         if (new_point == nullptr) {
+            return false;
+        }
+
+        // addPoint() can reallocate the contiguous point storage. Reacquire
+        // the neighbors before applying their split handles.
+        point_a = mutPointAtIndex(segment_index);
+        point_b = mutPointAtIndex(segment_index + 1);
+        if (point_a == nullptr || point_b == nullptr) {
+            points_.removeAtIndex(points_.size() - 1);
+            mustUpdate();
             return false;
         }
 
         if (select) {
             new_point->select();
         }
-
-        new_point->left_ = sub_bezier0.pos_[2] - sub_bezier0.pos_[3];
-        new_point->right_ = sub_bezier1.pos_[1] - sub_bezier1.pos_[0];
-
-        point_a->right_ = sub_bezier0.pos_[1] - sub_bezier0.pos_[0];
-        point_b->left_ = sub_bezier1.pos_[2] - sub_bezier1.pos_[3];
+        point_a->right_ = a_right;
+        point_b->left_ = b_left;
 
         if (point_a->point_type_ == BezierValueCurvePoint::PointType::Smooth2) {
             point_a->point_type_ = BezierValueCurvePoint::PointType::Smooth1;
@@ -736,7 +977,6 @@ namespace Grain {
         }
 
         mustUpdate();
-
         return true;
     }
 
@@ -793,8 +1033,7 @@ namespace Grain {
 
 
     auto BezierValueCurve::lookup(float t, int32_t resolution) -> float {
-        _updateWeightedSamples(resolution);
-        if (weighted_samples_ == nullptr) {
+        if (!_updateWeightedSamples(resolution) || weighted_samples_ == nullptr) {
             return 0;
         }
 
@@ -1015,13 +1254,11 @@ namespace Grain {
         double scale = 1.0 / width;
 
         for (int32_t i = 1; i < point_n; i++) {
-            const auto *cp1 = pointAtIndex(start_point_index + i - 1);
-            const auto *cp2 = pointAtIndex(start_point_index + i);
-
-            Vec2d bp1 = cp1->pos_;
-            Vec2d bp2 = cp1->used_right_pos_;
-            Vec2d bp3 = cp2->used_left_pos_;
-            Vec2d bp4 = cp2->pos_;
+            const Bezier segment = segmentAtIndex(start_point_index + i - 1);
+            Vec2d bp1 = segment.pos_[0];
+            Vec2d bp2 = segment.pos_[1];
+            Vec2d bp3 = segment.pos_[2];
+            Vec2d bp4 = segment.pos_[3];
 
             bp1.x = (bp1.x - min_x) * scale;
             bp2.x = (bp2.x - min_x) * scale;

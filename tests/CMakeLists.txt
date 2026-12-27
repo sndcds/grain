@@ -23,6 +23,7 @@ add_executable(
         Geometry/RectLayoutTests.cpp
         Geometry/RemapRectTests.cpp
         Geometry/BezierTests.cpp
+        Geometry/BezierValueCurveTests.cpp
         Graphics/GraphicPathPointTests.cpp
         Graphics/GraphicPathTests.cpp
         Graphics/FontTests.cpp
@@ -54,16 +55,25 @@ add_executable(
         UI/AngleDialTests.cpp
         UI/GradientControlTests.cpp
         UI/GradientControlDemoTests.cpp
+        UI/LevelCurveControlTests.cpp
+        UI/LevelCurveControlDemoTests.cpp
+        UI/BezierCurveControlTests.cpp
+        UI/BezierCurveControlDemoTests.cpp
+        UI/ToggleDemoTests.cpp
         UI/KnobTests.cpp
         UI/KnobDemoTests.cpp
         ../demo/UserInterfaceDemo/ContentPage.cpp
         ../demo/UserInterfaceDemo/DemoStyles.cpp
         ../demo/UserInterfaceDemo/Pages/KnobPage.cpp
         ../demo/UserInterfaceDemo/Pages/GradientControlPage.cpp
+        ../demo/UserInterfaceDemo/Pages/LevelCurveControlPage.cpp
+        ../demo/UserInterfaceDemo/Pages/BezierCurveControlPage.cpp
+        ../demo/UserInterfaceDemo/Pages/TogglePage.cpp
         UI/SliderTests.cpp
         UI/ButtonTests.cpp
         UI/ImageViewTests.cpp
         UI/ToggleComponentTests.cpp
+        UI/ToggleTests.cpp
         UI/ProgressIndicatorTests.cpp
         UI/MenuPopupTests.cpp
         UI/MenuPopupModelTests.cpp
@@ -117,6 +127,7 @@ add_executable(
         DSP/SpectralEffectTests.cpp
         DSP/SpectralProcessorTests.cpp
         DSP/SpectralLowPassTests.cpp
+        DSP/LevelCurveTests.cpp
         Signal/SignalTests.cpp
         Signal/SignalRegionTests.cpp
         Signal/SignalConvolutionTests.cpp

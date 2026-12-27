@@ -78,7 +78,10 @@ struct ComponentVisualStyle {
 [[nodiscard]] auto defaultAngleDialVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultKnobVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultGradientControlVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultLevelCurveControlVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultBezierCurveControlVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultToggleVisualStyle() -> ComponentVisualStyle;
+[[nodiscard]] auto defaultToggleSwitchVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultProgressIndicatorVisualStyle() -> ComponentVisualStyle;
 [[nodiscard]] auto defaultImageViewVisualStyle() -> ComponentVisualStyle;
 

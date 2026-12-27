@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Grain.hpp"
-
 #include <cstdint>
 #include <limits>
 

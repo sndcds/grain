@@ -1,4 +1,5 @@
 #include <grain/Geometry/Bezier.hpp>
+#include <grain/Geometry/BezierValueCurve.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,95 @@
 #include <vector>
 
 namespace Grain {
+
+namespace {
+
+struct LocalCubicFrame {
+    double origin = 0.0;
+    double scale = 0.0;
+    double n1 = 0.0;
+    double n2 = 0.0;
+    double n3 = 0.0;
+    bool usable = false;
+    bool constant = false;
+};
+
+auto makeLocalCubicFrame(double p0, double p1, double p2, double p3) -> LocalCubicFrame {
+    LocalCubicFrame frame;
+    frame.origin = p0;
+    const double local1 = p1 - p0;
+    const double local2 = p2 - p0;
+    const double local3 = p3 - p0;
+    if (std::isfinite(local1) && std::isfinite(local2) && std::isfinite(local3)) {
+        frame.scale = std::max({std::abs(local1), std::abs(local2), std::abs(local3)});
+        if (frame.scale == 0.0) {
+            frame.constant = true;
+            return frame;
+        }
+        frame.n1 = local1 / frame.scale;
+        frame.n2 = local2 / frame.scale;
+        frame.n3 = local3 / frame.scale;
+        frame.usable = true;
+        return frame;
+    }
+
+    frame.scale = std::max({std::abs(p0), std::abs(p1), std::abs(p2), std::abs(p3)});
+    if (frame.scale == 0.0 || !std::isfinite(frame.scale)) {
+        return frame;
+    }
+    const double origin = p0 / frame.scale;
+    frame.n1 = (p1 / frame.scale) - origin;
+    frame.n2 = (p2 / frame.scale) - origin;
+    frame.n3 = (p3 / frame.scale) - origin;
+    frame.usable = true;
+    return frame;
+}
+
+auto evaluateLocalCubic(double t, const LocalCubicFrame& frame) -> double {
+    const double a = frame.n1 * t;
+    const double b = std::fma(t, frame.n2 - frame.n1, frame.n1);
+    const double c = std::fma(t, frame.n3 - frame.n2, frame.n2);
+    const double ab = std::fma(t, b - a, a);
+    const double bc = std::fma(t, c - b, b);
+    return std::fma(t, bc - ab, ab);
+}
+
+auto outwardExtent(double origin, double maximum) -> double {
+    constexpr double kInfinity = std::numeric_limits<double>::infinity();
+    if (std::isnan(origin) || std::isnan(maximum) || origin == -kInfinity
+        || origin == kInfinity || maximum == -kInfinity) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    if (maximum == kInfinity) {
+        // A finite origin plus an infinite extent reconstructs a positive
+        // infinite far edge, which contains every finite curve point.
+        return kInfinity;
+    }
+
+    double extent = maximum - origin;
+    if (std::isnan(extent) || extent < 0.0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    if (extent == kInfinity) {
+        // Finite endpoints can overflow their difference.
+        return extent;
+    }
+
+    // Rect reconstructs its far edge as origin + extent. Rounding that sum can
+    // cancel back inside the outward maximum even when the subtraction looked
+    // sufficient, so verify the actual edge rather than assuming one ulp is
+    // enough.
+    while (origin + extent < maximum) {
+        const double next = std::nextafter(extent, kInfinity);
+        if (next == extent || !std::isfinite(next)) {
+            return next;
+        }
+        extent = next;
+    }
+    return extent;
+}
+
+} // namespace
 
 Bezier::Bezier(const Vec2d& p0, const Vec2d& p1, const Vec2d& p2, const Vec2d& p3) {
     set(p0, p1, p2, p3);
@@ -33,15 +123,10 @@ Bezier::Bezier(const Vec2d* positions) {
 
 
 Bezier::Bezier(const BezierValueCurvePoint& p0, const BezierValueCurvePoint& p1) {
-
-    /* TODO: Implement!
-    pos_[0] = p0.pos_;
-    pos_[1] = p0.usesRightControl() ?  p0.used_right_pos_ : p0.pos_;
-    pos_[2] = p1.usesLeftControl() ? p1.used_left_pos_ : p1.pos_;
-    pos_[3] = p1.pos_;
-    */
-    (void)p0;
-    (void)p1;
+    pos_[0] = p0.pos();
+    pos_[1] = p0.usesRightControl() ? p0.usedRightPos() : p0.pos();
+    pos_[2] = p1.usesLeftControl() ? p1.usedLeftPos() : p1.pos();
+    pos_[3] = p1.pos();
 }
 
 
@@ -76,28 +161,17 @@ auto Bezier::endPos() const -> Vec2d {
 }
 
 
-auto Bezier::posAtPointIndex(size_t index) const -> Vec2d {
-    index = std::clamp(index, size_t{0}, size_t{3});
+auto Bezier::posAtPointIndex(std::size_t index) const -> Vec2d {
+    index = std::clamp(index, std::size_t{0}, std::size_t{3});
     return pos_[index];
 }
 
 
 auto Bezier::posOnCurve(double t) const -> Vec2d {
-    const double u = 1.0 - t;
-
-    const double u2 = u * u;
-    const double t2 = t * t;
-
-    const double b0 = u * u2;
-    const double b1 = 3.0 * u2 * t;
-    const double b2 = 3.0 * u * t2;
-    const double b3 = t * t2;
-
-    return
-        pos_[0] * b0 +
-        pos_[1] * b1 +
-        pos_[2] * b2 +
-        pos_[3] * b3;
+    return {
+        evaluate(t, pos_[0].x, pos_[1].x, pos_[2].x, pos_[3].x),
+        evaluate(t, pos_[0].y, pos_[1].y, pos_[2].y, pos_[3].y)
+    };
 }
 
 
@@ -120,43 +194,95 @@ auto Bezier::bounds() const -> Rectd {
         double& minValue,
         double& maxValue
     ) -> void {
-        const double a = -p0 + (3 * p1) - (3 * p2 + p3);
-        const double b = 2 * (p0 - 2.0 * p1 + p2);
-        const double c = p1 - p0;
-        const double discriminant = (b * b) - (4 * a * c);
+        // Use the same local frame for derivative roots and posOnCurve().
+        const LocalCubicFrame frame = makeLocalCubicFrame(p0, p1, p2, p3);
+        if (!frame.usable || frame.constant) {
+            return;
+        }
+        const double d1 = frame.n1;
+        const double d2 = frame.n2 - frame.n1;
+        const double d3 = frame.n3 - frame.n2;
+        double a = (d3 - d2) - (d2 - d1);
+        double b = 2.0 * (d2 - d1);
+        double c = d1;
 
-        auto add = [&](double t) -> void {
-            if (t <= 0.0 || t >= 1.0) {
+        const double coefficient_scale = std::max({std::abs(a), std::abs(b), std::abs(c)});
+        if (coefficient_scale == 0.0 || !std::isfinite(coefficient_scale)) {
+            return;
+        }
+        a /= coefficient_scale;
+        b /= coefficient_scale;
+        c /= coefficient_scale;
+
+        auto include = [&](double value) -> void {
+            if (!std::isfinite(value)) {
                 return;
             }
-
-            const double value = evaluate(t, p0, p1, p2, p3);
-
             minValue = std::min(minValue, value);
             maxValue = std::max(maxValue, value);
         };
+        auto add = [&](double t) -> void {
+            if (!std::isfinite(t) || t <= 0.0 || t >= 1.0) {
+                return;
+            }
+            include(std::fma(evaluateLocalCubic(t, frame), frame.scale, frame.origin));
+        };
 
-        if (std::abs(a) < std::numeric_limits<double>::epsilon()) {
-            if (std::abs(b) >= std::numeric_limits<double>::epsilon()) {
+        constexpr double kRelativeEpsilon = std::numeric_limits<double>::epsilon() * 4.0;
+        if (std::abs(a) <= kRelativeEpsilon) {
+            if (std::abs(b) > kRelativeEpsilon) {
                 add(-c / b);
             }
             return;
         }
 
+        double discriminant = (b * b) - (4.0 * a * c);
         if (discriminant < 0.0) {
-            return;
+            const double discriminant_scale = (b * b) + std::abs(4.0 * a * c);
+            const double tolerance =
+                32.0 * std::numeric_limits<double>::epsilon() * discriminant_scale;
+            if (discriminant < -tolerance) {
+                return;
+            }
+            discriminant = 0.0;
         }
 
-        const double sqrtDiscriminant = std::sqrt(discriminant);
-
-        add((-b + sqrtDiscriminant) / (2 * a));
-        add((-b - sqrtDiscriminant) / (2 * a));
+        // This form avoids cancelling the smaller root when b and sqrt(d)
+        // nearly agree. The two roots are q/a and c/q.
+        const double square_root = std::sqrt(discriminant);
+        const double q = -0.5 * (b + std::copysign(square_root, b));
+        if (q != 0.0) {
+            add(q / a);
+            add(c / q);
+        } else {
+            add(-b / (2.0 * a));
+        }
     };
 
     updateAxis(p0.x, p1.x, p2.x, p3.x, minX, maxX);
     updateAxis(p0.y, p1.y, p2.y, p3.y, minY, maxY);
 
-    return {minX, minY, maxX - minX, maxY - minY};
+    if (std::isfinite(minX)) {
+        const double outward = std::nextafter(minX, -std::numeric_limits<double>::infinity());
+        // Rect cannot reconstruct a useful far edge from a -infinity origin.
+        minX = std::isfinite(outward) ? outward : minX;
+    }
+    if (std::isfinite(maxX)) {
+        maxX = std::nextafter(maxX, std::numeric_limits<double>::infinity());
+    }
+    if (std::isfinite(minY)) {
+        const double outward = std::nextafter(minY, -std::numeric_limits<double>::infinity());
+        minY = std::isfinite(outward) ? outward : minY;
+    }
+    if (std::isfinite(maxY)) {
+        maxY = std::nextafter(maxY, std::numeric_limits<double>::infinity());
+    }
+    return {
+        minX,
+        minY,
+        outwardExtent(minX, maxX),
+        outwardExtent(minY, maxY)
+    };
 }
 
 
@@ -228,7 +354,7 @@ void Bezier::set(
 }
 
 
-void Bezier::setPointAtIndex(size_t index, const Vec2d& position) {
+void Bezier::setPointAtIndex(std::size_t index, const Vec2d& position) {
     if (index > 3) {
         return;
     }
@@ -297,49 +423,59 @@ auto Bezier::hitPoint(const Vec2d& position, double radius) const -> int32_t {
 
 
 auto Bezier::hit(const Vec2d& position, double radius) const -> double {
-    if (!hitBounds(position, radius)) {
+    if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(radius)
+        || radius < 0.0 || !hitBounds(position, radius)) {
         return std::numeric_limits<double>::max();
     }
 
+    constexpr int32_t kCoarseIntervals = 32;
     constexpr int32_t kResolution = 8;
     constexpr int32_t kIterations = 16;
 
-    double start = 0.0;
-    double end = 1.0;
-    double result = std::numeric_limits<double>::max();
+    double best_t = 0.0;
+    double best_distance = position.distance(posOnCurve(0.0));
+    const auto evaluate = [&](double t) {
+        const double distance = position.distance(posOnCurve(t));
+        if (distance < best_distance) {
+            best_distance = distance;
+            best_t = t;
+        }
+    };
+    evaluate(1.0);
 
-    for (int32_t iteration = 0; iteration <= kIterations; ++iteration) {
-        const double step = (end - start) / kResolution;
+    // Refine every coarse basin, not only the basin containing the best initial
+    // sample. A cubic can have several local minima and the closest one is not
+    // necessarily the one selected by a single initial bracket.
+    const double coarse_step = 1.0 / kCoarseIntervals;
+    for (int32_t coarse = 0; coarse <= kCoarseIntervals; ++coarse) {
+        const double bracket_start = std::max(0.0, (coarse - 1) * coarse_step);
+        const double bracket_end = std::min(1.0, (coarse + 1) * coarse_step);
+        double start = bracket_start;
+        double end = bracket_end;
 
-        double minimum_distance = std::numeric_limits<double>::max();
-        int32_t minimum_index = -1;
+        for (int32_t iteration = 0; iteration <= kIterations; ++iteration) {
+            const double step = (end - start) / kResolution;
+            double iteration_distance = std::numeric_limits<double>::max();
+            double iteration_t = start;
+            for (int32_t index = 0; index <= kResolution; ++index) {
+                const double t = start + step * index;
+                const double distance = position.distance(posOnCurve(t));
+                evaluate(t);
+                if (distance < iteration_distance) {
+                    iteration_distance = distance;
+                    iteration_t = t;
+                }
+            }
 
-        for (int32_t i = 0; i <= kResolution; ++i) {
-            const double t = start + (step * i);
-
-            const double distance =
-                position.distance(posOnCurve(t));
-
-            if (distance < minimum_distance) {
-                minimum_distance = distance;
-                minimum_index = i;
-                result = t;
+            start = std::clamp(iteration_t - step, bracket_start, bracket_end);
+            end = std::clamp(iteration_t + step, bracket_start, bracket_end);
+            if (end - start <= 1.0e-12) {
+                break;
             }
         }
-
-        if (minimum_index < 0) {
-            return std::numeric_limits<double>::max();
-        }
-
-        if (iteration == kIterations && minimum_distance > radius) {
-            return std::numeric_limits<double>::max();
-        }
-
-        start = std::clamp(result - step, 0.0, 1.0);
-        end = std::clamp(result + step, 0.0, 1.0);
     }
 
-    return result;
+    return best_distance > radius ? std::numeric_limits<double>::max() : best_t;
 }
 
 
@@ -653,8 +789,21 @@ auto Bezier::evaluate(
     double p2,
     double p3
 ) -> double {
-    const double u = 1.0 - t;
+    if (t == 0.0) {
+        return p0;
+    }
+    if (t == 1.0) {
+        return p3;
+    }
+    const LocalCubicFrame frame = makeLocalCubicFrame(p0, p1, p2, p3);
+    if (frame.constant) {
+        return p0;
+    }
+    if (frame.usable) {
+        return std::fma(evaluateLocalCubic(t, frame), frame.scale, frame.origin);
+    }
 
+    const double u = 1.0 - t;
     return
         (u * u * u * p0) +
         (u * u * t * p1 * 3) +

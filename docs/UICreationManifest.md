@@ -141,6 +141,7 @@ UIElement
    │  ├─ PopUpButton
    │  ├─ ToggleComponent
    │  │  ├─ CheckBox
+   │  │  ├─ Toggle
    │  │  └─ RadioButton
    │  └─ UIMenuItem
    ├─ TextField
@@ -153,6 +154,8 @@ UIElement
    ├─ Label
    ├─ ProgressIndicator
    ├─ GradientControl
+   ├─ LevelCurveControl
+   ├─ BezierCurveControl
    ├─ ImageView
    └─ UIMenuSeparator
 ```
@@ -197,6 +200,9 @@ A `Component` subclass normally customizes some or all of:
 | `LayoutComponentStyle` | `LayoutElementStyle` plus `ComponentVisualStyle` | `Component` and subclasses |
 | `ComponentVisualStyle` | Font, text alignment, wrapping/truncation/maximum lines, state colors, corner radius, border width | Leaf widgets |
 | `ControlStateStyle` | Foreground, background, border, and accent colors | Normal, hovered, pressed, disabled, active, and selected states |
+| `ToggleStyle` | Track width/height and thumb inset | Toggle switch metrics; colors, border, focus, and padding still come from `LayoutComponentStyle` |
+| `LevelCurveControlStyle` | Curve/control-line widths, point radii, hit radius, and visibility flags | LevelCurveControl metrics; colors and padding still come from `LayoutComponentStyle` |
+| `BezierCurveControlStyle` | Curve/control widths, point/control/hit radii, keyboard/grid options, selection/grid and six point-type colors | BezierCurveControl editor metrics and colors; component states, border, focus, and padding come from `LayoutComponentStyle` |
 | `FontStyle` | Family, size, bold, italic | Shared font description and cache key |
 
 Padding contributes to preferred size. Borders are drawn inside component bounds and do not add layout size. A zero corner radius preserves the widget's automatic radius behavior; it is not a universal “square corners” command.

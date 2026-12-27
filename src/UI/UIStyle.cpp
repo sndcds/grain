@@ -169,6 +169,39 @@ auto defaultGradientControlVisualStyle() -> ComponentVisualStyle {
     return style;
 }
 
+auto defaultLevelCurveControlVisualStyle() -> ComponentVisualStyle {
+    auto style = defaultSliderVisualStyle();
+    style.normal.foreground = Color::black();
+    style.normal.background = {0.85F, 0.85F, 0.85F, 1.0F};
+    style.normal.border = {0.0F, 0.0F, 0.0F, 0.5F};
+    style.normal.accent = Color::black();
+    style.disabled = style.normal;
+    style.disabled.foreground = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.disabled.background = {0.92F, 0.92F, 0.92F, 1.0F};
+    style.disabled.border = {0.55F, 0.55F, 0.55F, 0.5F};
+    style.disabled.accent = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.corner_radius = 4.0;
+    return style;
+}
+
+auto defaultBezierCurveControlVisualStyle() -> ComponentVisualStyle {
+    ComponentVisualStyle style;
+    style.normal.foreground = {0.90F, 0.92F, 0.95F, 1.0F};
+    style.normal.background = {0.075F, 0.085F, 0.11F, 1.0F};
+    style.normal.border = {0.35F, 0.38F, 0.45F, 1.0F};
+    style.normal.accent = {0.20F, 0.50F, 1.0F, 1.0F};
+    style.hovered = style.normal;
+    style.pressed = style.normal;
+    style.disabled = style.normal;
+    style.disabled.foreground = {0.45F, 0.47F, 0.50F, 1.0F};
+    style.disabled.background = {0.12F, 0.12F, 0.14F, 1.0F};
+    style.disabled.border = {0.30F, 0.30F, 0.34F, 1.0F};
+    style.disabled.accent = {0.35F, 0.40F, 0.50F, 1.0F};
+    style.border_width = 1.0;
+    style.corner_radius = 4.0;
+    return style;
+}
+
 auto defaultToggleVisualStyle() -> ComponentVisualStyle {
     ComponentVisualStyle style;
     style.text_alignment = Alignment::Left;
@@ -180,6 +213,28 @@ auto defaultToggleVisualStyle() -> ComponentVisualStyle {
     style.pressed.background = {0.80F, 0.80F, 0.80F, 1.0F};
     style.border_width = 1.0;
     style.corner_radius = 8.0;
+    return style;
+}
+
+auto defaultToggleSwitchVisualStyle() -> ComponentVisualStyle {
+    auto style = defaultToggleVisualStyle();
+    style.normal.foreground = Color::black();
+    style.normal.background = {0.85F, 0.85F, 0.85F, 1.0F};
+    style.normal.border = {0.35F, 0.35F, 0.35F, 1.0F};
+    style.hovered = style.normal;
+    style.hovered.background = {0.75F, 0.75F, 0.75F, 1.0F};
+    style.pressed = style.normal;
+    style.pressed.background = {0.65F, 0.65F, 0.65F, 1.0F};
+    style.disabled = style.normal;
+    style.disabled.foreground = {0.55F, 0.55F, 0.55F, 1.0F};
+    style.disabled.background = {0.92F, 0.92F, 0.92F, 1.0F};
+    style.disabled.border = {0.65F, 0.65F, 0.65F, 1.0F};
+    style.selected = style.normal;
+    style.selected_hovered = style.hovered;
+    style.active = style.normal;
+    style.default_state = style.normal;
+    style.border_width = 0.0;
+    style.corner_radius = 7.0;
     return style;
 }
 

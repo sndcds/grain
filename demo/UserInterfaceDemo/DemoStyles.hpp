@@ -28,6 +28,8 @@ struct DemoStyles {
     LayoutViewStyle angle_dial_preview;
     LayoutViewStyle knob_preview;
     LayoutViewStyle gradient_control_preview;
+    LayoutViewStyle level_curve_control_preview;
+    LayoutViewStyle bezier_curve_control_preview;
     LayoutViewStyle progress_preview;
     LayoutViewStyle state_row;
     LayoutViewStyle radio_group;
@@ -41,11 +43,14 @@ struct DemoStyles {
     LayoutComponentStyle preview_label;
     LayoutComponentStyle preview_button;
     LayoutComponentStyle preview_toggle;
+    LayoutComponentStyle preview_toggle_switch;
     LayoutComponentStyle preview_slider_horizontal;
     LayoutComponentStyle preview_slider_vertical;
     LayoutComponentStyle preview_angle_dial;
     LayoutComponentStyle preview_knob;
     LayoutComponentStyle preview_gradient_control;
+    LayoutComponentStyle preview_level_curve_control;
+    LayoutComponentStyle preview_bezier_curve_control;
     LayoutComponentStyle preview_progress;
     LayoutComponentStyle status;
 
