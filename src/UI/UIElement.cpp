@@ -363,6 +363,7 @@ void UIElement::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) cons
     gc.setStrokeColor(style.color);
     gc.setStrokeWidth(style.line_width);
     gc.setStrokeSolid();
+
     const double corner_radius = focusIndicatorCornerRadius(outline_bounds);
     if (std::isfinite(corner_radius) && corner_radius > 0.0) {
         gc.beginPath();

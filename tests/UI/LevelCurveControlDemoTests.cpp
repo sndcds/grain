@@ -53,6 +53,14 @@ TEST_CASE(
     REQUIRE(control_count == 1);
     REQUIRE(control != nullptr);
     REQUIRE(feedback != nullptr);
+    control->layoutPositioning(Rectd{0.0, 0.0, 420.0, 240.0});
+    CHECK(control->style().element.padding.left == Catch::Approx(8.0));
+    CHECK(control->style().element.padding.top == Catch::Approx(8.0));
+    const auto curve_rect = control->curveRect();
+    CHECK(curve_rect.x >= 8.0);
+    CHECK(curve_rect.y >= 8.0);
+    CHECK(curve_rect.right() <= 420.0 - 8.0);
+    CHECK(curve_rect.bottom() <= 240.0 - 8.0);
     REQUIRE(buttons.contains("Linear"));
     REQUIRE(buttons.contains("Smooth"));
     REQUIRE(buttons.contains("Reset"));

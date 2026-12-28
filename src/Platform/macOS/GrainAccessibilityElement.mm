@@ -235,6 +235,8 @@ auto isFiniteRect(NSRect rect) -> bool {
 - (BOOL)performCancelAction;
 - (BOOL)performShowMenuAction;
 - (BOOL)performDismissAction;
+- (BOOL)performUndoAction;
+- (BOOL)performRedoAction;
 - (BOOL)performScrollLeftAction;
 - (BOOL)performScrollRightAction;
 - (BOOL)performScrollUpAction;
@@ -985,6 +987,14 @@ void dispatchWrapperEvent(const std::shared_ptr<WrapperState>& state, std::uint6
     return [self performAction:Grain::AccessibilityAction::Dismiss];
 }
 
+- (BOOL)performUndoAction {
+    return [self performAction:Grain::AccessibilityAction::Undo];
+}
+
+- (BOOL)performRedoAction {
+    return [self performAction:Grain::AccessibilityAction::Redo];
+}
+
 - (BOOL)performScrollLeftAction {
     return [self performAction:Grain::AccessibilityAction::ScrollLeft];
 }
@@ -1034,6 +1044,14 @@ void dispatchWrapperEvent(const std::shared_ptr<WrapperState>& state, std::uint6
         if (Grain::hasAccessibilityAction(info.actions, Grain::AccessibilityAction::Dismiss)) {
             [actions addObject:[self customActionWithName:NSLocalizedString(@"Dismiss", @"")
                                                  selector:@selector(performDismissAction)]];
+        }
+        if (Grain::hasAccessibilityAction(info.actions, Grain::AccessibilityAction::Undo)) {
+            [actions addObject:[self customActionWithName:NSLocalizedString(@"Undo", @"")
+                                                 selector:@selector(performUndoAction)]];
+        }
+        if (Grain::hasAccessibilityAction(info.actions, Grain::AccessibilityAction::Redo)) {
+            [actions addObject:[self customActionWithName:NSLocalizedString(@"Redo", @"")
+                                                 selector:@selector(performRedoAction)]];
         }
         if (Grain::hasAccessibilityAction(info.actions, Grain::AccessibilityAction::ScrollLeft)) {
             [actions addObject:[self customActionWithName:NSLocalizedString(@"Scroll Left", @"")

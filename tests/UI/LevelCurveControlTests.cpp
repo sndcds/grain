@@ -882,7 +882,9 @@ TEST_CASE(
     component_style.visual.normal.background = Color::white();
     component_style.visual.normal.foreground = Color{1.0F, 0.0F, 0.0F, 1.0F};
     component_style.visual.normal.border = Color{0.0F, 0.0F, 1.0F, 1.0F};
+    component_style.visual.normal.border_width = 4.0F;
     component_style.visual.normal.accent = Color{0.0F, 0.8F, 0.0F, 1.0F};
+    component_style.visual.border_width = 0.0;
     component_style.visual.corner_radius = 0.0;
     control.setStyle(component_style);
     LevelCurveControlStyle metrics;
@@ -914,6 +916,35 @@ TEST_CASE(
     CHECK(outside[0] > 240);
     CHECK(outside[1] > 240);
     CHECK(outside[2] > 240);
+}
+
+TEST_CASE(
+    "LevelCurveControl focus indicator matches the Bezier red overlay style",
+    "[LevelCurveControl][Focus][Rendering]"
+) {
+    Image image;
+    REQUIRE(image.create(80, 80, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+
+    LevelCurveControl control;
+    auto component_style = control.style();
+    component_style.visual.normal.background = Color::white();
+    component_style.visual.border_width = 0.0;
+    component_style.visual.corner_radius = 12.0;
+    control.setStyle(component_style);
+    control.layoutPositioning(Rectd{10.0, 10.0, 60.0, 60.0});
+    control.setFocused(true);
+
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 80.0, 80.0});
+    control.draw(*gc, Rectd{10.0, 10.0, 60.0, 60.0});
+    control.drawFocusIndicator(*gc, Rectd{10.0, 10.0, 60.0, 60.0});
+
+    const auto red = image.pixel<std::uint8_t>(40, 10, 0);
+    const auto green = image.pixel<std::uint8_t>(40, 10, 1);
+    CHECK(red > 200);
+    CHECK(green < 200);
 }
 
 TEST_CASE(

@@ -43,6 +43,7 @@ class LevelCurveControl : public Component {
 
     void prepareForDestruction() override;
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const override;
     void layoutSizing() override;
     auto handleEvent(const Event& event) -> bool override;
     void setFocused(bool focused) override;

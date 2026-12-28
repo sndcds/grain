@@ -213,6 +213,34 @@ class MenuTestBezierCurveControl final : public BezierCurveControl {
     std::shared_ptr<PopupLifetime> lifetime_;
 };
 
+class ReentrantRedrawView final : public View {
+  public:
+    std::function<void()> on_redraw;
+
+    void requestRedraw(const Rectd& dirty_rect) override {
+        View::requestRedraw(dirty_rect);
+        if (on_redraw) {
+            auto callback = std::move(on_redraw);
+            on_redraw = nullptr;
+            callback();
+        }
+    }
+};
+
+class CountingRedrawView final : public View {
+  public:
+    int redraw_count = 0;
+    bool throw_on_redraw = false;
+
+    void requestRedraw(const Rectd& dirty_rect) override {
+        ++redraw_count;
+        if (throw_on_redraw) {
+            throw std::runtime_error("redraw");
+        }
+        View::requestRedraw(dirty_rect);
+    }
+};
+
 auto makeMenuWindow(const std::string& tag) -> Window* {
     auto& app = App::instance();
     REQUIRE(app.getWindow(tag) == nullptr);
@@ -241,6 +269,27 @@ void requireColor(const std::array<int, 3>& actual, const std::array<int, 3>& ex
     CHECK(std::abs(actual[1] - expected[1]) < 45);
     CHECK(std::abs(actual[2] - expected[2]) < 45);
 }
+
+void requireColorNear(
+    const Image& image,
+    const Vec2d& point,
+    const std::array<int, 3>& expected
+) {
+    bool found = false;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            const auto actual = rgbPixel(
+                image,
+                point + Vec2d{static_cast<double>(x), static_cast<double>(y)}
+            );
+            found = found
+                || (std::abs(actual[0] - expected[0]) < 45
+                    && std::abs(actual[1] - expected[1]) < 45
+                    && std::abs(actual[2] - expected[2]) < 45);
+        }
+    }
+    CHECK(found);
+}
 #endif
 
 } // namespace
@@ -261,6 +310,9 @@ TEST_CASE(
     CHECK_FALSE(control.interactionActive());
     requireRange(control.range(), -0.2, 1.2, -0.2, 1.2);
 
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
     control.layoutPositioning(Rectd{10.0, 20.0, 140.0, 140.0});
     requirePoint(control.posToView({0.0, 0.0}), {30.0, 140.0});
     requirePoint(control.posToView({1.0, 1.0}), {130.0, 40.0});
@@ -290,6 +342,246 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "BezierCurveControl disabling clears point selection",
+    "[BezierCurveControl][Enabled]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {0.5, 0.5}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    REQUIRE(control.selectAllPoints());
+    CHECK(control.selectedPointsCount() == 3);
+    CHECK(control.selectedPointIndex() >= 0);
+
+    control.setEnabled(false);
+    CHECK_FALSE(control.enabled());
+    CHECK(control.selectedPointsCount() == 0);
+    CHECK(control.selectedPointIndex() == -1);
+
+    control.setEnabled(true);
+    CHECK(control.enabled());
+    CHECK(control.selectedPointsCount() == 0);
+}
+
+TEST_CASE(
+    "BezierCurveControl can fix selected points such as the right endpoint",
+    "[BezierCurveControl][Editing]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {0.5, 0.5}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    REQUIRE(curve->mutPointAtIndex(2) != nullptr);
+    static_cast<void>(curve->mutPointAtIndex(2)->select());
+    REQUIRE(control.setSelectedPointsFixed(true, true));
+    CHECK(curve->pointAtIndex(2)->isXFixed());
+    CHECK(curve->pointAtIndex(2)->isYFixed());
+    CHECK_FALSE(curve->pointAtIndex(0)->isXFixed());
+    REQUIRE(control.setSelectedPointsFixed(false, false));
+    CHECK_FALSE(curve->pointAtIndex(2)->isXFixed());
+    CHECK_FALSE(curve->pointAtIndex(2)->isYFixed());
+}
+
+TEST_CASE(
+    "BezierCurveControl defaults monochrome colors and padded mapping",
+    "[BezierCurveControl][Style]"
+) {
+    BezierCurveControl control;
+    const auto visual = control.style();
+    const Color disabled_gray{0.45F, 0.45F, 0.45F, 1.0F};
+    CHECK(visual.visual.normal.background == Color::white());
+    CHECK(visual.visual.normal.foreground == Color::black());
+    CHECK(visual.visual.normal.border == Color::black());
+    CHECK(visual.visual.disabled.background == Color::white());
+    CHECK(visual.visual.disabled.foreground == disabled_gray);
+    CHECK(visual.visual.disabled.border == disabled_gray);
+    CHECK(control.bezierCurveStyle().draw_padding == Catch::Approx(12.0));
+
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    control.layoutPositioning(Rectd{10.0, 20.0, 140.0, 140.0});
+    CHECK((control.curveRect() == Rectd{22.0, 32.0, 116.0, 116.0}));
+    requirePoint(control.posToView({0.0, 0.0}), {22.0, 148.0});
+    requirePoint(control.posToView({1.0, 1.0}), {138.0, 32.0});
+    requirePoint(control.posToView({0.5, 0.5}), {80.0, 90.0});
+    requirePoint(control.posFromView({22.0, 148.0}), {0.0, 0.0});
+    requirePoint(control.posFromView({138.0, 32.0}), {1.0, 1.0});
+    requirePoint(control.deltaFromView({11.6, -11.6}), {0.1, 0.1});
+
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = -1.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    CHECK(control.bezierCurveStyle().draw_padding == 0.0);
+    metrics.draw_padding = 100.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    CHECK(control.curveRect() == Rectd{});
+}
+
+TEST_CASE(
+    "BezierCurveControl collapsed mapping rejects point and mouse hits",
+    "[BezierCurveControl][Mouse][Style]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}});
+    BezierCurveControl control{curve};
+    SECTION("small bounds") {
+        control.layoutPositioning(Rectd{0.0, 0.0, 20.0, 20.0});
+    }
+    SECTION("excessive padding") {
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        auto metrics = control.bezierCurveStyle();
+        metrics.draw_padding = 100.0;
+        REQUIRE(control.setBezierCurveStyle(metrics));
+    }
+
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    REQUIRE(control.curveRect() == Rectd{});
+    BezierCurveControl::Part part = BezierCurveControl::Part::Point;
+    CHECK(control.pointIndexAtPos({1.0, 1.0}, &part) == -1);
+    CHECK(part == BezierCurveControl::Part::None);
+    CHECK_FALSE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, {1.0, 1.0})));
+    CHECK_FALSE(control.interactionActive());
+    CHECK(control.selectedPointIndex() == -1);
+
+    int viewport_changes = 0;
+    auto viewport_connection = control.viewportChanged.connect([&] { ++viewport_changes; });
+    for (const auto modifiers : {KeyModifiers::Command, KeyModifiers::Super}) {
+        auto wheel = mouseEvent(
+            EventType::MouseWheel,
+            {10.0, 10.0},
+            MouseButton::Left,
+            modifiers
+        );
+        wheel.mouse_wheel_ = {0.0, 1.0};
+        CHECK_FALSE(control.handleEvent(wheel));
+        requireRange(control.range(), 0.0, 1.0, 0.0, 1.0);
+    }
+    CHECK(viewport_changes == 0);
+}
+
+TEST_CASE(
+    "BezierCurveControl padding changes cancel drags without zero delta edits",
+    "[BezierCurveControl][Mouse][Tangent][Style]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(
+        0.0,
+        0.0,
+        -0.25,
+        -0.25,
+        0.25,
+        0.25,
+        BezierCurveControl::PointType::Corner
+    ));
+    static_cast<void>(curve->addLinearPoint(1.0, 1.0));
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    REQUIRE(control.selectAllPoints());
+
+    const Vec2d origin = control.posToView(curve->pointAtIndex(0)->rightPos());
+    requirePoint(origin, {35.0, 105.0});
+    BezierCurveControl::Part part = BezierCurveControl::Part::None;
+    REQUIRE(control.pointIndexAtPos(origin, &part) == 0);
+    REQUIRE(part == BezierCurveControl::Part::Right);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    REQUIRE(control.interactionActive());
+    const auto before = curve->capturePointStates();
+
+    int curve_changes = 0;
+    int accessibility_changes = 0;
+    auto curve_connection = control.curveChanged.connect([&] { ++curve_changes; });
+    auto accessibility_connection
+        = control.accessibilityChanged.connect([&] { ++accessibility_changes; });
+    metrics.draw_padding = 12.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    CHECK_FALSE(control.interactionActive());
+    CHECK_FALSE(control.accessibilityInfo().active);
+    CHECK(accessibility_changes == 1);
+    CHECK(curve->capturePointStates() == before);
+
+    CHECK_FALSE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+    CHECK(curve_changes == 0);
+    CHECK(curve->capturePointStates() == before);
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 0);
+}
+
+TEST_CASE(
+    "BezierCurveControl padding cancellation precedes reentrant redraw",
+    "[BezierCurveControl][Mouse][Style][Accessibility]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    ReentrantRedrawView root;
+    auto& control = root.addChild<BezierCurveControl>(curve);
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    const Vec2d old_origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, old_origin)));
+    REQUIRE(control.interactionActive());
+    const auto before = curve->capturePointStates();
+
+    std::vector<bool> active_states;
+    auto accessibility_connection = control.accessibilityChanged.connect([&] {
+        active_states.push_back(control.accessibilityInfo().active);
+    });
+    Vec2d new_origin{};
+    bool callback_result = false;
+    root.on_redraw = [&] {
+        new_origin = control.pointPosition(0);
+        callback_result
+            = control.handleEvent(mouseEvent(EventType::MouseButtonDown, new_origin));
+    };
+    metrics.draw_padding = 12.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+
+    CHECK(callback_result);
+    CHECK(control.interactionActive());
+    REQUIRE(active_states.size() == 2);
+    CHECK_FALSE(active_states[0]);
+    CHECK(active_states[1]);
+    CHECK(curve->capturePointStates() == before);
+
+    accessibility_connection.disconnect();
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, new_origin)));
+}
+
+TEST_CASE(
+    "BezierCurveControl padding cancellation still attempts redraw after errors",
+    "[BezierCurveControl][Mouse][Style][Errors]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    CountingRedrawView root;
+    auto& control = root.addChild<BezierCurveControl>(curve);
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    REQUIRE(control.interactionActive());
+    const auto before = curve->capturePointStates();
+    root.redraw_count = 0;
+
+    auto accessibility_connection = control.accessibilityChanged.connect([] {
+        throw std::runtime_error("a11y");
+    });
+    SECTION("redraw succeeds") {
+        root.throw_on_redraw = false;
+    }
+    SECTION("redraw also throws") {
+        root.throw_on_redraw = true;
+    }
+
+    metrics.draw_padding = 12.0;
+    CHECK_THROWS_WITH(control.setBezierCurveStyle(metrics), "a11y");
+    CHECK(root.redraw_count == 1);
+    CHECK(control.bezierCurveStyle().draw_padding == 12.0);
+    CHECK_FALSE(control.interactionActive());
+    CHECK_FALSE(control.accessibilityInfo().active);
+    CHECK(curve->capturePointStates() == before);
+}
+
+TEST_CASE(
     "BezierCurveControl style and range changes are sanitized and no-op aware",
     "[BezierCurveControl][Style]"
 ) {
@@ -299,12 +591,14 @@ TEST_CASE(
     metrics.control_line_width = -2.0;
     metrics.point_radius = std::numeric_limits<double>::infinity();
     metrics.keyboard_height = -1.0;
+    metrics.draw_padding = std::numeric_limits<double>::quiet_NaN();
     metrics.grid_visible = false;
     CHECK(control.setBezierCurveStyle(metrics));
     CHECK(control.bezierCurveStyle().curve_width == 0.0);
     CHECK(control.bezierCurveStyle().control_line_width == 0.0);
     CHECK(control.bezierCurveStyle().point_radius == 0.0);
     CHECK(control.bezierCurveStyle().keyboard_height == 0.0);
+    CHECK(control.bezierCurveStyle().draw_padding == 0.0);
     CHECK_FALSE(control.bezierCurveStyle().grid_visible);
     CHECK_FALSE(control.setBezierCurveStyle(metrics));
 
@@ -385,6 +679,9 @@ TEST_CASE(
 ) {
     auto curve = makeLinearCurve({{0.0, 0.0}, {0.5, 0.5}, {1.0, 0.0}});
     BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
     control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
     int curve_changes = 0;
     auto connection = control.curveChanged.connect([&] { ++curve_changes; });
@@ -426,6 +723,50 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "BezierCurveControl anchor dragging preserves automatic point modes",
+    "[BezierCurveControl][Mouse][Types]"
+) {
+    using PointType = BezierCurveControl::PointType;
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Linear));
+    static_cast<void>(curve->addPoint(0.4, 0.4, 0.0, 0.0, 0.0, 0.0, PointType::Left));
+    static_cast<void>(curve->addPoint(0.8, 0.2, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+    static_cast<void>(curve->addPoint(1.2, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Linear));
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    REQUIRE(control.setRange(0.0, 1.2, -1.0, 1.0));
+
+    const Vec2d origin = control.pointPosition(1);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    REQUIRE(control.interactionActive());
+    // Cross the neighboring Right point and then return to the remembered origin.
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{70.0, -20.0})));
+    int left_count = 0;
+    Vec2d left_pos{};
+    for (const auto& point : curve->points()) {
+        if (point.pointType() == PointType::Left) {
+            ++left_count;
+            left_pos = point.pos();
+        }
+    }
+    CHECK(left_count == 1);
+    CHECK(left_pos.x > 0.8);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, origin)));
+    CHECK_FALSE(control.interactionActive());
+
+    REQUIRE(curve->pointCount() == 4);
+    CHECK(curve->pointAtIndex(0)->pointType() == PointType::Linear);
+    CHECK(curve->pointAtIndex(1)->pointType() == PointType::Left);
+    CHECK(curve->pointAtIndex(2)->pointType() == PointType::Right);
+    CHECK(curve->pointAtIndex(3)->pointType() == PointType::Linear);
+    requirePoint(curve->pointAtIndex(1)->pos(), {0.4, 0.4});
+}
+
+TEST_CASE(
     "BezierCurveControl tangent dragging preserves smooth coupling",
     "[BezierCurveControl][Mouse][Tangent]"
 ) {
@@ -437,6 +778,9 @@ TEST_CASE(
         curve->addPoint(1.0, 0.0, -0.2, 0.2, 0.2, -0.2, BezierCurveControl::PointType::Smooth1)
     );
     BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
     control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
 
     const Vec2d anchor = control.pointPosition(0);
@@ -480,6 +824,9 @@ TEST_CASE(
 ) {
     auto curve = makeLinearCurve({{0.0, 0.0}, {0.5, 0.5}, {1.0, 0.0}});
     BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
     control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
     const Vec2d first_origin = control.pointPosition(0);
     CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonDown, first_origin)));
@@ -501,6 +848,9 @@ TEST_CASE(
 
     auto linear = makeLinearCurve({{0.0, 0.0}, {1.0, 0.0}});
     BezierCurveControl split_control{linear};
+    auto split_metrics = split_control.bezierCurveStyle();
+    split_metrics.draw_padding = 0.0;
+    REQUIRE(split_control.setBezierCurveStyle(split_metrics));
     split_control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
     int curve_changes = 0;
     auto curve_connection = split_control.curveChanged.connect([&] { ++curve_changes; });
@@ -609,55 +959,534 @@ TEST_CASE(
 
 #if defined(__APPLE__) && defined(__MACH__)
 TEST_CASE(
-    "BezierCurveControl renders portable colors points and disabled state",
+    "BezierCurveControl renders monochrome point shapes and disabled state",
     "[BezierCurveControl][Rendering]"
 ) {
+    Image image;
+    REQUIRE(image.create(300, 180, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+
+    const std::array<BezierCurveControl::PointType, 6> types{
+        BezierCurveControl::PointType::Linear,
+        BezierCurveControl::PointType::Corner,
+        BezierCurveControl::PointType::Left,
+        BezierCurveControl::PointType::Right,
+        BezierCurveControl::PointType::Smooth1,
+        BezierCurveControl::PointType::Smooth2
+    };
+    auto curve = std::make_shared<BezierValueCurve>();
+    for (std::size_t index = 0; index < types.size(); ++index) {
+        static_cast<void>(curve->addPoint(
+            static_cast<double>(index),
+            0.5,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            types[index]
+        ));
+    }
+    REQUIRE(curve->pointCount() == 6);
+    BezierCurveControl control{curve};
+    control.layoutPositioning(Rectd{0.0, 0.0, 300.0, 180.0});
+    REQUIRE(control.setRange(0.0, 5.0, 0.0, 1.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+    auto metrics = control.bezierCurveStyle();
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    metrics.control_line_width = 0.0;
+    metrics.control_radius = 0.0;
+    metrics.point_radius = 6.0;
+    metrics.selected_point_radius = 6.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+
+    const auto redraw = [&] {
+        gc->setFillColor(Color::white());
+        gc->fillRect(Rectd{0.0, 0.0, 300.0, 180.0});
+        control.draw(*gc, Rectd{0.0, 0.0, 300.0, 180.0});
+    };
+    const std::array<int, 3> black{0, 0, 0};
+    const std::array<int, 3> white{255, 255, 255};
+    const std::array<int, 3> gray{115, 115, 115};
+    std::array<Vec2d, 6> centers;
+    for (std::size_t index = 0; index < centers.size(); ++index) {
+        centers[index] = control.pointPosition(static_cast<std::int32_t>(index));
+    }
+
+    redraw();
+    requireColor(rgbPixel(image, {150.0, 20.0}), white);
+    requireColor(rgbPixel(image, centers[0]), black);
+    requireColor(rgbPixel(image, centers[1]), black);
+    requireColor(rgbPixel(image, centers[2]), black);
+    requireColor(rgbPixel(image, centers[3]), black);
+    requireColor(rgbPixel(image, centers[4]), white);
+    requireColor(rgbPixel(image, centers[5]), black);
+
+    // Filled circle versus diamond, and left versus right triangle.
+    requireColorNear(image, centers[0] + Vec2d{3.6, 3.6}, black);
+    requireColor(rgbPixel(image, centers[1] + Vec2d{3.6, 3.6}), white);
+    requireColorNear(image, centers[2] + Vec2d{-4.8, 0.0}, black);
+    requireColor(rgbPixel(image, centers[2] + Vec2d{4.8, 0.0}), white);
+    requireColorNear(image, centers[3] + Vec2d{4.8, 0.0}, black);
+    requireColor(rgbPixel(image, centers[3] + Vec2d{-4.8, 0.0}), white);
+
+    // Open circle versus ringed circle with a center dot and a white gap.
+    requireColorNear(image, centers[4] + Vec2d{6.0, 0.0}, black);
+    requireColor(rgbPixel(image, centers[5] + Vec2d{3.6, 0.0}), white);
+    requireColorNear(image, centers[5] + Vec2d{6.0, 0.0}, black);
+
+    metrics.curve_width = 2.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    redraw();
+    const Vec2d curve_sample{
+        (centers[0].x + centers[1].x) * 0.5,
+        centers[0].y
+    };
+    requireColor(rgbPixel(image, curve_sample), black);
+
+    control.setEnabled(false);
+    redraw();
+    requireColor(rgbPixel(image, {150.0, 20.0}), white);
+    requireColor(rgbPixel(image, centers[0]), gray);
+    requireColor(rgbPixel(image, centers[4]), white);
+    requireColorNear(image, centers[4] + Vec2d{6.0, 0.0}, gray);
+    requireColor(rgbPixel(image, curve_sample), gray);
+
+    control.setShowKeyboard(true);
+    CHECK_NOTHROW(control.draw(*gc, Rectd{0.0, 0.0, 300.0, 180.0}));
+    BezierCurveControl empty;
+    empty.layoutPositioning(Rectd{0.0, 0.0, 300.0, 180.0});
+    CHECK_NOTHROW(empty.draw(*gc, Rectd{0.0, 0.0, 300.0, 180.0}));
+}
+
+TEST_CASE(
+    "BezierCurveControl rotates Right triangles toward the used curve direction",
+    "[BezierCurveControl][Rendering][Types]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(2.0, -2.0));
+    static_cast<void>(curve->addPoint(
+        2.0, 0.0, 0.0, 0.0, 0.0, 0.0, BezierCurveControl::PointType::Right
+    ));
+    static_cast<void>(curve->addLinearPoint(4.0, 0.0));
+    static_cast<void>(curve->_update());
+
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    metrics.control_line_width = 0.0;
+    metrics.control_radius = 0.0;
+    metrics.point_radius = 8.0;
+    metrics.selected_point_radius = 8.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 4.0, -2.0, 2.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+
+    const auto* point = curve->pointAtIndex(1);
+    REQUIRE(point != nullptr);
+    const Vec2d anchor = control.posToView(point->pos());
+    const Vec2d target = control.posToView(point->usedRightPos());
+    const Vec2d delta = target - anchor;
+    const double length = delta.length();
+    REQUIRE(length > 0.0);
+    const Vec2d direction = delta / length;
+    const Vec2d rotated_inside = anchor + direction * (metrics.point_radius * 0.8);
+    const Vec2d fixed_right = anchor + Vec2d{metrics.point_radius * 0.8, 0.0};
+
     Image image;
     REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
     auto gc = GraphicContext::createGraphicContext(image);
     REQUIRE(gc != nullptr);
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
+    control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
 
+    const std::array<int, 3> black{0, 0, 0};
+    const std::array<int, 3> white{255, 255, 255};
+    requireColorNear(image, rotated_inside, black);
+    requireColor(rgbPixel(image, fixed_right), white);
+}
+
+TEST_CASE(
+    "BezierCurveControl renders a vertical grey decay marker independent of grid",
+    "[BezierCurveControl][Rendering][Types]"
+) {
     auto curve = std::make_shared<BezierValueCurve>();
     static_cast<void>(curve->addLinearPoint(0.0, 0.0));
-    static_cast<void>(
-        curve->addPoint(1.0, 1.0, 0.0, 0.0, 0.0, 0.0, BezierCurveControl::PointType::Corner)
-    );
+    static_cast<void>(curve->addLinearPoint(2.0, 0.0));
+    static_cast<void>(curve->addLinearPoint(4.0, 0.0));
+    curve->setDecayBeginIndex(1);
+
     BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    metrics.control_line_width = 0.0;
+    metrics.control_radius = 0.0;
+    metrics.point_radius = 0.0;
+    metrics.selected_point_radius = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
     control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 4.0, -1.0, 1.0));
     auto visual = control.style();
     visual.visual.border_width = 0.0;
-    visual.visual.normal.background = Color{0.0F, 0.0F, 0.2F, 1.0F};
-    visual.visual.normal.foreground = Color{1.0F, 1.0F, 0.0F, 1.0F};
-    visual.visual.disabled = visual.visual.normal;
-    visual.visual.disabled.foreground = Color{0.4F, 0.4F, 0.4F, 1.0F};
+    control.setStyle(visual);
+
+    Image image;
+    REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+    const auto redraw = [&] {
+        gc->setFillColor(Color::white());
+        gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
+        control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
+    };
+
+    const std::array<int, 3> grey{191, 191, 191};
+    const std::array<int, 3> white{255, 255, 255};
+    const Vec2d marker = control.posToView({2.0, 0.0});
+    redraw();
+    requireColorNear(image, marker, grey);
+    requireColorNear(image, control.posToView({2.0, 1.0}), grey);
+    requireColorNear(image, control.posToView({2.0, -1.0}), grey);
+    requireColor(rgbPixel(image, marker + Vec2d{3.0, 0.0}), white);
+
+    curve->setDecayBeginIndex(-1);
+    redraw();
+    requireColor(rgbPixel(image, marker), white);
+}
+
+TEST_CASE(
+    "BezierCurveControl renders vertical grey lines at fixed-X points",
+    "[BezierCurveControl][Rendering][Types]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(1.0, 0.0));
+    static_cast<void>(curve->addLinearPoint(3.0, 0.0));
+    REQUIRE(curve->mutPointAtIndex(0) != nullptr);
+    static_cast<void>(curve->mutPointAtIndex(0)->setHorizontalFixed(true));
+
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    metrics.control_line_width = 0.0;
+    metrics.control_radius = 0.0;
+    metrics.point_radius = 0.0;
+    metrics.selected_point_radius = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 4.0, -1.0, 1.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+
+    Image image;
+    REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
+    control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
+
+    const std::array<int, 3> grey{191, 191, 191};
+    const std::array<int, 3> white{255, 255, 255};
+    requireColorNear(image, control.posToView({1.0, 0.0}), grey);
+    requireColor(rgbPixel(image, control.posToView({0.0, 0.0})), white);
+    requireColor(rgbPixel(image, control.posToView({4.0, 0.0})), white);
+    requireColor(rgbPixel(image, control.posToView({2.0, 0.0})), white);
+}
+
+TEST_CASE(
+    "BezierCurveControl draws dragged point coordinates",
+    "[BezierCurveControl][Rendering][Mouse]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {4.0, 0.0}});
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    metrics.control_line_width = 0.0;
+    metrics.control_radius = 0.0;
+    metrics.point_radius = 0.0;
+    metrics.selected_point_radius = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 4.0, -1.0, 1.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{8.0, -8.0})));
+    REQUIRE(control.interactionActive());
+
+    Image image;
+    REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
+    control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
+
+    int dark_pixels = 0;
+    const Vec2d label_origin = control.pointPosition(0) + Vec2d{8.0, -8.0};
+    for (int y = -12; y <= 4; ++y) {
+        for (int x = 0; x <= 70; ++x) {
+            const auto pixel = rgbPixel(image, label_origin + Vec2d{static_cast<double>(x), static_cast<double>(y)});
+            if (pixel[0] < 200 && pixel[1] < 200 && pixel[2] < 200) {
+                ++dark_pixels;
+            }
+        }
+    }
+    CHECK(dark_pixels > 0);
+}
+
+TEST_CASE(
+    "BezierCurveControl focus indicator is a translucent red overlay with the component radius",
+    "[BezierCurveControl][Focus][Rendering]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    auto style = control.style();
+    style.visual.normal.background = Color::white();
+    style.visual.border_width = 0.0;
+    style.visual.corner_radius = 12.0;
+    control.setStyle(style);
+    control.layoutPositioning(Rectd{10.0, 10.0, 60.0, 60.0});
+    control.setFocused(true);
+
+    Image image;
+    REQUIRE(image.create(80, 80, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 80.0, 80.0});
+    control.draw(*gc, Rectd{10.0, 10.0, 60.0, 60.0});
+    control.drawFocusIndicator(*gc, Rectd{10.0, 10.0, 60.0, 60.0});
+
+    const auto red = image.pixel<std::uint8_t>(40, 10, 0);
+    const auto green = image.pixel<std::uint8_t>(40, 10, 1);
+    CHECK(red > 200);
+    CHECK(green < 200);
+}
+
+TEST_CASE(
+    "BezierCurveControl collapsed mapping draws no curve artwork",
+    "[BezierCurveControl][Rendering][Style]"
+) {
+    Image image;
+    REQUIRE(image.create(40, 40, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+    auto curve = makeLinearCurve({{0.0, 0.0}});
+    BezierCurveControl control{curve};
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
     control.setStyle(visual);
     auto metrics = control.bezierCurveStyle();
     metrics.grid_visible = false;
     metrics.curve_width = 2.0;
-    metrics.point_radius = 5.0;
-    metrics.selected_point_radius = 5.0;
-    metrics.point_colors[0] = Color{1.0F, 0.0F, 0.0F, 1.0F};
-    metrics.point_colors[1] = Color{0.0F, 1.0F, 0.0F, 1.0F};
+    metrics.point_radius = 6.0;
+    metrics.selected_point_radius = 6.0;
     REQUIRE(control.setBezierCurveStyle(metrics));
 
+    SECTION("small bounds") {
+        control.layoutPositioning(Rectd{0.0, 0.0, 20.0, 20.0});
+    }
+    SECTION("excessive padding") {
+        control.layoutPositioning(Rectd{0.0, 0.0, 40.0, 40.0});
+        metrics.draw_padding = 30.0;
+        REQUIRE(control.setBezierCurveStyle(metrics));
+    }
+
+    REQUIRE(control.curveRect() == Rectd{});
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 40.0, 40.0});
+    control.draw(*gc, control.bounds());
+    requireColor(rgbPixel(image, {1.0, 1.0}), {255, 255, 255});
+    requireColor(rgbPixel(image, {10.0, 10.0}), {255, 255, 255});
+}
+
+TEST_CASE(
+    "BezierCurveControl renders generated Left/Right controls through the same projection",
+    "[BezierCurveControl][Rendering][Types]"
+) {
+    using PointType = BezierCurveControl::PointType;
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Linear));
+    static_cast<void>(curve->addPoint(0.4, 0.4, 0.0, 0.0, 0.0, 0.0, PointType::Left));
+    static_cast<void>(curve->addPoint(0.8, 0.2, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+    static_cast<void>(curve->addPoint(1.2, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Linear));
+
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 1.2, -1.0, 1.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+    static_cast<void>(curve->_update());
+
+    const auto* left_point = curve->pointAtIndex(1);
+    const auto* right_point = curve->pointAtIndex(2);
+    REQUIRE(left_point != nullptr);
+    REQUIRE(right_point != nullptr);
+    const Bezier left_segment = curve->segmentAtIndex(0);
+    const Bezier right_segment = curve->segmentAtIndex(2);
+    requirePoint(left_segment.pos_[2], left_point->usedLeftPos());
+    requirePoint(right_segment.pos_[1], right_point->usedRightPos());
+
+    const Vec2d left_anchor = control.posToView(left_point->pos());
+    const Vec2d left_target = control.posToView(left_point->usedLeftPos());
+    const Vec2d right_anchor = control.posToView(right_point->pos());
+    const Vec2d right_target = control.posToView(right_point->usedRightPos());
+    requirePoint(control.posToView(left_segment.pos_[2]), left_target);
+    requirePoint(control.posToView(right_segment.pos_[1]), right_target);
+
+    Image image;
+    REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
     gc->setFillColor(Color::white());
     gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
     control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
-    requireColor(rgbPixel(image, control.pointPosition(0)), {255, 0, 0});
-    requireColor(rgbPixel(image, control.pointPosition(1)), {0, 255, 0});
-    requireColor(rgbPixel(image, {80.0, 80.0}), {255, 255, 0});
+
+    const std::array<int, 3> white{255, 255, 255};
+    const Vec2d left_mid = (left_anchor + left_target) * 0.5;
+    const Vec2d right_mid = (right_anchor + right_target) * 0.5;
+    const auto clear_and_draw = [&] {
+        gc->setFillColor(Color::white());
+        gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
+        control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
+    };
+
+    // Debug-only red generated control references are commented out.
+    clear_and_draw();
+    requireColorNear(image, left_mid, white);
+    requireColorNear(image, right_mid, white);
+    requireColorNear(image, left_target + Vec2d{metrics.control_radius, 0.0}, white);
+    requireColorNear(image, right_target - Vec2d{metrics.control_radius, 0.0}, white);
 
     control.setEnabled(false);
+    clear_and_draw();
+    requireColorNear(image, left_mid, white);
+    requireColorNear(image, right_mid, white);
+    control.setEnabled(true);
+
+    curve->mutPointAtIndex(1)->setY(std::numeric_limits<double>::quiet_NaN());
+    clear_and_draw();
+    requireColor(rgbPixel(image, left_mid), white);
+    requireColor(rgbPixel(image, {0.0, 0.0}), white);
+    curve->mutPointAtIndex(1)->setY(1.0e308);
+    clear_and_draw();
+    requireColor(rgbPixel(image, left_mid), white);
+    requireColor(rgbPixel(image, {0.0, 0.0}), white);
+    curve->mutPointAtIndex(1)->setY(0.4);
+    clear_and_draw();
+    requireColorNear(image, left_mid, white);
+}
+
+TEST_CASE(
+    "BezierCurveControl projects constant automatic handles to equal lengths under uniform scaling",
+    "[BezierCurveControl][Rendering][Types]"
+) {
+    using PointType = BezierCurveControl::PointType;
+
+    auto viewHandleLength = [](bool vertical) {
+        auto curve = std::make_shared<BezierValueCurve>();
+        if (vertical) {
+            static_cast<void>(curve->addLinearPoint(2.0, -2.0));
+            static_cast<void>(curve->addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+            static_cast<void>(curve->addLinearPoint(4.0, 0.0));
+        } else {
+            static_cast<void>(curve->addLinearPoint(0.0, 0.0));
+            static_cast<void>(curve->addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+            static_cast<void>(curve->addLinearPoint(4.0, 0.0));
+        }
+        static_cast<void>(curve->_update());
+
+        BezierCurveControl control{curve};
+        auto metrics = control.bezierCurveStyle();
+        metrics.draw_padding = 0.0;
+        REQUIRE(control.setBezierCurveStyle(metrics));
+        control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+        REQUIRE(control.setRange(0.0, 4.0, -2.0, 2.0));
+        const auto* point = curve->pointAtIndex(1);
+        REQUIRE(point != nullptr);
+        return (control.posToView(point->usedRightPos()) - control.posToView(point->pos()))
+            .length();
+    };
+
+    const double horizontal = viewHandleLength(false);
+    const double vertical = viewHandleLength(true);
+    CHECK(horizontal == Catch::Approx(40.0).margin(1.0e-9));
+    CHECK(vertical == Catch::Approx(horizontal).margin(1.0e-9));
+}
+
+TEST_CASE(
+    "BezierCurveControl skips invalid explicit controls and curve segments when drawing",
+    "[BezierCurveControl][Rendering][Projection]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(
+        0.2, 0.2, -0.1, 0.0, 0.1, 0.0, BezierCurveControl::PointType::Smooth1
+    ));
+    static_cast<void>(curve->addPoint(
+        0.8, 0.8, -0.1, 0.0, 0.1, 0.0, BezierCurveControl::PointType::Smooth1
+    ));
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    metrics.grid_visible = false;
+    metrics.curve_width = 2.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    auto visual = control.style();
+    visual.visual.border_width = 0.0;
+    control.setStyle(visual);
+    REQUIRE(control.selectAllPoints());
+    curve->mutPointAtIndex(1)->setLeft({std::numeric_limits<double>::quiet_NaN(), 0.0});
+    const Bezier invalid_segment = curve->segmentAtIndex(0);
+    CHECK(std::isnan(invalid_segment.pos_[2].x));
+    CHECK_FALSE(control.tryPosToView(invalid_segment.pos_[2]).has_value());
+
+    Image image;
+    REQUIRE(image.create(160, 160, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
     gc->setFillColor(Color::white());
     gc->fillRect(Rectd{0.0, 0.0, 160.0, 160.0});
     control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0});
-    requireColor(rgbPixel(image, control.pointPosition(0)), {102, 102, 102});
 
-    control.setShowKeyboard(true);
-    CHECK_NOTHROW(control.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0}));
-    BezierCurveControl empty;
-    empty.layoutPositioning(Rectd{0.0, 0.0, 160.0, 160.0});
-    CHECK_NOTHROW(empty.draw(*gc, Rectd{0.0, 0.0, 160.0, 160.0}));
+    const std::array<int, 3> white{255, 255, 255};
+    const auto origin_pixel = rgbPixel(image, {0.0, 0.0});
+    const auto middle_pixel = rgbPixel(image, {80.0, 80.0});
+    const auto point_pixel = rgbPixel(image, control.pointPosition(0));
+    CAPTURE(origin_pixel[0], origin_pixel[1], origin_pixel[2]);
+    CAPTURE(middle_pixel[0], middle_pixel[1], middle_pixel[2]);
+    CAPTURE(point_pixel[0], point_pixel[1], point_pixel[2]);
+    CAPTURE(control.pointPosition(0).x, control.pointPosition(0).y);
+    requireColor(origin_pixel, white);
+    requireColor(middle_pixel, white);
+    requireColorNear(image, control.pointPosition(0) + Vec2d{6.0, 0.0}, {0, 0, 0});
 }
 #endif
 
@@ -675,6 +1504,111 @@ TEST_CASE(
     BezierCurveControl control{curve};
     CHECK(control.fitToView());
     requireRange(control.range(), 90.0, 210.0, 90.0, 210.0);
+}
+
+TEST_CASE(
+    "BezierCurveControl hit testing rejects invalid point projections",
+    "[BezierCurveControl][Mouse][Projection]"
+) {
+    auto curve = makeLinearCurve({{1.0, 1.0}, {2.0, 2.0}});
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+
+    REQUIRE(control.tryPosToView({0.0, 0.0}).has_value());
+    CHECK_FALSE(control.tryPosToView({std::numeric_limits<double>::quiet_NaN(), 0.0}).has_value());
+    CHECK_FALSE(control.tryPosToView({1.0e308, 0.0}).has_value());
+
+    static_cast<void>(curve->mutPointAtIndex(1)->setPointType(BezierCurveControl::PointType::Left));
+    curve->mutPointAtIndex(1)->setX(1.0e308);
+    BezierCurveControl::Part part = BezierCurveControl::Part::None;
+    CHECK(control.pointIndexAtPos({0.0, 0.0}, &part) == -1);
+    CHECK(part == BezierCurveControl::Part::None);
+    const Vec2d invalid_pos = curve->pointAtIndex(1)->pos();
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonDown, {0.0, 0.0})));
+    CHECK(control.selectedPointIndex() == -1);
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseMove, {10.0, 10.0})));
+    requirePoint(curve->pointAtIndex(1)->pos(), invalid_pos);
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, {10.0, 10.0})));
+    CHECK_FALSE(control.interactionActive());
+
+    curve->mutPointAtIndex(1)->setX(2.0);
+    curve->mutPointAtIndex(1)->setY(std::numeric_limits<double>::quiet_NaN());
+    CHECK(control.pointIndexAtPos({0.0, 0.0}, &part) == -1);
+    const Vec2d nan_pos = curve->pointAtIndex(1)->pos();
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonDown, {0.0, 0.0})));
+    CHECK(control.selectedPointIndex() == -1);
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseMove, {10.0, 10.0})));
+    CHECK(curve->pointAtIndex(1)->pos().x == 2.0);
+    CHECK(std::isnan(curve->pointAtIndex(1)->pos().y));
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, {10.0, 10.0})));
+    CHECK_FALSE(control.interactionActive());
+}
+
+TEST_CASE(
+    "BezierCurveControl segment split skips invalid view projections",
+    "[BezierCurveControl][Mouse][Split][Projection]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    curve->mutPointAtIndex(1)->setY(1.0e308);
+
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonDown, {0.0, 0.0})));
+    CHECK(curve->pointCount() == 2);
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, {0.0, 0.0})));
+    CHECK(curve->pointCount() == 2);
+}
+
+TEST_CASE(
+    "BezierCurveControl tangent drag does not use an invalid opposite handle length",
+    "[BezierCurveControl][Mouse][Tangent][Projection]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(
+        0.0,
+        0.0,
+        -0.2,
+        0.0,
+        0.2,
+        0.2,
+        BezierCurveControl::PointType::Smooth1
+    ));
+    static_cast<void>(curve->addPoint(
+        1.0,
+        1.0,
+        -0.2,
+        0.0,
+        0.2,
+        0.0,
+        BezierCurveControl::PointType::Smooth1
+    ));
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    REQUIRE(control.selectAllPoints());
+    auto* point = curve->mutPointAtIndex(0);
+    REQUIRE(point != nullptr);
+    point->setLeft({std::numeric_limits<double>::quiet_NaN(), 0.0});
+    const Vec2d right_origin = control.posToView(point->pos() + point->right());
+    BezierCurveControl::Part part = BezierCurveControl::Part::None;
+    REQUIRE(control.pointIndexAtPos(right_origin, &part) == 0);
+    REQUIRE(part == BezierCurveControl::Part::Right);
+
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, right_origin)));
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, right_origin + Vec2d{10.0, -10.0})));
+    CHECK(std::isnan(point->left().x));
+    CHECK(point->right() != Vec2d{0.2, 0.2});
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonUp, right_origin)));
+    CHECK_FALSE(control.interactionActive());
 }
 
 TEST_CASE(
@@ -1437,6 +2371,70 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "BezierCurveControl automatic point click splitting preserves geometry and history",
+    "[BezierCurveControl][Mouse][Split][Undo]"
+) {
+    using PointType = BezierCurveControl::PointType;
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addPoint(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+    static_cast<void>(curve->addPoint(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Left));
+    BezierCurveControl control{curve};
+    auto metrics = control.bezierCurveStyle();
+    metrics.draw_padding = 0.0;
+    REQUIRE(control.setBezierCurveStyle(metrics));
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    REQUIRE(control.setRange(0.0, 1.0, -1.0, 1.0));
+
+    const Bezier original = curve->segmentAtIndex(0);
+    const Vec2d view_click = control.posToView(original.posOnCurve(0.5));
+    REQUIRE(control.curveRect().contains(view_click));
+    const Bezier view_original{
+        control.posToView(original.pos_[0]),
+        control.posToView(original.pos_[1]),
+        control.posToView(original.pos_[2]),
+        control.posToView(original.pos_[3])
+    };
+    const double hit_t = view_original.hit(view_click, metrics.curve_hit_radius);
+    REQUIRE(std::isfinite(hit_t));
+    REQUIRE(hit_t > 0.0);
+    REQUIRE(hit_t < 1.0);
+    const float split_t = static_cast<float>(hit_t);
+    Bezier expected_left;
+    Bezier expected_right;
+    static_cast<void>(original.split(static_cast<double>(split_t), expected_left, expected_right));
+    BezierCurveControl::Part part = BezierCurveControl::Part::None;
+    REQUIRE(control.pointIndexAtPos(view_click, &part) == -1);
+    const auto original_states = curve->capturePointStates();
+
+    int curve_changes = 0;
+    auto connection = control.curveChanged.connect([&] { ++curve_changes; });
+    CHECK(control.handleEvent(mouseEvent(EventType::MouseButtonDown, view_click)));
+    REQUIRE(curve->pointCount() == 3);
+    CHECK(curve_changes == 1);
+    CHECK_FALSE(control.interactionActive());
+    CHECK(curve->pointAtIndex(0)->pointType() == PointType::Smooth1);
+    CHECK(curve->pointAtIndex(2)->pointType() == PointType::Smooth1);
+    const auto split_states = curve->capturePointStates();
+    constexpr std::array<double, 7> kSamples{0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0};
+    for (const double t : kSamples) {
+        requirePoint(curve->segmentAtIndex(0).posOnCurve(t), expected_left.posOnCurve(t));
+        requirePoint(curve->segmentAtIndex(1).posOnCurve(t), expected_right.posOnCurve(t));
+    }
+
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == original_states);
+    for (const double t : kSamples) {
+        requirePoint(curve->segmentAtIndex(0).posOnCurve(t), original.posOnCurve(t));
+    }
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == split_states);
+    for (const double t : kSamples) {
+        requirePoint(curve->segmentAtIndex(0).posOnCurve(t), expected_left.posOnCurve(t));
+        requirePoint(curve->segmentAtIndex(1).posOnCurve(t), expected_right.posOnCurve(t));
+    }
+}
+
+TEST_CASE(
     "BezierCurveControl tangent hit targets follow visible control metrics",
     "[BezierCurveControl][Mouse][Style]"
 ) {
@@ -1463,4 +2461,918 @@ TEST_CASE(
     REQUIRE(control.setBezierCurveStyle(metrics));
     CHECK(control.pointIndexAtPos(tangent, &part) == -1);
     CHECK(part == BezierCurveControl::Part::None);
+}
+
+TEST_CASE(
+    "BezierCurveControl history holds five undo and redo steps with branching",
+    "[BezierCurveControl][Undo]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    using Snapshot = std::vector<BezierValueCurve::PointState>;
+    std::vector<Snapshot> states{curve->capturePointStates()};
+
+    CHECK_FALSE(control.canUndo());
+    CHECK_FALSE(control.canRedo());
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.redo());
+
+    for (int edit = 1; edit <= 6; ++edit) {
+        REQUIRE(control.flipVertical());
+        states.push_back(curve->capturePointStates());
+        CHECK(control.undoSteps() == static_cast<std::size_t>(std::min(edit, 5)));
+        CHECK(control.redoSteps() == 0);
+    }
+
+    for (int expected = 5; expected >= 1; --expected) {
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == states[static_cast<std::size_t>(expected)]);
+        CHECK(control.undoSteps() == static_cast<std::size_t>(expected - 1));
+        CHECK(control.redoSteps() == static_cast<std::size_t>(6 - expected));
+    }
+    CHECK_FALSE(control.canUndo());
+    CHECK(control.redoSteps() == 5);
+    CHECK_FALSE(control.undo());
+
+    for (int expected = 2; expected <= 6; ++expected) {
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == states[static_cast<std::size_t>(expected)]);
+    }
+    CHECK(control.undoSteps() == 5);
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.redo());
+
+    REQUIRE(control.undo());
+    REQUIRE(control.undo());
+    const auto before_branch = curve->capturePointStates();
+    REQUIRE(control.redoSteps() == 2);
+    REQUIRE(control.flipVertical());
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.canRedo());
+    CHECK(control.undoSteps() == 4);
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == before_branch);
+
+    control.clearHistory();
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 0);
+    CHECK(curve->capturePointStates() == before_branch);
+    control.clearHistory();
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.redo());
+}
+
+TEST_CASE(
+    "BezierCurveControl undo restores edits without consuming selection or viewport changes",
+    "[BezierCurveControl][Undo][Selection]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    REQUIRE(control.setRange(0.0, 1.0, 0.0, 1.0));
+    REQUIRE(control.selectAllPoints());
+    CHECK(control.undoSteps() == 0);
+    const auto range = control.range();
+
+    REQUIRE(control.splitSegment(0, 0.5));
+    REQUIRE(curve->pointCount() == 3);
+    CHECK(control.undoSteps() == 1);
+    const auto split_state = curve->capturePointStates();
+
+    REQUIRE(control.undo());
+    CHECK(curve->pointCount() == 2);
+    CHECK(control.selectedPointsCount() == 2);
+    CHECK(control.range() == range);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == split_state);
+    CHECK(control.range() == range);
+
+    REQUIRE(control.removeSelectedPoints() == 3);
+    CHECK(curve->pointCount() == 0);
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == split_state);
+
+    REQUIRE(control.undo());
+    REQUIRE(control.redoSteps() == 2);
+    static_cast<void>(curve->mutPointAtIndex(0)->deselect());
+    control.refresh();
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 2);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == split_state);
+}
+
+TEST_CASE(
+    "BezierCurveControl coalesces each point drag into one undo step",
+    "[BezierCurveControl][Undo][Mouse]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    const auto drag_begin = curve->capturePointStates();
+    const Vec2d first_move = origin + Vec2d{10.0, 5.0};
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, first_move)));
+    CHECK(control.undoSteps() == 1);
+    const auto first_move_state = curve->capturePointStates();
+    const Vec2d final_move = origin + Vec2d{20.0, 10.0};
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, final_move)));
+    CHECK(control.undoSteps() == 1);
+    const auto final_move_state = curve->capturePointStates();
+    CHECK(final_move_state != first_move_state);
+
+    CHECK_FALSE(control.redo());
+    CHECK(control.interactionActive());
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, final_move)));
+    CHECK_FALSE(control.interactionActive());
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == drag_begin);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == final_move_state);
+}
+
+TEST_CASE(
+    "BezierCurveControl refresh captures direct edits silently and model replacement clears "
+    "history",
+    "[BezierCurveControl][Undo][Refresh]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    int curve_notifications = 0;
+    auto connection = control.curveChanged.connect([&] { ++curve_notifications; });
+    const auto initial_state = curve->capturePointStates();
+
+    curve->mutPointAtIndex(0)->setX(0.25);
+    control.refresh();
+    CHECK(curve_notifications == 0);
+    REQUIRE(control.undoSteps() == 1);
+    const auto edited_state = curve->capturePointStates();
+
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == initial_state);
+    CHECK(curve_notifications == 1);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == edited_state);
+    CHECK(curve_notifications == 2);
+
+    REQUIRE(control.undo());
+    REQUIRE(control.redoSteps() == 1);
+    static_cast<void>(curve->mutPointAtIndex(1)->select());
+    control.refresh();
+    CHECK(curve_notifications == 3);
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 1);
+
+    auto replacement = makeLinearCurve({{0.0, 2.0}, {1.0, 3.0}});
+    REQUIRE(control.setBezierValueCurve(replacement));
+    CHECK(control.bezierValueCurve() == replacement);
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.redo());
+}
+
+TEST_CASE(
+    "BezierCurveControl undo shortcuts accessibility and notification guards",
+    "[BezierCurveControl][Undo][Keyboard][Accessibility]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    const auto initial_state = curve->capturePointStates();
+    REQUIRE(control.flipVertical());
+    const auto edited_state = curve->capturePointStates();
+
+    CHECK(control.handleEvent(keyEvent(KeyCode::Z, KeyModifiers::Control)));
+    CHECK(curve->capturePointStates() == initial_state);
+    CHECK(control.handleEvent(keyEvent(KeyCode::Z, KeyModifiers::Command | KeyModifiers::Shift)));
+    CHECK(curve->capturePointStates() == edited_state);
+    CHECK(control.handleEvent(keyEvent(KeyCode::Z, KeyModifiers::Control)));
+    CHECK(control.handleEvent(keyEvent(KeyCode::Y, KeyModifiers::Control)));
+    CHECK(curve->capturePointStates() == edited_state);
+    CHECK(control.handleEvent(keyEvent(KeyCode::Z, KeyModifiers::Command)));
+    CHECK(curve->capturePointStates() == initial_state);
+
+    auto info = control.accessibilityInfo();
+    CHECK_FALSE(hasAccessibilityAction(info.actions, AccessibilityAction::Undo));
+    CHECK(hasAccessibilityAction(info.actions, AccessibilityAction::Redo));
+    CHECK(info.value->find("Undo 0/5") != std::string::npos);
+    CHECK(info.value->find("Redo 1/5") != std::string::npos);
+    CHECK(control.performAccessibilityAction(AccessibilityAction::Redo));
+    CHECK(curve->capturePointStates() == edited_state);
+    info = control.accessibilityInfo();
+    CHECK(hasAccessibilityAction(info.actions, AccessibilityAction::Undo));
+    CHECK(control.performAccessibilityAction(AccessibilityAction::Undo));
+    CHECK(curve->capturePointStates() == initial_state);
+
+    REQUIRE(control.redo());
+    control.setEnabled(false);
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.performAccessibilityAction(AccessibilityAction::Undo));
+    control.setEnabled(true);
+
+    int phase = 0;
+    auto guarded_connection = control.curveChanged.connect([&] {
+        if (phase == 1) {
+            CHECK_FALSE(control.redo());
+        } else if (phase == 2) {
+            CHECK_FALSE(control.undo());
+        }
+    });
+    phase = 1;
+    REQUIRE(control.undo());
+    phase = 2;
+    REQUIRE(control.redo());
+    phase = 0;
+    guarded_connection.disconnect();
+}
+
+TEST_CASE(
+    "BezierCurveControl nested edit during undo starts a new history branch",
+    "[BezierCurveControl][Undo][Notifications]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    REQUIRE(control.flipVertical());
+    REQUIRE(control.undo());
+    const auto initial_state = curve->capturePointStates();
+    REQUIRE(control.redo());
+
+    bool nested = false;
+    auto connection = control.curveChanged.connect([&] {
+        if (nested) {
+            nested = false;
+            REQUIRE(control.flipVertical());
+        }
+    });
+    nested = true;
+    REQUIRE(control.undo());
+    connection.disconnect();
+
+    CHECK(nested == false);
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.canRedo());
+    CHECK(curve->capturePointStates() != initial_state);
+}
+
+TEST_CASE(
+    "BezierCurveControl undo restores smooth handles and coalesces tangent drags",
+    "[BezierCurveControl][Undo][Tangent]"
+) {
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(0.0, 0.0));
+    static_cast<void>(curve->addPoint(
+        100.0,
+        100.0,
+        -30.0,
+        20.0,
+        30.0,
+        -20.0,
+        BezierValueCurvePoint::PointType::Smooth2
+    ));
+    static_cast<void>(curve->addLinearPoint(200.0, 0.0));
+    BezierCurveControl control{curve};
+    control.layoutPositioning(Rectd{0.0, 0.0, 200.0, 200.0});
+    REQUIRE(control.setRange(0.0, 200.0, 0.0, 200.0));
+    REQUIRE(control.selectAllPoints());
+    const auto before_type_edit = curve->capturePointStates();
+
+    REQUIRE(control.setPointTypeOfSelectedPoints(BezierCurveControl::PointType::Smooth1));
+    const auto after_type_edit = curve->capturePointStates();
+    CHECK(after_type_edit != before_type_edit);
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == before_type_edit);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == after_type_edit);
+
+    BezierCurveControl::Part part = BezierCurveControl::Part::None;
+    const Vec2d tangent = control.posToView(curve->pointAtIndex(1)->rightPos());
+    REQUIRE(control.pointIndexAtPos(tangent, &part) == 1);
+    REQUIRE(part == BezierCurveControl::Part::Right);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, tangent)));
+    const auto drag_begin = curve->capturePointStates();
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, tangent + Vec2d{5.0, 5.0})));
+    CHECK(control.undoSteps() == 2);
+    const Vec2d final_move = tangent + Vec2d{10.0, 10.0};
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, final_move)));
+    CHECK(control.undoSteps() == 2);
+    const auto drag_end = curve->capturePointStates();
+    CHECK(drag_end != drag_begin);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, final_move)));
+
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == drag_begin);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == drag_end);
+}
+
+TEST_CASE(
+    "BezierCurveControl selection commits cannot absorb pending direct geometry edits",
+    "[BezierCurveControl][Undo][Refresh]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    const auto initial_state = curve->capturePointStates();
+    REQUIRE(control.flipVertical());
+    REQUIRE(control.undo());
+    REQUIRE(control.redoSteps() == 1);
+
+    curve->mutPointAtIndex(0)->setX(0.25);
+    REQUIRE(control.selectAllPoints());
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    const auto direct_edit_state = curve->capturePointStates();
+    control.refresh();
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == initial_state);
+    REQUIRE(control.redo());
+    CHECK(curve->capturePointStates() == direct_edit_state);
+}
+
+TEST_CASE(
+    "BezierCurveControl exact drag round trips restore the pre-drag timeline",
+    "[BezierCurveControl][Undo][Mouse]"
+) {
+    SECTION("redo survives an away and back drag") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        REQUIRE(control.flipVertical());
+        REQUIRE(control.undo());
+        REQUIRE(control.redoSteps() == 1);
+
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto drag_begin = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        CHECK(control.redoSteps() == 0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, origin)));
+
+        CHECK(curve->capturePointStates() == drag_begin);
+        CHECK(control.undoSteps() == 0);
+        CHECK(control.redoSteps() == 1);
+        REQUIRE(control.redo());
+    }
+
+    SECTION("an evicted entry is restored after an exact round trip") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const auto initial_state = curve->capturePointStates();
+        for (int edit = 0; edit < 5; ++edit) {
+            REQUIRE(control.flipVertical());
+        }
+        REQUIRE(control.undoSteps() == 5);
+
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, origin)));
+
+        CHECK(control.undoSteps() == 5);
+        CHECK(control.redoSteps() == 0);
+        for (int undo = 0; undo < 5; ++undo) {
+            REQUIRE(control.undo());
+        }
+        CHECK(curve->capturePointStates() == initial_state);
+    }
+
+    SECTION("away back away keeps one real edit and clears redo") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        REQUIRE(control.flipVertical());
+        REQUIRE(control.undo());
+        REQUIRE(control.redoSteps() == 1);
+
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto drag_begin = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+        const Vec2d final_move = origin + Vec2d{25.0, 15.0};
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, final_move)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, final_move)));
+        const auto drag_end = curve->capturePointStates();
+
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_begin);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_end);
+    }
+}
+
+TEST_CASE(
+    "BezierCurveControl drag finalization preserves separate subsequent edits",
+    "[BezierCurveControl][Undo][Mouse]"
+) {
+    SECTION("flip during a drag") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        const auto drag_state = curve->capturePointStates();
+        REQUIRE(control.undoSteps() == 1);
+
+        REQUIRE(control.flipVertical());
+        const auto flip_state = curve->capturePointStates();
+        CHECK(flip_state != drag_state);
+        CHECK(control.undoSteps() == 2);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == flip_state);
+    }
+
+    SECTION("split during a drag") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        const auto drag_state = curve->capturePointStates();
+        REQUIRE(control.undoSteps() == 1);
+
+        REQUIRE(control.splitSegment(0, 0.5));
+        const auto split_state = curve->capturePointStates();
+        CHECK(split_state != drag_state);
+        CHECK(control.undoSteps() == 2);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == split_state);
+    }
+
+    SECTION("point type edit during a drag") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        const auto drag_state = curve->capturePointStates();
+        REQUIRE(control.undoSteps() == 1);
+
+        REQUIRE(control.setPointTypeOfSelectedPoints(BezierCurveControl::PointType::Smooth1));
+        const auto type_state = curve->capturePointStates();
+        CHECK(type_state != drag_state);
+        CHECK(control.undoSteps() == 2);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == type_state);
+    }
+
+    SECTION("removal during a drag") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {0.5, 0.5}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const Vec2d origin = control.pointPosition(1);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        const auto drag_state = curve->capturePointStates();
+        REQUIRE(control.undoSteps() == 1);
+
+        REQUIRE(control.removeSelectedPoints() == 1);
+        const auto removal_state = curve->capturePointStates();
+        CHECK(removal_state != drag_state);
+        CHECK(control.undoSteps() == 2);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == removal_state);
+    }
+
+    SECTION("direct edit before mouse up and refresh") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const Vec2d origin = control.pointPosition(0);
+        const Vec2d drag_end = origin + Vec2d{15.0, 10.0};
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, drag_end)));
+        const auto drag_state = curve->capturePointStates();
+        REQUIRE(control.undoSteps() == 1);
+
+        curve->mutPointAtIndex(1)->setY(0.75);
+        const auto direct_edit_state = curve->capturePointStates();
+        REQUIRE(direct_edit_state != drag_state);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, drag_end)));
+        control.refresh();
+        CHECK(control.undoSteps() == 2);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_state);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == direct_edit_state);
+    }
+}
+
+TEST_CASE(
+    "BezierCurveControl history commands preflight exact drag round trips",
+    "[BezierCurveControl][Undo][Mouse][Accessibility]"
+) {
+    SECTION("rejected undo preserves the active drag and temporary timeline") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        REQUIRE(control.flipVertical());
+        REQUIRE(control.undo());
+        REQUIRE(control.redoSteps() == 1);
+
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        const auto drag_begin = curve->capturePointStates();
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+        REQUIRE(control.interactionActive());
+        REQUIRE(control.undoSteps() == 1);
+        REQUIRE(control.redoSteps() == 0);
+        const auto before_info = control.accessibilityInfo();
+        REQUIRE(before_info.active);
+        REQUIRE(before_info.value != nullptr);
+
+        int notifications = 0;
+        auto accessibility_connection
+            = control.accessibilityChanged.connect([&] { ++notifications; });
+        CHECK_FALSE(control.undo());
+        CHECK(notifications == 0);
+        CHECK(control.interactionActive());
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+        CHECK(curve->capturePointStates() == drag_begin);
+        const auto after_info = control.accessibilityInfo();
+        REQUIRE(after_info.value != nullptr);
+        CHECK(after_info.active);
+        CHECK(*after_info.value == *before_info.value);
+
+        const Vec2d final_move = origin + Vec2d{25.0, 15.0};
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, final_move)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonUp, final_move)));
+        CHECK_FALSE(control.interactionActive());
+        const auto drag_end = curve->capturePointStates();
+        CHECK(drag_end != drag_begin);
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == drag_begin);
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == drag_end);
+    }
+
+    SECTION("redo uses availability restored by an exact round trip") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        BezierCurveControl control{curve};
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        REQUIRE(control.flipVertical());
+        const auto edited_state = curve->capturePointStates();
+        REQUIRE(control.undo());
+        REQUIRE(control.redoSteps() == 1);
+
+        const Vec2d origin = control.pointPosition(0);
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+        REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin)));
+        REQUIRE(control.interactionActive());
+        REQUIRE(control.redoSteps() == 0);
+
+        REQUIRE(control.redo());
+        CHECK_FALSE(control.interactionActive());
+        CHECK(curve->capturePointStates() == edited_state);
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+    }
+}
+
+TEST_CASE(
+    "BezierCurveControl undo revalidates reentrant redraw model replacement",
+    "[BezierCurveControl][Undo][Mouse][Errors]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    auto replacement = makeLinearCurve({{0.25, 0.25}, {0.75, 0.75}});
+    const auto replacement_state = replacement->capturePointStates();
+    ReentrantRedrawView root;
+    auto& control = root.addChild<BezierCurveControl>(curve);
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    REQUIRE(control.flipVertical());
+    REQUIRE(control.flipVertical());
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+    REQUIRE(control.undoSteps() == 3);
+
+    int replacement_calls = 0;
+    bool replacement_result = false;
+    root.on_redraw = [&] {
+        ++replacement_calls;
+        replacement_result = control.setBezierValueCurve(replacement);
+    };
+    CHECK_FALSE(control.undo());
+    CHECK(replacement_calls == 1);
+    CHECK(replacement_result);
+    CHECK(control.bezierValueCurve() == replacement);
+    CHECK(replacement->capturePointStates() == replacement_state);
+    CHECK_FALSE(control.interactionActive());
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 0);
+    CHECK_FALSE(control.canUndo());
+    CHECK_FALSE(control.canRedo());
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.redo());
+
+    REQUIRE(control.flipVertical());
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+}
+
+TEST_CASE(
+    "BezierCurveControl undo rechecks enabled after reentrant redraw",
+    "[BezierCurveControl][Undo][Mouse][Errors]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    ReentrantRedrawView root;
+    auto& control = root.addChild<BezierCurveControl>(curve);
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    const auto drag_begin = curve->capturePointStates();
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+    const auto dragged_state = curve->capturePointStates();
+    REQUIRE(control.undoSteps() == 1);
+
+    int curve_notifications = 0;
+    int accessibility_notifications = 0;
+    auto curve_connection = control.curveChanged.connect([&] { ++curve_notifications; });
+    auto accessibility_connection
+        = control.accessibilityChanged.connect([&] { ++accessibility_notifications; });
+    root.on_redraw = [&] {
+        control.setEnabled(false);
+        curve_notifications = 0;
+        accessibility_notifications = 0;
+    };
+    CHECK_FALSE(control.undo());
+    CHECK_FALSE(control.enabled());
+    CHECK_FALSE(control.interactionActive());
+    CHECK(control.selectedPointsCount() == 0);
+    auto expected_dragged_state = dragged_state;
+    for (auto& state : expected_dragged_state) {
+        state.status = static_cast<BezierValueCurvePoint::Status>(
+            state.status & ~BezierValueCurvePoint::Status::Selected
+        );
+    }
+    CHECK(curve->capturePointStates() == expected_dragged_state);
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    CHECK(curve_notifications == 0);
+    CHECK(accessibility_notifications == 0);
+
+    control.setEnabled(true);
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == drag_begin);
+}
+
+TEST_CASE(
+    "BezierCurveControl throwing redraw during undo reports interaction cancellation",
+    "[BezierCurveControl][Undo][Mouse][Keyboard][Errors]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    ReentrantRedrawView root;
+    auto& control = root.addChild<BezierCurveControl>(curve);
+    control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+    const Vec2d origin = control.pointPosition(0);
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseButtonDown, origin)));
+    const auto drag_begin = curve->capturePointStates();
+    REQUIRE(control.handleEvent(mouseEvent(EventType::MouseMove, origin + Vec2d{15.0, 10.0})));
+    const auto dragged_state = curve->capturePointStates();
+    REQUIRE(control.undoSteps() == 1);
+
+    std::vector<bool> active_states;
+    auto accessibility_connection = control.accessibilityChanged.connect([&] {
+        active_states.push_back(control.accessibilityInfo().active);
+    });
+    root.on_redraw = [] { throw std::runtime_error("redraw"); };
+    SECTION("direct undo") {
+        CHECK_THROWS_WITH(control.undo(), "redraw");
+    }
+    SECTION("keyboard undo") {
+        CHECK_THROWS_WITH(
+            control.handleEvent(keyEvent(KeyCode::Z, KeyModifiers::Control)),
+            "redraw"
+        );
+    }
+
+    CHECK_FALSE(control.interactionActive());
+    CHECK_FALSE(control.accessibilityInfo().active);
+    REQUIRE(active_states.size() == 1);
+    CHECK_FALSE(active_states.back());
+    CHECK(curve->capturePointStates() == dragged_state);
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == drag_begin);
+}
+
+TEST_CASE(
+    "BezierCurveControl throwing commit redraw reports applied history changes",
+    "[BezierCurveControl][Undo][Errors]"
+) {
+    SECTION("undo") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        ReentrantRedrawView root;
+        auto& control = root.addChild<BezierCurveControl>(curve);
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.flipVertical());
+        const auto edited_state = curve->capturePointStates();
+
+        int curve_notifications = 0;
+        int accessibility_notifications = 0;
+        auto curve_connection = control.curveChanged.connect([&] { ++curve_notifications; });
+        auto accessibility_connection
+            = control.accessibilityChanged.connect([&] { ++accessibility_notifications; });
+        root.on_redraw = [] { throw std::runtime_error("redraw"); };
+        CHECK_THROWS_WITH(control.undo(), "redraw");
+        CHECK(curve->capturePointStates() == initial_state);
+        CHECK(control.undoSteps() == 0);
+        CHECK(control.redoSteps() == 1);
+        CHECK(curve_notifications == 1);
+        CHECK(accessibility_notifications == 1);
+
+        REQUIRE(control.redo());
+        CHECK(curve->capturePointStates() == edited_state);
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+    }
+
+    SECTION("redo") {
+        auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+        ReentrantRedrawView root;
+        auto& control = root.addChild<BezierCurveControl>(curve);
+        control.layoutPositioning(Rectd{0.0, 0.0, 140.0, 140.0});
+        const auto initial_state = curve->capturePointStates();
+        REQUIRE(control.flipVertical());
+        const auto edited_state = curve->capturePointStates();
+        REQUIRE(control.undo());
+
+        int curve_notifications = 0;
+        int accessibility_notifications = 0;
+        auto curve_connection = control.curveChanged.connect([&] { ++curve_notifications; });
+        auto accessibility_connection
+            = control.accessibilityChanged.connect([&] { ++accessibility_notifications; });
+        root.on_redraw = [] { throw std::runtime_error("redraw"); };
+        CHECK_THROWS_WITH(control.redo(), "redraw");
+        CHECK(curve->capturePointStates() == edited_state);
+        CHECK(control.undoSteps() == 1);
+        CHECK(control.redoSteps() == 0);
+        CHECK(curve_notifications == 1);
+        CHECK(accessibility_notifications == 1);
+
+        REQUIRE(control.undo());
+        CHECK(curve->capturePointStates() == initial_state);
+        CHECK(control.undoSteps() == 0);
+        CHECK(control.redoSteps() == 1);
+    }
+}
+
+TEST_CASE(
+    "BezierCurveControl repeated refresh treats matching NaN snapshots as unchanged",
+    "[BezierCurveControl][Undo][Refresh]"
+) {
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    curve->mutPointAtIndex(0)->setY(std::numeric_limits<double>::quiet_NaN());
+    control.refresh();
+    REQUIRE(control.undoSteps() == 1);
+    REQUIRE(std::isnan(curve->pointAtIndex(0)->pos().y));
+
+    control.refresh();
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    REQUIRE(control.undo());
+    CHECK(control.redoSteps() == 1);
+    control.refresh();
+    CHECK(control.undoSteps() == 0);
+    CHECK(control.redoSteps() == 1);
+
+    REQUIRE(control.redo());
+    REQUIRE(std::isnan(curve->pointAtIndex(0)->pos().y));
+    control.refresh();
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    curve->mutPointAtIndex(0)->setY(2.0);
+    control.refresh();
+    CHECK(control.undoSteps() == 2);
+}
+
+TEST_CASE(
+    "BezierCurveControl nested edits preserve FIFO notification state ordering",
+    "[BezierCurveControl][Undo][Notifications]"
+) {
+    using Snapshot = std::vector<BezierValueCurve::PointState>;
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    const auto initial_state = curve->capturePointStates();
+    REQUIRE(control.flipVertical());
+    const auto edited_state = curve->capturePointStates();
+
+    std::vector<Snapshot> observed;
+    bool nest_edit = false;
+    auto first_connection = control.curveChanged.connect([&] {
+        if (nest_edit) {
+            nest_edit = false;
+            REQUIRE(control.flipVertical());
+        }
+    });
+    auto second_connection
+        = control.curveChanged.connect([&] { observed.push_back(curve->capturePointStates()); });
+
+    nest_edit = true;
+    REQUIRE(control.undo());
+    REQUIRE(observed.size() == 2);
+    CHECK(observed[0] == initial_state);
+    CHECK(observed[1] == edited_state);
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+
+    observed.clear();
+    nest_edit = true;
+    REQUIRE(control.flipVertical());
+    REQUIRE(observed.size() == 2);
+    CHECK(observed[0] == initial_state);
+    CHECK(observed[1] == edited_state);
+}
+
+TEST_CASE(
+    "BezierCurveControl deferred edits drain after errors without poisoning history",
+    "[BezierCurveControl][Undo][Notifications][Errors]"
+) {
+    using Snapshot = std::vector<BezierValueCurve::PointState>;
+    auto curve = makeLinearCurve({{0.0, 0.0}, {1.0, 1.0}});
+    BezierCurveControl control{curve};
+    const auto initial_state = curve->capturePointStates();
+    REQUIRE(control.flipVertical());
+    const auto edited_state = curve->capturePointStates();
+
+    std::vector<Snapshot> observed;
+    bool nest_edit = true;
+    auto first_connection = control.curveChanged.connect([&] {
+        if (nest_edit) {
+            nest_edit = false;
+            REQUIRE(control.flipVertical());
+            throw std::runtime_error("outer");
+        }
+    });
+    auto second_connection
+        = control.curveChanged.connect([&] { observed.push_back(curve->capturePointStates()); });
+
+    CHECK_THROWS_WITH(control.undo(), "outer");
+    REQUIRE(observed.size() == 1);
+    CHECK(observed[0] == edited_state);
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
+    first_connection.disconnect();
+    second_connection.disconnect();
+
+    REQUIRE(control.undo());
+    CHECK(curve->capturePointStates() == initial_state);
+    REQUIRE(control.flipVertical());
+    CHECK(control.undoSteps() == 1);
+    CHECK(control.redoSteps() == 0);
 }

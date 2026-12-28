@@ -54,6 +54,8 @@ enum class AccessibilityAction : std::uint32_t {
     Cancel = 1U << 9U,
     ShowMenu = 1U << 10U,
     Dismiss = 1U << 11U,
+    Undo = 1U << 12U,
+    Redo = 1U << 13U,
 };
 
 [[nodiscard]] constexpr auto operator|(AccessibilityAction lhs, AccessibilityAction rhs) noexcept

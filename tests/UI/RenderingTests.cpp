@@ -346,4 +346,33 @@ TEST_CASE("Button focus indicator follows its rounded geometry", "[Button][Focus
     checkPixel(image, 12, 12, Color::white());
     checkPixel(image, 40, 12, Color{1.0F, 0.0F, 0.0F, 1.0F});
 }
+
+TEST_CASE("Button focus indicator is a translucent red overlay with the view radius",
+           "[Button][Focus][Rendering]") {
+    Image image;
+    REQUIRE(image.create(80, 80, 4, Image::PixelType::UInt8));
+    auto gc = GraphicContext::createGraphicContext(image);
+    REQUIRE(gc != nullptr);
+
+    const Rectd bounds{10.0, 10.0, 60.0, 60.0};
+    gc->setFillColor(Color::white());
+    gc->fillRect(Rectd{0.0, 0.0, 80.0, 80.0});
+
+    Button button("");
+    auto style = button.style();
+    style.visual.normal.background = Color::white();
+    style.visual.border_width = 0.0;
+    style.visual.corner_radius = 12.0;
+    button.setStyle(style);
+    button.layoutPositioning(bounds);
+    button.setFocused(true);
+
+    button.draw(*gc, bounds);
+    button.drawFocusIndicator(*gc, bounds);
+
+    const auto focus_pixel = image.pixel<std::uint8_t>(40, 10, 0);
+    const auto focus_green = image.pixel<std::uint8_t>(40, 10, 1);
+    CHECK(focus_pixel > 200);
+    CHECK(focus_green < 200);
+}
 #endif

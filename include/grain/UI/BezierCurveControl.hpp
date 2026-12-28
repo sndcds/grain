@@ -7,17 +7,28 @@
 #include <grain/UI/Component.hpp>
 #include <grain/UI/MenuPopup.hpp>
 
-#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <exception>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace Grain {
 
-// Portable metrics and editor-specific colors for BezierCurveControl.
-// point_colors is indexed by BezierValueCurvePoint::PointType. Non-finite or
-// negative metrics are sanitized to zero by setBezierCurveStyle().
+// Portable metrics and editor colors for BezierCurveControl. Points use the
+// visual foreground/background colors: Linear is a filled circle, Corner a
+// filled diamond, Left/Right filled triangles rotated toward the used curve
+// direction, Smooth1 an open
+// circle, and Smooth2 a ringed circle with a center dot. Generated Left/Right
+// controls can be drawn as red reference lines/circles for debugging, but the
+// call is currently commented out. Non-finite
+// or negative metrics are sanitized to zero by
+// setBezierCurveStyle(). draw_padding is a view-unit inset that keeps range
+// endpoints clear of the component border.
 struct BezierCurveControlStyle {
     double curve_width = 1.4;
     double control_line_width = 1.0;
@@ -27,20 +38,13 @@ struct BezierCurveControlStyle {
     double hit_radius = 8.0;
     double curve_hit_radius = 6.0;
     double keyboard_height = 60.0;
+    double draw_padding = 12.0;
     bool grid_visible = true;
     bool keyboard_visible = false;
 
-    Color grid_color{0.65F, 0.70F, 0.78F, 0.35F};
-    Color subgrid_color{0.65F, 0.70F, 0.78F, 0.14F};
-    Color selection_color{0.20F, 0.45F, 0.90F, 0.28F};
-    std::array<Color, 6> point_colors{
-        Color{1.0F, 1.0F, 1.0F, 1.0F}, // Linear
-        Color{0.5F, 0.1F, 0.5F, 1.0F}, // Corner
-        Color{0.1F, 0.7F, 0.1F, 1.0F}, // Left
-        Color{0.7F, 0.1F, 0.1F, 1.0F}, // Right
-        Color{0.9F, 0.3F, 0.1F, 1.0F}, // Smooth1
-        Color{1.0F, 0.8F, 0.2F, 1.0F}  // Smooth2
-    };
+    Color grid_color{0.0F, 0.0F, 0.0F, 0.28F};
+    Color subgrid_color{0.0F, 0.0F, 0.0F, 0.12F};
+    Color selection_color{0.0F, 0.0F, 0.0F, 0.16F};
 
     auto operator==(const BezierCurveControlStyle&) const -> bool = default;
 };
@@ -48,9 +52,13 @@ struct BezierCurveControlStyle {
 // Interactive editor for a shared BezierValueCurve. Model X increases to the
 // right and model Y increases upward. The default visible range is
 // -0.2...1.2 on both axes, matching the legacy view. The curve is shared, not
-// copied; direct model edits become visible after refresh(). Rejected and no-op
-// public operations preserve an active drag; accepted operations cancel it
-// before committing their notifications.
+// copied; direct model edits become visible after refresh() and are captured as
+// one silent history step. Rejected and no-op public operations preserve an
+// active drag; accepted operations cancel it before committing notifications.
+// During change notifications, editing commands and input events are FIFO-
+// deferred and boolean commands report true when queued. Model replacement,
+// refresh, and menu presentation remain immediate; removal and history commands
+// are rejected rather than queued.
 class BezierCurveControl : public Component {
   public:
     using PointType = BezierValueCurvePoint::PointType;
@@ -69,6 +77,8 @@ class BezierCurveControl : public Component {
         AlignCenter,
         AlignBottom,
         AlignZero,
+        Undo,
+        Redo,
     };
 
     explicit BezierCurveControl(std::shared_ptr<BezierValueCurve> curve = nullptr);
@@ -79,9 +89,11 @@ class BezierCurveControl : public Component {
 
     void prepareForDestruction() override;
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const override;
     void layoutSizing() override;
     auto handleEvent(const Event& event) -> bool override;
     void setFocused(bool focused) override;
+    void setEnabled(bool enabled) override;
 
     [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
     [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
@@ -96,7 +108,8 @@ class BezierCurveControl : public Component {
     // Rebuild derived model geometry and accessibility after direct edits.
     // Active interactions are cancelled. The menu is hidden, and any reset
     // deferred by an active legacy activation is completed when it is safe.
-    // This does not emit curveChanged or selectionChanged.
+    // Direct geometry edits become one silent undo step. This does not emit
+    // curveChanged or selectionChanged.
     void refresh();
 
     auto setBezierCurveStyle(const BezierCurveControlStyle& style) -> bool;
@@ -119,6 +132,9 @@ class BezierCurveControl : public Component {
     auto fitToView() -> bool;
 
     [[nodiscard]] auto curveRect() const -> Rectd;
+    // Unlike posToView(), this distinguishes a valid projection of (0, 0)
+    // from an invalid or overflowing model-space projection.
+    [[nodiscard]] auto tryPosToView(const Vec2d& pos) const -> std::optional<Vec2d>;
     [[nodiscard]] auto posToView(const Vec2d& pos) const -> Vec2d;
     [[nodiscard]] auto posFromView(const Vec2d& pos) const -> Vec2d;
     // Returns a zero delta when the view rectangle or converted delta is invalid.
@@ -134,6 +150,8 @@ class BezierCurveControl : public Component {
     // Rejection is atomic and leaves selection and any active interaction untouched.
     auto splitSegment(std::int32_t segment_index, double t, bool select = true) -> bool;
     auto setPointTypeOfSelectedPoints(PointType point_type) -> bool;
+    auto setSelectedPointsFixed(bool horizontal_fixed, bool vertical_fixed) -> bool;
+    // Returns zero without queueing when called during change notifications.
     auto removeSelectedPoints() -> std::int32_t;
     auto clearCurve() -> bool;
     auto flipVertical() -> bool;
@@ -142,6 +160,21 @@ class BezierCurveControl : public Component {
     auto verticalCenterSelectedPoints() -> bool;
     auto selectAllPoints() -> bool;
     auto deselectAllPoints() -> bool;
+
+    // A single timeline holds at most five geometry/point-state edits. Selection
+    // and viewport changes do not consume entries, and each real point/tangent
+    // drag is one entry. Finalization keeps subsequent edits separate, while an
+    // exact round-trip restores the pre-drag timeline. Direct model edits are
+    // captured silently by refresh(). Replacing the model clears history. History
+    // commands are rejected during change notifications; unavailable commands
+    // preserve any active interaction.
+    [[nodiscard]] auto canUndo() const noexcept -> bool;
+    [[nodiscard]] auto canRedo() const noexcept -> bool;
+    [[nodiscard]] auto undoSteps() const noexcept -> std::size_t;
+    [[nodiscard]] auto redoSteps() const noexcept -> std::size_t;
+    auto undo() -> bool;
+    auto redo() -> bool;
+    void clearHistory();
 
     [[nodiscard]] auto selectedPointsCount() const -> std::int32_t;
     [[nodiscard]] auto selectedPointIndex() const -> std::int32_t;
@@ -169,16 +202,58 @@ class BezierCurveControl : public Component {
   private:
     enum class DragMode : std::uint8_t { None, Point, Left, Right, Select, Zoom };
     using SelectionSnapshot = std::vector<bool>;
+    using CurveSnapshot = std::vector<BezierValueCurve::PointState>;
+    using SnapshotPtr = std::shared_ptr<const CurveSnapshot>;
+
+    struct HistoryEntry {
+        SnapshotPtr before;
+        SnapshotPtr after;
+    };
+
+    struct HistoryRestoreTarget {
+        SnapshotPtr snapshot;
+        std::size_t entry_index;
+    };
+
+    static constexpr std::size_t kHistoryLimit = 5;
 
     [[nodiscard]] auto selectionSnapshot() const -> SelectionSnapshot;
     auto commitChanges(
         std::int32_t previous_modification,
         const SelectionSnapshot& previous_selection,
         const Boundsd* previous_range = nullptr,
-        bool curve_connection_changed = false
+        bool curve_connection_changed = false,
+        const SelectionSnapshot* current_selection_override = nullptr
     ) -> bool;
+    [[nodiscard]] auto captureHistorySnapshot() const -> SnapshotPtr;
+    [[nodiscard]] static auto
+    geometryEqual(const CurveSnapshot& first, const CurveSnapshot& second) noexcept -> bool;
+    [[nodiscard]] static auto
+    snapshotEqual(const CurveSnapshot& first, const CurveSnapshot& second) noexcept -> bool;
+    void recordCommittedHistory(bool selection_changed, bool curve_connection_changed);
+    void synchronizeHistory(SnapshotPtr current);
+    void recordCurveHistory(SnapshotPtr current);
+    auto restoreHistory(bool perform_undo) -> bool;
+    void clearHistoryRecords() noexcept;
+    void finalizeHistoryDrag();
+    [[nodiscard]] auto historyTargetAfterDragFinalization(bool perform_undo) const
+        -> std::optional<HistoryRestoreTarget>;
+    [[nodiscard]] auto historyDragRestoresBackup(const CurveSnapshot& current) const noexcept
+        -> bool;
+    void clearHistoryDragBackup() noexcept;
+    [[nodiscard]] auto historyDragActive() const noexcept -> bool;
+
+    template <typename Operation> auto deferEditOperation(Operation&& operation) -> bool {
+        if (notification_depth_ == 0) {
+            return false;
+        }
+        deferred_edit_operations_.emplace_back(std::forward<Operation>(operation));
+        return true;
+    }
+    auto drainDeferredEditOperations() -> std::exception_ptr;
+
     void emitAccessibilityState();
-    auto clearInteraction(bool emit_change = true) -> bool;
+    auto clearInteraction(bool emit_change = true, bool invalidate_after = true) -> bool;
     auto updateRange(const Boundsd& range) -> bool;
     auto zoomAt(const Vec2d& pivot, double factor) -> bool;
     [[nodiscard]] auto segmentBezier(std::int32_t segment_index) const -> Bezier;
@@ -207,12 +282,30 @@ class BezierCurveControl : public Component {
     Vec2d drag_origin_view_{};
     Vec2d drag_anchor_view_{};
     double drag_opposite_length_ = 0.0;
+    bool drag_opposite_length_valid_ = false;
     bool drag_type_toggled_ = false;
     Boundsd drag_start_range_{};
     Vec2d drag_pivot_{};
     Rectd drag_rect_{};
     std::uint64_t interaction_serial_ = 0;
     bool last_notified_interaction_ = false;
+
+    std::vector<HistoryEntry> history_entries_;
+    std::size_t history_current_index_ = 0;
+    SnapshotPtr history_baseline_;
+    bool history_skip_commit_ = false;
+
+    std::vector<HistoryEntry> history_drag_entries_;
+    std::size_t history_drag_current_index_ = 0;
+    SnapshotPtr history_drag_baseline_;
+    std::uint64_t history_drag_serial_ = 0;
+    std::size_t history_drag_entry_index_ = 0;
+    bool history_drag_backup_active_ = false;
+
+    std::uint32_t notification_depth_ = 0;
+    std::deque<std::function<void()>> deferred_edit_operations_;
+    bool draining_deferred_edit_operations_ = false;
+
     std::unique_ptr<MenuPopup> context_menu_;
     bool context_menu_reset_pending_ = false;
     bool context_menu_hide_pending_ = false;

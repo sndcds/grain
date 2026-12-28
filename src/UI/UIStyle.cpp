@@ -186,17 +186,17 @@ auto defaultLevelCurveControlVisualStyle() -> ComponentVisualStyle {
 
 auto defaultBezierCurveControlVisualStyle() -> ComponentVisualStyle {
     ComponentVisualStyle style;
-    style.normal.foreground = {0.90F, 0.92F, 0.95F, 1.0F};
-    style.normal.background = {0.075F, 0.085F, 0.11F, 1.0F};
-    style.normal.border = {0.35F, 0.38F, 0.45F, 1.0F};
-    style.normal.accent = {0.20F, 0.50F, 1.0F, 1.0F};
+    style.normal.foreground = Color::black();
+    style.normal.background = Color::white();
+    style.normal.border = Color::black();
+    style.normal.accent = Color::black();
     style.hovered = style.normal;
     style.pressed = style.normal;
     style.disabled = style.normal;
-    style.disabled.foreground = {0.45F, 0.47F, 0.50F, 1.0F};
-    style.disabled.background = {0.12F, 0.12F, 0.14F, 1.0F};
-    style.disabled.border = {0.30F, 0.30F, 0.34F, 1.0F};
-    style.disabled.accent = {0.35F, 0.40F, 0.50F, 1.0F};
+    style.disabled.foreground = {0.45F, 0.45F, 0.45F, 1.0F};
+    style.disabled.background = Color::white();
+    style.disabled.border = {0.45F, 0.45F, 0.45F, 1.0F};
+    style.disabled.accent = {0.45F, 0.45F, 0.45F, 1.0F};
     style.border_width = 1.0;
     style.corner_radius = 4.0;
     return style;

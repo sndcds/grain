@@ -30,6 +30,36 @@ auto limitedLeft(Vec2d relative, double width) -> Vec2d {
     return result;
 }
 
+auto isAutomaticPoint(BezierValueCurvePoint::PointType type) -> bool {
+    return type == BezierValueCurvePoint::PointType::Left
+        || type == BezierValueCurvePoint::PointType::Right;
+}
+
+auto splitEndpointType(const BezierValueCurvePoint& point) -> BezierValueCurvePoint::PointType {
+    return isAutomaticPoint(point.pointType()) ? BezierValueCurvePoint::PointType::Smooth1
+                                               : point.pointType();
+}
+
+auto splitUsesRightControl(const BezierValueCurvePoint& point) -> bool {
+    return isAutomaticPoint(point.pointType()) || point.usesRightControl();
+}
+
+auto splitUsesLeftControl(const BezierValueCurvePoint& point) -> bool {
+    return isAutomaticPoint(point.pointType()) || point.usesLeftControl();
+}
+
+void bakeAutomaticEndpoint(BezierValueCurvePoint* point) {
+    if (point == nullptr || !isAutomaticPoint(point->pointType())) {
+        return;
+    }
+    const Vec2d left = point->usesLeftControl() ? point->usedLeftPos() - point->pos() : Vec2d{};
+    const Vec2d right
+        = point->usesRightControl() ? point->usedRightPos() - point->pos() : Vec2d{};
+    static_cast<void>(point->setPointType(BezierValueCurvePoint::PointType::Smooth1));
+    static_cast<void>(point->setLeft(left));
+    static_cast<void>(point->setRight(right));
+}
+
 auto nearPoint(const Vec2d& first, const Vec2d& second) -> bool {
     if (!std::isfinite(first.x) || !std::isfinite(first.y) || !std::isfinite(second.x) ||
         !std::isfinite(second.y)) {
@@ -50,6 +80,25 @@ auto nearPoint(const Vec2d& first, const Vec2d& second) -> bool {
 
 auto finitePoint(const Vec2d& point) -> bool {
     return std::isfinite(point.x) && std::isfinite(point.y);
+}
+
+auto constantLengthVector(const Vec2d& direction, double length) -> Vec2d {
+    if (!finitePoint(direction) || !std::isfinite(length) || length <= 0.0) {
+        return {};
+    }
+
+    const double direction_length = direction.length();
+    if (!std::isfinite(direction_length) || direction_length == 0.0) {
+        return {};
+    }
+
+    const Vec2d unit{direction.x / direction_length, direction.y / direction_length};
+    return unit * length;
+}
+
+auto finiteAutomaticEndpoint(const BezierValueCurvePoint& point) -> bool {
+    return !isAutomaticPoint(point.pointType())
+        || (finitePoint(point.usedLeftPos()) && finitePoint(point.usedRightPos()));
 }
 
 auto finiteBezier(const Bezier& bezier) -> bool {
@@ -304,6 +353,49 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
 
     BezierValueCurve::~BezierValueCurve() {
         delete weighted_samples_;
+    }
+
+
+    auto BezierValueCurve::capturePointStates() const -> std::vector<PointState> {
+        std::vector<PointState> states;
+        states.reserve(points_.size());
+        for (const auto& point : points_) {
+            states.push_back(PointState{
+                point.pos_,
+                point.left_,
+                point.right_,
+                point.point_type_,
+                point.status_
+            });
+        }
+        return states;
+    }
+
+
+    void BezierValueCurve::restorePointStates(const std::vector<PointState>& states) {
+        List<BezierValueCurvePoint> replacement;
+        replacement.reserve(states.size());
+        for (const auto& state : states) {
+            BezierValueCurvePoint point;
+            point.bezier_value_curve_ = this;
+            point.pos_ = state.pos;
+            point.left_ = state.left;
+            point.right_ = state.right;
+            point.point_type_ = state.point_type;
+            point.status_ = state.status;
+            point.left_pos_ = point.pos_ + point.left_;
+            point.right_pos_ = point.pos_ + point.right_;
+            point.used_left_pos_ = point.left_pos_;
+            point.used_right_pos_ = point.right_pos_;
+            point.remembered_pos_ = point.pos_;
+            point.remembered_status_ = point.status_;
+            replacement.push_back(point);
+        }
+
+        points_.swap(replacement);
+        must_sort_ = false;
+        must_update_ = true;
+        ++modification_count_;
     }
 
 
@@ -583,6 +675,21 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
     }
 
 
+    auto BezierValueCurve::setFixedSelectedPoints(bool horizontal_fixed, bool vertical_fixed)
+        -> bool {
+        bool changed = false;
+        for (auto& point : points_) {
+            if (point.isSelected()) {
+                changed |= point.setFixed(horizontal_fixed, vertical_fixed);
+            }
+        }
+        if (changed) {
+            mustUpdate();
+        }
+        return changed;
+    }
+
+
     auto BezierValueCurve::horizontalCenterSelectedPoints() -> bool {
         bool changed = false;
 
@@ -830,11 +937,6 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
             return false;
         }
         for (const auto& point : points_) {
-            if (point.pointType() == BezierValueCurvePoint::PointType::Left ||
-                point.pointType() == BezierValueCurvePoint::PointType::Right) {
-                // Automatic continuity can recompute neighboring segments after insertion.
-                return false;
-            }
             if (!finitePoint(point.pos()) || !finitePoint(point.left()) ||
                 !finitePoint(point.right())) {
                 return false;
@@ -844,9 +946,12 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
         const Bezier original = segmentAtIndex(segment_index);
         const auto* point_a = pointAtIndex(segment_index);
         const auto* point_b = pointAtIndex(segment_index + 1);
-        if (point_a == nullptr || point_b == nullptr || !finiteBezier(original)) {
+        if (point_a == nullptr || point_b == nullptr || !finiteBezier(original)
+            || !finiteAutomaticEndpoint(*point_a) || !finiteAutomaticEndpoint(*point_b)) {
             return false;
         }
+        const auto point_a_type = splitEndpointType(*point_a);
+        const auto point_b_type = splitEndpointType(*point_b);
 
         Bezier sub_bezier0;
         Bezier sub_bezier1;
@@ -863,8 +968,8 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
             return false;
         }
 
-        const auto new_type = point_a->pointType() == BezierValueCurvePoint::PointType::Linear &&
-                point_b->pointType() == BezierValueCurvePoint::PointType::Linear
+        const auto new_type = point_a_type == BezierValueCurvePoint::PointType::Linear &&
+                point_b_type == BezierValueCurvePoint::PointType::Linear
             ? BezierValueCurvePoint::PointType::Linear
             : BezierValueCurvePoint::PointType::Smooth1;
         const Vec2d new_left = sub_bezier0.pos_[2] - sub_bezier0.pos_[3];
@@ -876,7 +981,7 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
             return false;
         }
 
-        const Vec2d left_control1 = point_a->usesRightControl()
+        const Vec2d left_control1 = splitUsesRightControl(*point_a)
             ? point_a->pos_ + limitedRight(a_right, left_width)
             : point_a->pos_;
         const Vec2d left_control2 = new_type != BezierValueCurvePoint::PointType::Linear
@@ -885,7 +990,7 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
         const Vec2d right_control1 = new_type != BezierValueCurvePoint::PointType::Linear
             ? new_pos + limitedRight(new_right, right_width)
             : new_pos;
-        const Vec2d right_control2 = point_b->usesLeftControl()
+        const Vec2d right_control2 = splitUsesLeftControl(*point_b)
             ? point_b->pos_ + limitedLeft(b_left, -right_width)
             : point_b->pos_;
         if (!finitePoint(left_control1) || !finitePoint(left_control2) ||
@@ -893,10 +998,10 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
             return false;
         }
 
-        const bool left_linear = point_a->pointType() == BezierValueCurvePoint::PointType::Linear &&
+        const bool left_linear = point_a_type == BezierValueCurvePoint::PointType::Linear &&
             new_type == BezierValueCurvePoint::PointType::Linear;
         const bool right_linear = new_type == BezierValueCurvePoint::PointType::Linear &&
-            point_b->pointType() == BezierValueCurvePoint::PointType::Linear;
+            point_b_type == BezierValueCurvePoint::PointType::Linear;
         if (!left_linear &&
             (!nearPoint(
                  left_control1 - point_a->pos_, sub_bezier0.pos_[1] - point_a->pos_
@@ -931,11 +1036,11 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
         Bezier sub_bezier1;
         static_cast<void>(bezier.split(static_cast<double>(t), sub_bezier0, sub_bezier1));
 
-        auto point_type = BezierValueCurvePoint::PointType::Smooth1;
-        if (point_a->point_type_ == BezierValueCurvePoint::PointType::Linear &&
-            point_b->point_type_ == BezierValueCurvePoint::PointType::Linear) {
-            point_type = BezierValueCurvePoint::PointType::Linear;
-        }
+        const auto point_type =
+            splitEndpointType(*point_a) == BezierValueCurvePoint::PointType::Linear &&
+                splitEndpointType(*point_b) == BezierValueCurvePoint::PointType::Linear
+            ? BezierValueCurvePoint::PointType::Linear
+            : BezierValueCurvePoint::PointType::Smooth1;
 
         const Vec2d new_left = sub_bezier0.pos_[2] - sub_bezier0.pos_[3];
         const Vec2d new_right = sub_bezier1.pos_[1] - sub_bezier1.pos_[0];
@@ -943,6 +1048,8 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
         const Vec2d b_left = sub_bezier1.pos_[2] - sub_bezier1.pos_[3];
         const Vec2d new_pos = sub_bezier1.pos_[0];
 
+        // Append before mutating automatic endpoints so an allocation failure
+        // leaves the original curve untouched.
         auto *new_point = addPoint(
             new_pos.x, new_pos.y,
             new_left.x, new_left.y,
@@ -954,7 +1061,7 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
         }
 
         // addPoint() can reallocate the contiguous point storage. Reacquire
-        // the neighbors before applying their split handles.
+        // the neighbors before baking their cached pre-insertion handles.
         point_a = mutPointAtIndex(segment_index);
         point_b = mutPointAtIndex(segment_index + 1);
         if (point_a == nullptr || point_b == nullptr) {
@@ -962,6 +1069,10 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
             mustUpdate();
             return false;
         }
+
+        // Unused automatic sides stay collapsed when the endpoints are frozen.
+        bakeAutomaticEndpoint(point_a);
+        bakeAutomaticEndpoint(point_b);
 
         if (select) {
             new_point->select();
@@ -1357,32 +1468,10 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
                     auto *r = mutPointAtIndex(i + 1);
 
                     Vec2d v = c->pos_ - (l->usesRightControl() ? l->used_right_pos_ : l->pos_);
-                    Lined line({0.0, 0.0}, {v.x, v.y});
-                    double right_pos = (r->pos_.x - c->pos_.x) / 2;
+                    const double handle_length = (r->pos_.x - c->pos_.x) / 2;
+                    const Vec2d handle = constantLengthVector(v, handle_length);
 
-                    Lined top_line({0.0, 1.0}, {right_pos, 1.0});
-                    Vec2d iv;
-                    if (line.intersects(top_line, iv)) {
-                        if (iv.x > 0 && iv.length() < v.length()) {
-                            v = iv;
-                        }
-                    }
-
-                    Lined bottom_line({0.0, -1.0}, {right_pos, -1.0});
-                    if (line.intersects(bottom_line, iv)) {
-                        if (iv.x > 0 && iv.length() < v.length()) {
-                            v = iv;
-                        }
-                    }
-
-                    Lined right_line({right_pos, -1.0}, {right_pos, 1.0});
-                    if (line.intersects(right_line, iv)) {
-                        if (iv.x > 0 && iv.length() < v.length()) {
-                            v = iv;
-                        }
-                    }
-
-                    c->used_right_pos_ = c->pos_ + v;
+                    c->used_right_pos_ = finitePoint(handle) ? c->pos_ + handle : c->pos_;
                 }
             }
 
@@ -1400,33 +1489,10 @@ auto interpolatePoint(const Vec2d& first, const Vec2d& second, double t) -> Vec2
                     auto *r = mutPointAtIndex(i + 1);
 
                     Vec2d v = (r->usesLeftControl() ? r->used_left_pos_ : r->pos_) - c->pos_;
-                    Lined line({0.0, 0.0}, {v.x, v.y});
-                    double left_pos = (l->pos_.x - c->pos_.x) / 2;
+                    const double handle_length = (c->pos_.x - l->pos_.x) / 2;
+                    const Vec2d handle = constantLengthVector(v, handle_length);
 
-                    Vec2d iv;
-
-                    Lined left_line({left_pos, -1.0}, {left_pos, 1.0});
-                    if (line.intersects(left_line, iv)) {
-                        if (iv.x < 0 && iv.length() < v.length()) {
-                            v = -iv;
-                        }
-                    }
-
-                    Lined top_line({left_pos, 1.0}, {0.0, 1.0});
-                    if (line.intersects(top_line, iv)) {
-                        if (iv.x < 0 && iv.length() < v.length()) {
-                            v = -iv;
-                        }
-                    }
-
-                    Lined bottom_line({left_pos, -1.0}, {0.0, -1.0});
-                    if (line.intersects(bottom_line, iv)) {
-                        if (iv.x < 0 && iv.length() < v.length()) {
-                            v = -iv;
-                        }
-                    }
-
-                    c->used_left_pos_ = c->pos_ - v;
+                    c->used_left_pos_ = finitePoint(handle) ? c->pos_ - handle : c->pos_;
                 }
             }
 

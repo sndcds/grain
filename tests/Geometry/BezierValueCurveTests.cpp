@@ -4,6 +4,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -16,6 +17,13 @@ namespace {
 void requirePoint(const Vec2d& actual, const Vec2d& expected, double margin = 1.0e-9) {
     CHECK(actual.x == Catch::Approx(expected.x).margin(margin));
     CHECK(actual.y == Catch::Approx(expected.y).margin(margin));
+}
+
+void requireSameGeometry(const Bezier& actual, const Bezier& expected) {
+    constexpr std::array<double, 7> kSamples{0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0};
+    for (const double t : kSamples) {
+        requirePoint(actual.posOnCurve(t), expected.posOnCurve(t), 1.0e-7);
+    }
 }
 
 } // namespace
@@ -49,6 +57,113 @@ TEST_CASE("BezierValueCurve segments use updated and limited controls", "[Bezier
     const Bezier linear(*first, *second);
     requirePoint(linear.pos_[1], first->pos());
     requirePoint(linear.pos_[2], second->pos());
+}
+
+TEST_CASE(
+    "Bezier point-pair construction follows the reference control selection",
+    "[BezierValueCurve][Reference]"
+) {
+    using PointType = BezierValueCurvePoint::PointType;
+    constexpr std::array<PointType, 6> kTypes{
+        PointType::Linear,
+        PointType::Corner,
+        PointType::Left,
+        PointType::Right,
+        PointType::Smooth1,
+        PointType::Smooth2
+    };
+
+    for (const bool vary_second : {false, true}) {
+        BezierValueCurve curve;
+        static_cast<void>(curve.addLinearPoint(-1.0, 0.0));
+        static_cast<void>(curve.addLinearPoint(0.0, 0.0));
+        static_cast<void>(curve.addLinearPoint(1.0, 0.0));
+        static_cast<void>(curve.addLinearPoint(2.0, 0.0));
+        auto* first = curve.mutPointAtIndex(1);
+        auto* second = curve.mutPointAtIndex(2);
+        REQUIRE(first != nullptr);
+        REQUIRE(second != nullptr);
+
+        for (const auto type : kTypes) {
+            static_cast<void>(first->setPointType(vary_second ? PointType::Corner : type));
+            static_cast<void>(second->setPointType(vary_second ? type : PointType::Corner));
+            first->setLeft({-0.2, -0.3});
+            first->setRight({0.25, 0.35});
+            second->setLeft({-0.3, 0.2});
+            second->setRight({0.2, -0.25});
+            static_cast<void>(curve._update());
+
+            const Bezier segment(*first, *second);
+            const Vec2d expected_right = first->usesRightControl() ? first->usedRightPos()
+                                                                      : first->pos();
+            const Vec2d expected_left = second->usesLeftControl() ? second->usedLeftPos()
+                                                                 : second->pos();
+            requirePoint(segment.pos_[0], first->pos());
+            requirePoint(segment.pos_[1], expected_right);
+            requirePoint(segment.pos_[2], expected_left);
+            requirePoint(segment.pos_[3], second->pos());
+        }
+    }
+}
+
+TEST_CASE(
+    "BezierValueCurve automatic Left and Right handles keep constant model length",
+    "[BezierValueCurve][Types]"
+) {
+    using PointType = BezierValueCurvePoint::PointType;
+
+    auto horizontal_right_handle = [] {
+        BezierValueCurve curve;
+        static_cast<void>(curve.addLinearPoint(0.0, 0.0));
+        static_cast<void>(curve.addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+        static_cast<void>(curve.addLinearPoint(4.0, 0.0));
+        static_cast<void>(curve._update());
+        const auto* point = curve.pointAtIndex(1);
+        REQUIRE(point != nullptr);
+        return point->usedRightPos() - point->pos();
+    }();
+
+    auto vertical_right_handle = [] {
+        BezierValueCurve curve;
+        static_cast<void>(curve.addLinearPoint(2.0, -2.0));
+        static_cast<void>(curve.addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Right));
+        static_cast<void>(curve.addLinearPoint(4.0, 0.0));
+        static_cast<void>(curve._update());
+        const auto* point = curve.pointAtIndex(1);
+        REQUIRE(point != nullptr);
+        return point->usedRightPos() - point->pos();
+    }();
+
+    auto horizontal_left_handle = [] {
+        BezierValueCurve curve;
+        static_cast<void>(curve.addLinearPoint(0.0, 0.0));
+        static_cast<void>(curve.addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Left));
+        static_cast<void>(curve.addLinearPoint(4.0, 0.0));
+        static_cast<void>(curve._update());
+        const auto* point = curve.pointAtIndex(1);
+        REQUIRE(point != nullptr);
+        return point->usedLeftPos() - point->pos();
+    }();
+
+    auto vertical_left_handle = [] {
+        BezierValueCurve curve;
+        static_cast<void>(curve.addLinearPoint(0.0, 0.0));
+        static_cast<void>(curve.addPoint(2.0, 0.0, 0.0, 0.0, 0.0, 0.0, PointType::Left));
+        static_cast<void>(curve.addLinearPoint(2.0, 2.0));
+        static_cast<void>(curve._update());
+        const auto* point = curve.pointAtIndex(1);
+        REQUIRE(point != nullptr);
+        return point->usedLeftPos() - point->pos();
+    }();
+
+    CHECK(horizontal_right_handle.length() == Catch::Approx(1.0).margin(1.0e-12));
+    CHECK(vertical_right_handle.length() == Catch::Approx(1.0).margin(1.0e-12));
+    CHECK(horizontal_left_handle.length() == Catch::Approx(1.0).margin(1.0e-12));
+    CHECK(vertical_left_handle.length() == Catch::Approx(1.0).margin(1.0e-12));
+    CHECK(vertical_right_handle.x == Catch::Approx(0.0).margin(1.0e-12));
+    CHECK(vertical_right_handle.y == Catch::Approx(1.0).margin(1.0e-12));
+    CHECK(vertical_left_handle.x == Catch::Approx(0.0).margin(1.0e-12));
+    CHECK(vertical_left_handle.y == Catch::Approx(-1.0).margin(1.0e-12));
 }
 
 TEST_CASE(
@@ -187,17 +302,77 @@ TEST_CASE(
         const double t = index / 10.0;
         requirePoint(after.posOnCurve(t), original.posOnCurve(t));
     }
+}
 
-    BezierValueCurve automatic;
+TEST_CASE(
+    "BezierValueCurve automatic endpoint split preserves sampled geometry",
+    "[BezierValueCurve][Split]"
+) {
+    BezierValueCurve curve;
     static_cast<void>(
-        automatic.addPoint(0.0, 0.0, 0.0, 0.0, 1.0, 1.0, BezierValueCurvePoint::PointType::Right)
+        curve.addPoint(0.0, 0.0, 0.0, 0.0, 1.0, 1.0, BezierValueCurvePoint::PointType::Right)
     );
     static_cast<void>(
-        automatic.addPoint(1.0, 0.0, -1.0, 1.0, 0.0, 0.0, BezierValueCurvePoint::PointType::Left)
+        curve.addPoint(1.0, 0.0, -1.0, 1.0, 0.0, 0.0, BezierValueCurvePoint::PointType::Left)
     );
-    CHECK_FALSE(automatic.canSplitSegment(0, 0.5F));
-    CHECK_FALSE(automatic.split(0, 0.5F));
-    CHECK(automatic.pointCount() == 2);
+    const Bezier original = curve.segmentAtIndex(0);
+    Bezier expected_left;
+    Bezier expected_right;
+    static_cast<void>(original.split(0.5, expected_left, expected_right));
+
+    REQUIRE(curve.canSplitSegment(0, 0.5F));
+    REQUIRE(curve.split(0, 0.5F));
+    REQUIRE(curve.pointCount() == 3);
+    static_cast<void>(curve._update());
+    CHECK(curve.pointAtIndex(0)->pointType() == BezierValueCurvePoint::PointType::Smooth1);
+    CHECK(curve.pointAtIndex(2)->pointType() == BezierValueCurvePoint::PointType::Smooth1);
+    requireSameGeometry(curve.segmentAtIndex(0), expected_left);
+    requireSameGeometry(curve.segmentAtIndex(1), expected_right);
+}
+
+TEST_CASE(
+    "BezierValueCurve automatic interior split preserves neighboring geometry",
+    "[BezierValueCurve][Split]"
+) {
+    using PointType = BezierValueCurvePoint::PointType;
+    constexpr std::array<double, 6> kX{-1.0, 0.0, 1.0, 2.0, 3.0, 4.0};
+    constexpr std::array<double, 6> kY{0.0, 0.0, 1.0, -1.0, 0.0, 0.0};
+    constexpr std::array<PointType, 6> kTypes{
+        PointType::Linear,
+        PointType::Left,
+        PointType::Right,
+        PointType::Left,
+        PointType::Right,
+        PointType::Linear
+    };
+    BezierValueCurve curve;
+    for (std::size_t index = 0; index < kX.size(); ++index) {
+        static_cast<void>(curve.addPoint(kX[index], kY[index], 0.0, 0.0, 0.0, 0.0, kTypes[index]));
+    }
+
+    std::array<Bezier, 5> original;
+    for (std::size_t index = 0; index < original.size(); ++index) {
+        original[index] = curve.segmentAtIndex(static_cast<std::int32_t>(index));
+    }
+    Bezier expected_left;
+    Bezier expected_right;
+    static_cast<void>(original[2].split(0.5, expected_left, expected_right));
+
+    REQUIRE(curve.canSplitSegment(2, 0.5F));
+    REQUIRE(curve.split(2, 0.5F));
+    REQUIRE(curve.pointCount() == 7);
+    static_cast<void>(curve._update());
+    CHECK(curve.pointAtIndex(1)->pointType() == PointType::Left);
+    CHECK(curve.pointAtIndex(2)->pointType() == PointType::Smooth1);
+    CHECK(curve.pointAtIndex(4)->pointType() == PointType::Smooth1);
+    CHECK(curve.pointAtIndex(5)->pointType() == PointType::Right);
+
+    requireSameGeometry(curve.segmentAtIndex(0), original[0]);
+    requireSameGeometry(curve.segmentAtIndex(1), original[1]);
+    requireSameGeometry(curve.segmentAtIndex(2), expected_left);
+    requireSameGeometry(curve.segmentAtIndex(3), expected_right);
+    requireSameGeometry(curve.segmentAtIndex(4), original[3]);
+    requireSameGeometry(curve.segmentAtIndex(5), original[4]);
 }
 
 TEST_CASE(
@@ -493,4 +668,69 @@ TEST_CASE("Bezier bounds enclose sampled curves across numeric scales", "[Bezier
             CHECK(bounds.contains(point, 0.0));
         }
     }
+}
+
+TEST_CASE(
+    "BezierValueCurve point-state mementos restore data order and backpointers",
+    "[BezierValueCurve][Undo]"
+) {
+    BezierValueCurve curve;
+    static_cast<void>(curve.addLinearPoint(0.0, 1.0));
+    static_cast<void>(curve.addLinearPoint(10.0, 5.0));
+    REQUIRE(curve.mutPointAtIndex(0) != nullptr);
+    REQUIRE(curve.mutPointAtIndex(1) != nullptr);
+    static_cast<void>(curve.mutPointAtIndex(0)->setUndeletable(true));
+    static_cast<void>(curve.mutPointAtIndex(0)->select());
+    curve.setDecayBeginIndex(1);
+    static_cast<void>(curve._update());
+
+    const auto states = curve.capturePointStates();
+    const int modification_count = curve.modificationCount();
+    curve.clear();
+    static_cast<void>(curve.addLinearPoint(99.0, 99.0));
+    REQUIRE(curve.pointCount() == 1);
+
+    curve.restorePointStates(states);
+    CHECK(curve.modificationCount() > modification_count);
+    REQUIRE(curve.pointCount() == 2);
+    CHECK(curve.capturePointStates() == states);
+    static_cast<void>(curve._update());
+    CHECK(curve.capturePointStates() == states);
+    CHECK(curve.pointAtIndex(0)->isSelected());
+    CHECK_FALSE(curve.pointAtIndex(0)->isDeleteable());
+    CHECK(curve.pointAtIndex(1)->isDecayBegin());
+
+    auto reordered = states;
+    std::swap(reordered[0], reordered[1]);
+    curve.restorePointStates(reordered);
+    static_cast<void>(curve._update());
+    CHECK(curve.capturePointStates() == reordered);
+
+    const int before_pointer_edit = curve.modificationCount();
+    curve.mutPointAtIndex(0)->setY(42.0);
+    CHECK(curve.modificationCount() > before_pointer_edit);
+    CHECK(curve.pointAtIndex(0)->pos().y == Catch::Approx(42.0));
+}
+
+TEST_CASE(
+    "BezierValueCurve setLimits clamp dragged points to the configured max",
+    "[BezierValueCurve][Limits]"
+) {
+    BezierValueCurve curve;
+    static_cast<void>(curve.addLinearPoint(10.0, 200.0));
+    static_cast<void>(curve.addLinearPoint(20.0, 300.0));
+    curve.setLimits(0.0, 255.0, 190.0, 410.0);
+    curve.selectAllPoints();
+    curve.rememberAllPoints();
+    REQUIRE(curve.moveRememberedSelectedPoints({1000.0, 1000.0}));
+    CHECK(curve.pointAtIndex(0)->pos().x == Catch::Approx(255.0));
+    CHECK(curve.pointAtIndex(0)->pos().y == Catch::Approx(410.0));
+    CHECK(curve.pointAtIndex(1)->pos().x == Catch::Approx(255.0));
+    CHECK(curve.pointAtIndex(1)->pos().y == Catch::Approx(410.0));
+
+    static_cast<void>(curve.mutPointAtIndex(0)->setHorizontalFixed(true));
+    curve.rememberAllPoints();
+    REQUIRE(curve.moveRememberedSelectedPoints({-1000.0, -1000.0}));
+    CHECK(curve.pointAtIndex(0)->pos().x == Catch::Approx(255.0));
+    CHECK(curve.pointAtIndex(0)->pos().y == Catch::Approx(190.0));
 }

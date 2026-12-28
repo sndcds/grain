@@ -42,6 +42,7 @@ class LevelCurveControlPage final : public ContentPage {
 
         auto& preview = parent.addChild<View>();
         preview.setStyle(styles.level_curve_control_preview);
+
         auto& control = preview.addChild<LevelCurveControl>();
         control.setStyle(styles.preview_level_curve_control);
         control.setAccessibilityLabel("Level curve points");

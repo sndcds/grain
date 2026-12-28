@@ -339,10 +339,12 @@ DemoStyles::DemoStyles() {
         level_curve_state,
         level_curve_state
     );
-    preview_level_curve_control.visual.normal.border = {0.0F, 0.0F, 0.0F, 0.5F};
+    preview_level_curve_control.visual.normal.border = {0.0F, 0.0F, 0.0F, 1.0F};
+    preview_level_curve_control.visual.normal.border_width = 1.0;
     preview_level_curve_control.visual.disabled.background = DemoColors::kDisabledGrey;
     preview_level_curve_control.visual.disabled.border = {0.55F, 0.55F, 0.55F, 0.5F};
     preview_level_curve_control.visual.corner_radius = 4.0;
+    preview_level_curve_control.element.padding = {8.0, 8.0, 8.0, 8.0};
     setFixedSize(preview_level_curve_control.element.sizing.width, 420.0);
     setFixedSize(preview_level_curve_control.element.sizing.height, 240.0);
 

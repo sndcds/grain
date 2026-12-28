@@ -203,6 +203,24 @@ target_compile_features(
         cxx_std_23
 )
 
+add_executable(
+        GrainBezierValueCurveAllocationTests
+        Geometry/BezierValueCurveAllocationTests.cpp
+)
+
+target_link_libraries(
+        GrainBezierValueCurveAllocationTests
+        PRIVATE
+        Grain
+        GrainWarnings
+)
+
+target_compile_features(
+        GrainBezierValueCurveAllocationTests
+        PRIVATE
+        cxx_std_23
+)
+
 if(GRAIN_ENABLE_SANITIZERS)
     target_link_libraries(
             GrainTests
@@ -214,11 +232,21 @@ if(GRAIN_ENABLE_SANITIZERS)
             PRIVATE
             GrainSanitizers
     )
+    target_link_libraries(
+            GrainBezierValueCurveAllocationTests
+            PRIVATE
+            GrainSanitizers
+    )
 endif()
 
 add_test(
         NAME GrainConvolutionStreamAllocationTests
         COMMAND GrainConvolutionStreamAllocationTests
+)
+
+add_test(
+        NAME GrainBezierValueCurveAllocationTests
+        COMMAND GrainBezierValueCurveAllocationTests
 )
 
 if(APPLE)

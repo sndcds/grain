@@ -1,5 +1,7 @@
 #include <grain/UI/BezierCurveControl.hpp>
 
+#include "LayoutUtils.hpp"
+
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/MenuPopup.hpp>
 
@@ -14,6 +16,11 @@
 namespace Grain {
 namespace {
 
+auto hasFiniteEdges(const Rectd& rect) noexcept -> bool {
+    return Detail::layoutHasDrawableArea(rect) && std::isfinite(rect.right())
+        && std::isfinite(rect.bottom());
+}
+
 auto commandPressed(const Event& event) noexcept -> bool {
     return event.hasKeyModifier(KeyModifiers::Command) || event.hasKeyModifier(KeyModifiers::Super);
 }
@@ -21,6 +28,11 @@ auto commandPressed(const Event& event) noexcept -> bool {
 auto shortcutPressed(const Event& event) noexcept -> bool {
     return commandPressed(event) || event.hasKeyModifier(KeyModifiers::Control)
         || event.hasKeyModifier(KeyModifiers::Alt);
+}
+
+auto historyShortcutPressed(const Event& event) noexcept -> bool {
+    return !event.hasKeyModifier(KeyModifiers::Alt)
+        && (commandPressed(event) || event.hasKeyModifier(KeyModifiers::Control));
 }
 
 auto pointTypeForKey(KeyCode key) noexcept -> std::optional<BezierCurveControl::PointType> {
@@ -74,6 +86,9 @@ auto BezierCurveControl::handleEvent(const Event& event) -> bool {
     if (!enabled_ || !visible()) {
         return false;
     }
+    if (deferEditOperation([this, event] { static_cast<void>(handleEvent(event)); })) {
+        return true;
+    }
 
     std::uint64_t serial = interaction_serial_;
     try {
@@ -121,6 +136,13 @@ auto BezierCurveControl::handleKeyDown(const Event& event) -> bool {
     }
     if (event.key_ == KeyCode::Escape) {
         return clearInteraction(true);
+    }
+    if (historyShortcutPressed(event) && event.key_ == KeyCode::Z) {
+        return event.hasKeyModifier(KeyModifiers::Shift) ? redo() : undo();
+    }
+    if (historyShortcutPressed(event) && event.key_ == KeyCode::Y
+        && !event.hasKeyModifier(KeyModifiers::Shift)) {
+        return redo();
     }
     if (event.key_ == KeyCode::A && commandPressed(event)) {
         return selectAllPoints();
@@ -174,7 +196,7 @@ auto BezierCurveControl::handleKeyDown(const Event& event) -> bool {
 auto BezierCurveControl::handleMouseDown(const Event& event) -> bool {
     if (event.mouse_button_ != MouseButton::Left || curve_ == nullptr
         || !std::isfinite(event.mouse_pos_.x) || !std::isfinite(event.mouse_pos_.y)
-        || !layout_result_.bounds.contains(event.mouse_pos_)) {
+        || !layout_result_.bounds.contains(event.mouse_pos_) || !hasFiniteEdges(curveRect())) {
         return false;
     }
 
@@ -215,15 +237,24 @@ auto BezierCurveControl::handleMouseDown(const Event& event) -> bool {
             : part == Part::Right       ? DragMode::Right
                                         : DragMode::Point;
         drag_point_index_ = hit_index;
-        drag_anchor_view_ = posToView(point->pos());
+        const auto anchor = tryPosToView(point->pos());
         const Vec2d origin = part == Part::Left ? point->pos() + point->left()
             : part == Part::Right               ? point->pos() + point->right()
                                                 : point->pos();
-        drag_origin_view_ = posToView(origin);
+        const auto origin_view = tryPosToView(origin);
+        if (!anchor.has_value() || !origin_view.has_value()) {
+            return false;
+        }
+        drag_anchor_view_ = *anchor;
+        drag_origin_view_ = *origin_view;
         const Vec2d opposite = part == Part::Left ? point->pos() + point->right()
             : part == Part::Right                 ? point->pos() + point->left()
                                                   : point->pos();
-        drag_opposite_length_ = posToView(opposite).distance(drag_anchor_view_);
+        const auto opposite_view = tryPosToView(opposite);
+        drag_opposite_length_valid_ = opposite_view.has_value();
+        drag_opposite_length_ = drag_opposite_length_valid_
+            ? opposite_view->distance(drag_anchor_view_)
+            : 0.0;
         curve_->rememberAllPoints();
         static_cast<void>(commitChanges(previous_modification, previous_selection));
         return serial == interaction_serial_ && interactionActive();
@@ -233,8 +264,17 @@ auto BezierCurveControl::handleMouseDown(const Event& event) -> bool {
         for (std::int32_t index = 1; index < curve_->pointCount(); ++index) {
             const auto model = segmentBezier(index - 1);
             std::array<Vec2d, 4> view;
+            bool view_valid = true;
             for (std::size_t point_index = 0; point_index < view.size(); ++point_index) {
-                view[point_index] = posToView(model.pos_[point_index]);
+                const auto projected = tryPosToView(model.pos_[point_index]);
+                if (!projected.has_value()) {
+                    view_valid = false;
+                    break;
+                }
+                view[point_index] = *projected;
+            }
+            if (!view_valid) {
+                continue;
             }
             const Bezier view_bezier{view[0], view[1], view[2], view[3]};
             const double t
@@ -350,7 +390,9 @@ auto BezierCurveControl::handleMouseMove(const Event& event) -> bool {
         point->setRight(relative);
     }
 
-    if (point->isSmooth()) {
+    const bool update_opposite = point->isSmooth()
+        && (point->pointType() != PointType::Smooth1 || drag_opposite_length_valid_);
+    if (update_opposite) {
         Vec2d tangent = drag_anchor_view_ - new_origin;
         if (point->pointType() == PointType::Smooth1) {
             tangent.setLength(drag_opposite_length_);
@@ -422,6 +464,9 @@ auto BezierCurveControl::showContextMenu(const Vec2d& pos) -> bool {
     const bool has_points = curve_->hasPoints();
     const bool has_selection = selectedPointsCount() > 0;
     const std::vector<PopupItem> items{
+        {.label = "Undo", .status = disabledIf(!canUndo()), .tag = menuTag(MenuAction::Undo)},
+        {.label = "Redo", .status = disabledIf(!canRedo()), .tag = menuTag(MenuAction::Redo)},
+        {.type = PopupItemType::Separator},
         {.label = "Linear",
          .status = disabledIf(!has_selection),
          .tag = menuTag(MenuAction::Linear)},
@@ -535,6 +580,10 @@ auto BezierCurveControl::performMenuAction(MenuAction action) -> bool {
         return alignSelectedPoints(Alignment::Bottom);
     case MenuAction::AlignZero:
         return alignSelectedPoints(Alignment::No);
+    case MenuAction::Undo:
+        return undo();
+    case MenuAction::Redo:
+        return redo();
     default:
         return false;
     }
@@ -547,6 +596,10 @@ auto BezierCurveControl::handleMouseWheel(const Event& event) -> bool {
         return false;
     }
 
+    const auto rect = curveRect();
+    if (!hasFiniteEdges(rect)) {
+        return false;
+    }
     if (commandPressed(event)) {
         if (event.mouse_wheel_.y == 0.0) {
             return false;
@@ -554,10 +607,6 @@ auto BezierCurveControl::handleMouseWheel(const Event& event) -> bool {
         return zoomAt(posFromView(event.mouse_pos_), std::exp(event.mouse_wheel_.y * 0.05));
     }
 
-    const auto rect = curveRect();
-    if (rect.width <= 0.0 || rect.height <= 0.0) {
-        return false;
-    }
     const Vec2d delta{
         -event.mouse_wheel_.x * range_.width() / rect.width,
         event.mouse_wheel_.y * range_.height() / rect.height

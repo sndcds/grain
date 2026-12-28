@@ -103,18 +103,18 @@ void Button::drawFocusIndicator(
 ) const {
     constexpr double focus_width = 3.0;
 
-    auto r = bounds;
-    r.inset(focus_width / 2.0);
-
+    gc.save();
+    gc.setBlendMode(ColorBlendMode::Normal);
     gc.setStrokeColor({1, 0, 0, 0.5F});
     gc.setStrokeWidth(focus_width);
 
+    auto r = bounds;
+    r.inset(focus_width / 2.0);
+
     gc.beginPath();
-    gc.addRoundRectPath(
-        r,
-        cornerRadius(bounds) - focus_width / 2.0
-    );
+    gc.addRoundRectPath(r, cornerRadius(bounds));
     gc.strokePath();
+    gc.restore();
 }
 
 void Button::setTitle(std::string title) {

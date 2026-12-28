@@ -72,24 +72,42 @@ void LevelCurveControl::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         }
     }
 
-    const double border_width = style_.visual.border_width;
-    if (border_width > 0.0 && std::isfinite(border_width)) {
-        const double inset = border_width * 0.5;
-        const Rectd border_rect{
-            bounds.x + inset,
-            bounds.y + inset,
-            std::max(0.0, bounds.width - 2.0 * inset),
-            std::max(0.0, bounds.height - 2.0 * inset)
-        };
-        if (border_rect.width > 0.0 && border_rect.height > 0.0) {
-            gc.beginPath();
-            gc.addRoundRectPath(border_rect, std::max(0.0, style_.visual.corner_radius - inset));
-            gc.setStrokeColor(colors.border);
-            gc.setStrokeWidth(border_width);
-            gc.strokePath();
-        }
+    const double border_width = colors.border_width.value_or(style_.visual.border_width);
+    if (std::isfinite(border_width) && border_width > 0.0) {
+        auto r = bounds;
+        r.inset(border_width * 0.5);
+
+        gc.beginPath();
+        gc.addRoundRectPath(r, std::max(0.0, style_.visual.corner_radius));
+        gc.setStrokeColor(colors.border);
+        gc.setStrokeWidth(border_width);
+        gc.strokePath();
     }
 
+    gc.restore();
+}
+
+void LevelCurveControl::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const {
+    if (!focused() || !canGetFocus() || !bounds.isValid()) {
+        return;
+    }
+
+    constexpr double focus_width = 3.0;
+    const double radius = std::isfinite(style_.visual.corner_radius)
+        ? std::max(0.0, style_.visual.corner_radius)
+        : 0.0;
+
+    auto r = bounds;
+    r.inset(focus_width * 0.5);
+
+    gc.save();
+    gc.setBlendMode(ColorBlendMode::Normal);
+    gc.setStrokeColor(Color{1.0F, 0.0F, 0.0F, 0.5F});
+    gc.setStrokeWidth(focus_width);
+
+    gc.beginPath();
+    gc.addRoundRectPath(r, radius);
+    gc.strokePath();
     gc.restore();
 }
 

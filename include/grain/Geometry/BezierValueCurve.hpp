@@ -7,6 +7,8 @@
 #include <grain/Geometry/Geometry.hpp>
 #include <grain/Container/List.hpp>
 
+#include <vector>
+
 
 namespace Grain {
 
@@ -17,7 +19,7 @@ class BezierValueCurvePoint {
     friend class BezierValueCurve;
 
 public:
-    enum Status : int8_t {
+    enum Status : uint8_t {
         None = 0x0,
         Selected = 0x1 << 0,
         Undeletable = 0x1 << 1,
@@ -26,23 +28,23 @@ public:
         DecayBegin = 0x1 << 4,
 
         Fixed = FixedX | FixedY,
-        FixedEnd = FixedX | Undeletable
+        FixedEnd = FixedX | Undeletable,
     };
 
-    enum class Part : int8_t {
+    enum class Part : uint8_t {
         None,
         Point,
         Left,
-        Right
+        Right,
     };
 
-    enum class PointType : int8_t {
+    enum class PointType : uint8_t {
         Linear,
         Corner,
         Left,
         Right,
         Smooth1,
-        Smooth2
+        Smooth2,
     };
 
 protected:
@@ -137,6 +139,16 @@ public:
 
 class BezierValueCurve {
 public:
+    struct PointState {
+        Vec2d pos{};
+        Vec2d left{};
+        Vec2d right{};
+        BezierValueCurvePoint::PointType point_type = BezierValueCurvePoint::PointType::Linear;
+        BezierValueCurvePoint::Status status = BezierValueCurvePoint::Status::None;
+
+        auto operator==(const PointState&) const -> bool = default;
+    };
+
     enum Error : int8_t {
         kErr_ToFewPoints,
         kErr_StartIndexOutOfRange,
@@ -202,6 +214,12 @@ public:
         return points_;
     }
 
+    // Lightweight mementos copy point data only, never curve ownership or
+    // weighted-sample storage. Restoration is atomic and preserves the supplied
+    // point order; derived geometry is invalidated for the next update.
+    [[nodiscard]] auto capturePointStates() const -> std::vector<PointState>;
+    void restorePointStates(const std::vector<PointState>& states);
+
     [[nodiscard]] auto pointCount() const -> int32_t { return static_cast<int32_t>(points_.size()); }
     [[nodiscard]] auto mutPointAtIndex(int32_t index) -> BezierValueCurvePoint*;
     [[nodiscard]] auto pointAtIndex(int32_t index) const -> const BezierValueCurvePoint*;
@@ -224,6 +242,7 @@ public:
 
 
     auto setTypeOfSelectedPoints(BezierValueCurvePoint::PointType point_type) -> bool;
+    auto setFixedSelectedPoints(bool horizontal_fixed, bool vertical_fixed) -> bool;
     auto horizontalCenterSelectedPoints() -> bool;
     auto verticalCenterSelectedPoints() -> bool;
     auto alignSelectedPoints(Alignment align) -> bool;

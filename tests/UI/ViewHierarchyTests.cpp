@@ -108,3 +108,38 @@ TEST_CASE("View removeAllChildren empties only the target subtree",
     CHECK(container.elementCount_() == 0);
     CHECK(root.elementCount_() == 2);
 }
+
+TEST_CASE("View suppresses hover for other elements while a drag is captured",
+          "[View][Hierarchy][Hover][Mouse]") {
+    View root;
+    auto& first = root.addChild<Button>("First");
+    auto& second = root.addChild<Button>("Second");
+    root.setLayoutBounds(Rectd{0.0, 0.0, 200.0, 100.0});
+    root.updateLayoutIfNeeded();
+
+    const auto first_center = first.bounds().center();
+    const auto second_center = second.bounds().center();
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, first_center));
+    CHECK(first.hovered());
+    CHECK_FALSE(second.hovered());
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseButtonDown, first_center, MouseButton::Left));
+    REQUIRE(first.pressed());
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, second_center));
+    CHECK_FALSE(first.hovered());
+    CHECK_FALSE(second.hovered());
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, {300.0, 300.0}));
+    CHECK_FALSE(first.hovered());
+    CHECK_FALSE(second.hovered());
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseButtonUp, {300.0, 300.0}, MouseButton::Left));
+    CHECK_FALSE(first.hovered());
+    CHECK_FALSE(second.hovered());
+
+    root.dispatchMouseEvent(mouseEvent(EventType::MouseMove, second_center));
+    CHECK_FALSE(first.hovered());
+    CHECK(second.hovered());
+}

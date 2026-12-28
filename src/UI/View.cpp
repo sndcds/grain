@@ -998,11 +998,16 @@ void View::dispatchMouseEvent(const Event& event) {
 
     mouse_pos_ = event.mouse_pos_;
 
-    // Update component hover independently of mouse capture.
+    // Update component hover independently of mouse capture. While a mouse
+    // button is captured (dragging), suppress hover so moving outside the
+    // captured element does not hover other elements.
     auto update_hover = [this](const Vec2d& pos) -> UIElement* {
         UIElement* target = hitTest(pos);
 
         Component* component = target != nullptr ? target->asComponent() : nullptr;
+        if (mouse_capture_target_ != nullptr) {
+            component = nullptr;
+        }
 
         updateHoveredComponent(component);
 
@@ -1013,7 +1018,7 @@ void View::dispatchMouseEvent(const Event& event) {
 
     case EventType::MouseMove: {
 
-        // Hover always follows the actual pointer position.
+        // Hover follows the pointer, except while another element has capture.
         UIElement* hovered_target = update_hover(event.mouse_pos_);
 
         // Mouse capture controls event delivery, not hover.
