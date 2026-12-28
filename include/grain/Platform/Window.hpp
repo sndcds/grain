@@ -3,6 +3,9 @@
 #include <grain/Events/Emitter.hpp>
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Input/Event.hpp>
+#include <grain/UI/UIPalette.hpp>
+
+#include <optional>
 
 #include <sigslot/signal.hpp>
 
@@ -43,6 +46,13 @@ class Window : public sigslot::observer_st {
     [[nodiscard]] auto rootView() const -> const View&;
 
     [[nodiscard]] auto contentBounds() const -> Rectd;
+
+    // Optional window palette override. Ignored while the App palette is
+    // authoritative: effectivePalette() returns the App palette only.
+    [[nodiscard]] auto paletteOverride() const -> std::optional<UIPalette>;
+    void setPaletteOverride(std::optional<UIPalette> palette);
+    [[nodiscard]] auto effectivePalette() const -> UIPalette;
+    void notifyPaletteChanged();
 
     void show();
     void requestRedraw();

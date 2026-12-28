@@ -1,7 +1,9 @@
 #include <grain/UI/UIElement.hpp>
 
 #include <grain/Graphics/GraphicContext.hpp>
+#include <grain/Platform/App.hpp>
 #include <grain/Platform/Platform.hpp>
+#include <grain/Platform/Window.hpp>
 #include <grain/UI/View.hpp>
 
 #include <atomic>
@@ -211,6 +213,13 @@ auto UIElement::hostWindow() const noexcept -> Window* {
 
     const View* root = view->rootView();
     return root != nullptr ? root->host_window_ : nullptr;
+}
+
+auto UIElement::effectivePalette() const -> UIPalette {
+    // The App palette is authoritative. Window/View/Component palette
+    // overrides are intentionally ignored so global styling cannot be
+    // changed below the app level.
+    return App::instance().palette();
 }
 
 void UIElement::notifyAccessibilityHierarchyChanged() {

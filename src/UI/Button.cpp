@@ -14,6 +14,11 @@ namespace Grain {
 
 Button::Button(std::string title, bool selected) : title_(std::move(title)), selected_(selected) {
     style_.visual = defaultButtonVisualStyle();
+
+    // Default button dimensions: at least 24pt high, with horizontal padding.
+    style_.element.sizing.height.min_value = 24.0;
+    style_.element.padding.left = 12.0;
+    style_.element.padding.right = 12.0;
 }
 
 auto Button::titleContentRect(const Rectd& bounds) const -> Rectd {
@@ -42,8 +47,46 @@ auto Button::currentColors() const -> const ControlStateStyle& {
     return style_.visual.normal;
 }
 
-auto Button::currentBorderWidth(const ControlStateStyle& colors) const -> double {
-    return colors.border_width.value_or(style_.visual.border_width);
+auto Button::paletteColorsForCurrentState() const -> ControlStateStyle {
+    const auto& state = currentColors();
+    const auto defaults = defaultButtonVisualStyle();
+    const auto palette = effectivePalette();
+
+    const ControlStateStyle* default_state = &defaults.normal;
+    std::optional<Color> background = palette.surface;
+    std::optional<Color> foreground = palette.foreground;
+    if (&state == &style_.visual.disabled) {
+        default_state = &defaults.disabled;
+        background = palette.fill_disabled;
+        foreground = palette.muted;
+    } else if (&state == &style_.visual.pressed) {
+        default_state = &defaults.pressed;
+        background = palette.fill_pressed;
+    } else if (&state == &style_.visual.hovered) {
+        default_state = &defaults.hovered;
+        background = palette.fill_hover;
+    } else if (&state == &style_.visual.selected
+               || &state == &style_.visual.selected_hovered) {
+        default_state = &defaults.selected;
+        background = palette.fill_selected;
+        foreground = palette.foreground_selected;
+    } else if (&state == &style_.visual.default_state) {
+        default_state = &defaults.default_state;
+        background = palette.accent;
+        foreground = palette.surface;
+    }
+
+    auto pick = [](const Color& value, const Color& default_value,
+                   const std::optional<Color>& palette_value) -> Color {
+        return value != default_value ? value : palette_value.value_or(value);
+    };
+
+    ControlStateStyle resolved = state;
+    resolved.background = pick(state.background, default_state->background, background);
+    resolved.foreground = pick(state.foreground, default_state->foreground, foreground);
+    resolved.border = pick(state.border, default_state->border, palette.border);
+    resolved.accent = pick(state.accent, default_state->accent, palette.accent);
+    return resolved;
 }
 
 auto Button::cornerRadius(const Rectd& bounds) const -> double {
@@ -65,17 +108,23 @@ void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         return;
     }
 
-    const auto& colors = currentColors();
+    const auto colors = paletteColorsForCurrentState();
     const double radius = cornerRadius(bounds);
+
+    auto button_rect = bounds;
+    button_rect.inset(4);
 
     gc.setFillColor(colors.background);
     gc.beginPath();
-    gc.addRoundRectPath(bounds, radius);
+    gc.addRoundRectPath(button_rect, radius);
+    gc.clipPath();
+    gc.beginPath();
+    gc.addRoundRectPath(button_rect, radius);
     gc.fillPath();
 
-    const double border_width = currentBorderWidth(colors);
+    const double border_width = style_.visual.border_width;
     if (std::isfinite(border_width) && border_width > 0.0) {
-        auto r = bounds;
+        auto r = button_rect;
         r.inset(style_.visual.border_width / 2.0);
 
         gc.setStrokeColor(colors.border);
@@ -85,7 +134,12 @@ void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         gc.strokePath();
     }
 
-    const auto& font = this->font();
+    const auto palette = effectivePalette();
+    const auto& default_font = defaultButtonVisualStyle().font;
+    const FontStyle& font_style = style_.visual.font == default_font && palette.button_font.has_value()
+        ? *palette.button_font
+        : style_.visual.font;
+    const auto font = FontCache::shared().get(font_style);
     if (font != nullptr && font->isValid()) {
         gc.drawTextInRect(
             title_,
@@ -102,10 +156,11 @@ void Button::drawFocusIndicator(
     const Rectd& bounds
 ) const {
     constexpr double focus_width = 3.0;
+    const auto focus_color = effectivePalette().focus.value_or(defaultUIPalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 0.5F}));
 
     gc.save();
     gc.setBlendMode(ColorBlendMode::Normal);
-    gc.setStrokeColor({1, 0, 0, 0.5F});
+    gc.setStrokeColor(focus_color);
     gc.setStrokeWidth(focus_width);
 
     auto r = bounds;
@@ -334,6 +389,10 @@ void Button::layoutSizing() {
     const auto& font = this->font();
     layout_result_.intrinsic_size
         = font != nullptr && font->isValid() ? font->textDimension(title_.c_str()) : Sized{};
+
+    // Reserve extra surrounding focus area in the preferred width. Horizontal
+    // padding is added on top of this by Component::layoutPreferredSizing().
+    layout_result_.intrinsic_size.width += 8.0;
 }
 
 } // namespace Grain

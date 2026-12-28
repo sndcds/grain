@@ -7,6 +7,7 @@
 
 #include <concepts>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -140,6 +141,7 @@ class View : public UIElement {
     void layoutSizing() override;
     void layoutPreferredSizing() override;
     void layoutGrow() override;
+    void applyCollapseRules();
 
     auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
 
@@ -147,9 +149,24 @@ class View : public UIElement {
 
     virtual void setStyle(const LayoutViewStyle& style);
 
+    // Background helpers. setBackground() uses the standard App palette
+    // background color; setTransparent() makes the view draw no background.
+    void setBackground();
+    void setTransparent();
+
     [[nodiscard]] auto style() const -> const LayoutViewStyle& {
         return style_;
     }
+
+    // Partial palette override for this view subtree. Ignored while the App
+    // palette is authoritative: effectivePalette() returns the App palette.
+    [[nodiscard]] auto paletteOverride() const -> std::optional<UIPalette> override {
+        return palette_override_;
+    }
+    void setPaletteOverride(std::optional<UIPalette> palette);
+    void notifyPaletteChanged();
+    void onPaletteChanged(const UIPalette& palette) override;
+    Grain::Events::Emitter<> paletteChanged;
 
     void clearHoverState();
 
@@ -280,6 +297,7 @@ class View : public UIElement {
     MouseButton mouse_capture_button_ = MouseButton::None;
 
     LayoutViewStyle style_{};
+    std::optional<UIPalette> palette_override_;
     Window* host_window_ = nullptr;
 
     friend class LayoutEngine;

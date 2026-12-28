@@ -34,7 +34,8 @@ class ButtonPage final : public ContentPage {
         preview.setStyle(styles.preview);
 
         auto& button = preview.addChild<Button>("Click me");
-        button.setStyle(styles.preview_button);
+        // Keep widget geometry, but clear explicit color overrides so the App
+        // palette drives the button colors through effectivePalette().
 
         auto& feedback = parent.addChild<Label>("Clicks: 0");
         feedback.setStyle(styles.status);

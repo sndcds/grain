@@ -18,6 +18,7 @@ public:
     Input input_;
     uint64_t next_window_id = 1;
     bool running_ = false;
+    UIPalette palette_ = defaultUIPalette();
 
     Impl() : platform_app_(Platform::createApp()) {}
 };
@@ -47,6 +48,23 @@ auto App::setIcon(const std::string& path) -> bool {
     }
 
     return impl_->platform_app_->setIcon(path);
+}
+
+auto App::palette() const -> UIPalette {
+    return impl_ != nullptr ? impl_->palette_ : defaultUIPalette();
+}
+
+void App::setPalette(const UIPalette& palette) {
+    if (impl_ == nullptr || impl_->palette_ == palette) {
+        return;
+    }
+    impl_->palette_ = palette;
+    for (auto& [tag, window] : impl_->windows_) {
+        if (window != nullptr) {
+            window->notifyPaletteChanged();
+        }
+    }
+    paletteChanged.emit();
 }
 
 auto App::setClipboardText(std::string_view text) -> bool {

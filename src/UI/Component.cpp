@@ -208,6 +208,19 @@ void Component::setFontStyle(const FontStyle& font_style) {
     setStyle(updated);
 }
 
+void Component::setPaletteOverride(std::optional<UIPalette> palette) {
+    if (palette_override_ == palette) {
+        return;
+    }
+    palette_override_ = std::move(palette);
+    onPaletteChanged(effectivePalette());
+}
+
+void Component::onPaletteChanged(const UIPalette& palette) {
+    (void)palette;
+    invalidate();
+}
+
 auto Component::font() const -> const std::shared_ptr<const Font>& {
     if (font_ == nullptr) {
         font_ = FontCache::shared().get(style_.visual.font);

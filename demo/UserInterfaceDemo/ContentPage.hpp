@@ -1,5 +1,9 @@
 #pragma once
 
+#include <grain/Color/Color.hpp>
+#include <grain/UI/UIPalette.hpp>
+
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +32,13 @@ class ContentPage {
 
   protected:
     virtual void buildBody(View& parent, const DemoStyles& styles) = 0;
+
+    // Background for this page's body view. Defaults to the App palette
+    // background; pages may override the hook, but the palette remains the
+    // source for the default color.
+    virtual auto pageBackground(const UIPalette& palette) const -> std::optional<Color> {
+        return palette.background;
+    }
 
     void addCommonStateControls(View& parent, const DemoStyles& styles, Component& target);
     void addCommonStateControls(

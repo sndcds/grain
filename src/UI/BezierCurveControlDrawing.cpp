@@ -218,7 +218,7 @@ void drawVerticalModelLine(
     if (!top.has_value() || !bottom.has_value() || top->x != bottom->x) {
         return;
     }
-    gc.setStrokeColor(Color{0.5F, 0.5F, 0.5F, 1.0F});
+    gc.setStrokeColor(control.effectivePalette().muted.value_or(Color{0.5F, 0.5F, 0.5F, 1.0F}));
     gc.setStrokeWidth(1.0);
     gc.beginPath();
     gc.moveTo(*top);
@@ -253,7 +253,7 @@ void drawDecayMarker(GraphicContext& gc, const BezierCurveControl& control) {
     if (!top.has_value() || !bottom.has_value() || top->x != bottom->x) {
         return;
     }
-    gc.setStrokeColor(Color{0.5F, 0.5F, 0.5F, 1.0F});
+    gc.setStrokeColor(control.effectivePalette().muted.value_or(Color{0.5F, 0.5F, 0.5F, 1.0F}));
     gc.setStrokeWidth(1.0);
     gc.beginPath();
     gc.moveTo(*top);
@@ -276,7 +276,7 @@ void drawAutomaticControlReferences(
     }
 
     const Color reference_color = control.enabled()
-        ? Color{1.0F, 0.0F, 0.0F, 1.0F}
+        ? control.effectivePalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 1.0F})
         : colors.foreground;
     const auto finite = [](const Vec2d& value) noexcept {
         return std::isfinite(value.x) && std::isfinite(value.y);
@@ -547,7 +547,7 @@ void BezierCurveControl::drawFocusIndicator(GraphicContext& gc, const Rectd& bou
 
     gc.save();
     gc.setBlendMode(ColorBlendMode::Normal);
-    gc.setStrokeColor(Color{1.0F, 0.0F, 0.0F, 0.5F});
+    gc.setStrokeColor(effectivePalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 0.5F}));
     gc.setStrokeWidth(focus_width);
     gc.beginPath();
     gc.addRoundRectPath(r, radius);

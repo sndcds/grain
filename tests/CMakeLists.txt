@@ -56,6 +56,7 @@ add_executable(
         UI/GradientControlTests.cpp
         UI/GradientControlDemoTests.cpp
         UI/LevelCurveControlTests.cpp
+        UI/UIPaletteTests.cpp
         UI/LevelCurveControlDemoTests.cpp
         UI/BezierCurveControlTests.cpp
         UI/BezierCurveControlDemoTests.cpp

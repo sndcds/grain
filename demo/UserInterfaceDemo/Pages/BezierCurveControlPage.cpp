@@ -78,11 +78,6 @@ class BezierCurveControlPage final : public ContentPage {
         secondary_preset_row.setStyle(styles.radio_group);
         auto& types = secondary_preset_row.addChild<Button>("Types");
         auto& fit = secondary_preset_row.addChild<Button>("Fit");
-        legacy.setStyle(styles.preview_button);
-        linear.setStyle(styles.preview_button);
-        smooth.setStyle(styles.preview_button);
-        types.setStyle(styles.preview_button);
-        fit.setStyle(styles.preview_button);
 
         static_cast<void>(legacy.clicked.connect([this] { resetLegacy(); }));
         static_cast<void>(linear.clicked.connect([this] {
@@ -117,8 +112,6 @@ class BezierCurveControlPage final : public ContentPage {
         history_row.setStyle(styles.radio_group);
         auto& undo = history_row.addChild<Button>("Undo");
         auto& redo = history_row.addChild<Button>("Redo");
-        undo.setStyle(styles.preview_button);
-        redo.setStyle(styles.preview_button);
         static_cast<void>(undo.clicked.connect([this] {
             if (control_ != nullptr) {
                 static_cast<void>(control_->undo());
@@ -158,9 +151,6 @@ class BezierCurveControlPage final : public ContentPage {
         auto& decay_none = decay_row.addChild<Button>("Decay none");
         auto& decay_point2 = decay_row.addChild<Button>("Decay point 2");
         auto& decay_point3 = decay_row.addChild<Button>("Decay point 3");
-        decay_none.setStyle(styles.preview_button);
-        decay_point2.setStyle(styles.preview_button);
-        decay_point3.setStyle(styles.preview_button);
         static_cast<void>(decay_none.clicked.connect([this] {
             decay_begin_setting_ = -1;
             applyPointSettings();
@@ -178,8 +168,6 @@ class BezierCurveControlPage final : public ContentPage {
         range_row.setStyle(styles.radio_group);
         auto& max_x_510 = range_row.addChild<Button>("Max X 510");
         auto& max_x_255 = range_row.addChild<Button>("Max X 255");
-        max_x_510.setStyle(styles.preview_button);
-        max_x_255.setStyle(styles.preview_button);
         static_cast<void>(max_x_510.clicked.connect([this] {
             max_x_setting_ = 510.0;
             if (control_ != nullptr) {

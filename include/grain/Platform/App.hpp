@@ -5,6 +5,7 @@
 #include <grain/Platform/Window.hpp>
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Events/Emitter.hpp>
+#include <grain/UI/UIPalette.hpp>
 
 #include <sigslot/signal.hpp>
 #include <memory>
@@ -25,6 +26,12 @@ public:
     auto operator = (App&&) -> App& = delete;
 
     auto setIcon(const std::string& path) -> bool;
+
+    // Global palette. This is authoritative: Window/View/Component overrides
+    // are ignored, and changes propagate to every window subtree.
+    [[nodiscard]] auto palette() const -> UIPalette;
+    void setPalette(const UIPalette& palette);
+    Grain::Events::Emitter<> paletteChanged;
 
     //--------------------------------------------------------------------------
     //  Clipboard
@@ -75,7 +82,7 @@ public:
 
 private:
     App();
-    ~App() = default;
+    ~App() override = default;
 
     void processEvent(const Event& event);
 

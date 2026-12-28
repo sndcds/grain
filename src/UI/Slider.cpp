@@ -40,7 +40,7 @@ void Slider::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
     // Draw the visual track.
     gc.beginPath();
-    gc.addRoundBarPath(track);
+    gc.addSmoothRoundedRectPath(track);
     gc.save();
     gc.clipPath();
 

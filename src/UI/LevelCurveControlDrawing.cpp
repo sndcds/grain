@@ -102,7 +102,7 @@ void LevelCurveControl::drawFocusIndicator(GraphicContext& gc, const Rectd& boun
 
     gc.save();
     gc.setBlendMode(ColorBlendMode::Normal);
-    gc.setStrokeColor(Color{1.0F, 0.0F, 0.0F, 0.5F});
+    gc.setStrokeColor(effectivePalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 0.5F}));
     gc.setStrokeWidth(focus_width);
 
     gc.beginPath();

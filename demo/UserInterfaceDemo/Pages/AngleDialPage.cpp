@@ -2,6 +2,7 @@
 #include "DemoStyles.hpp"
 
 #include <grain/Color/Color.hpp>
+#include <grain/Platform/App.hpp>
 #include <grain/UI/AngleDial.hpp>
 #include <grain/UI/CheckBox.hpp>
 #include <grain/UI/Label.hpp>
@@ -80,8 +81,9 @@ class AngleDialPage final : public ContentPage {
         dial.setTrackSize(10.0);
         dial.setHandleSize(16.0);
         dial.setStep(FixValue(1), FixValue(10));
-        const Color indicator_blue{0.2F, 0.5F, 1.0F, 1.0F};
-        dial.setIndicatorColor(indicator_blue);
+        const auto palette = App::instance().palette();
+        const Color indicator_accent = palette.accent.value_or(Color::transparent());
+        dial.setIndicatorColor(indicator_accent);
 
         auto& feedback = parent.addChild<Label>("");
         feedback.setStyle(styles.status);
@@ -138,8 +140,8 @@ class AngleDialPage final : public ContentPage {
             dial.setHandleSize(checked ? 24.0 : 16.0);
         }));
         static_cast<void>(blue_indicator.checkedChanged.connect([&dial,
-                                                                 indicator_blue](bool checked) {
-            dial.setIndicatorColor(checked ? indicator_blue : Color::black());
+                                                                 indicator_accent](bool checked) {
+            dial.setIndicatorColor(checked ? indicator_accent : App::instance().palette().foreground.value_or(Color::transparent()));
         }));
 
         addCommonStateControls(parent, styles, dial);

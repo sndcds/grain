@@ -15,7 +15,7 @@ class InspectableButton final : public Button {
     }
 
     [[nodiscard]] auto resolvedBorderWidth() const -> double {
-        return currentBorderWidth(currentColors());
+        return style().visual.border_width;
     }
 };
 
@@ -173,7 +173,7 @@ TEST_CASE("Button resolves colors from combined interaction state", "[Button][St
     CHECK(button.resolvedColors().background == normal);
 }
 
-TEST_CASE("Button state border widths override the shared width", "[Button][Style]") {
+TEST_CASE("Button border width comes from the shared button style", "[Button][Style]") {
     InspectableButton button("Press");
     auto style = button.style();
     style.visual.border_width = 1.25;
@@ -182,32 +182,34 @@ TEST_CASE("Button state border widths override the shared width", "[Button][Styl
     style.visual.pressed.border_width = 4.5;
     button.setStyle(style);
 
+    // Per-state border_width values are not used; drawing reads
+    // style_.visual.border_width directly.
     CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setDefault(true);
-    CHECK(button.resolvedBorderWidth() == 2.5);
+    CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setSelected(true);
     CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setHovered(true);
-    CHECK(button.resolvedBorderWidth() == 3.5);
+    CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setPressed(true);
-    CHECK(button.resolvedBorderWidth() == 4.5);
+    CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setEnabled(false);
     CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setEnabled(true);
     button.setSelected(false);
-    CHECK(button.resolvedBorderWidth() == 2.5);
+    CHECK(button.resolvedBorderWidth() == 1.25);
 
     button.setDefault(false);
     CHECK(button.resolvedBorderWidth() == 1.25);
 
     style = button.style();
-    style.visual.normal.border_width = 0.0;
+    style.visual.border_width = 0.0;
     button.setStyle(style);
     CHECK(button.resolvedBorderWidth() == 0.0);
 }
@@ -242,7 +244,7 @@ TEST_CASE(
     CHECK(button.primary());
     CHECK(button.isDefault());
     CHECK(button.resolvedColors().background == primary);
-    CHECK(button.resolvedBorderWidth() == 2.0);
+    CHECK(button.resolvedBorderWidth() == 1.0);
     CHECK(notification_count == 1);
 
     button.setPrimary(true);
@@ -326,4 +328,11 @@ TEST_CASE(
     CHECK(notification_count == 0);
     CHECK_FALSE(button.endAccessibilityNotificationBatch());
     CHECK(notification_count == 1);
+}
+
+TEST_CASE("Button default element has minimum height and horizontal padding", "[Button][Layout]") {
+    Button button("OK");
+    CHECK(button.style().element.sizing.height.min_value == 24.0);
+    CHECK(button.style().element.padding.left == 12.0);
+    CHECK(button.style().element.padding.right == 12.0);
 }

@@ -77,8 +77,6 @@ auto defaultLabelVisualStyle() -> ComponentVisualStyle {
 auto defaultButtonVisualStyle() -> ComponentVisualStyle {
     ComponentVisualStyle style;
     style.font.size = 16.0F;
-    style.hovered.background = {1.0F, 0.8F, 0.8F, 1.0F};
-    style.pressed.background = {0.9F, 0.6F, 0.6F, 1.0F};
     return style;
 }
 

@@ -136,6 +136,42 @@ void View::setStyle(const LayoutViewStyle& style) {
     }
 }
 
+void View::setBackground() {
+    auto style = style_;
+    const auto palette = effectivePalette();
+    style.background =
+        palette.background.value_or(palette.surface.value_or(style.background));
+    setStyle(style);
+}
+
+void View::setTransparent() {
+    auto style = style_;
+    style.background = Color::transparent();
+    setStyle(style);
+}
+
+void View::setPaletteOverride(std::optional<UIPalette> palette) {
+    if (palette_override_ == palette) {
+        return;
+    }
+    palette_override_ = std::move(palette);
+    notifyPaletteChanged();
+}
+
+void View::notifyPaletteChanged() {
+    traverse([this](UIElement& element) {
+        element.onPaletteChanged(element.effectivePalette());
+        return true;
+    });
+    requestRedraw();
+}
+
+void View::onPaletteChanged(const UIPalette& palette) {
+    (void)palette;
+    requestRedraw();
+    paletteChanged.emit();
+}
+
 auto View::canRemoveChild(const UIElement* child) const noexcept -> bool {
     static_cast<void>(child);
     return true;
@@ -352,7 +388,7 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
     // Drawing clips every descendant to this View's bounds. Apply the same
     // boundary before testing direct component children, whose own bounds may
     // extend beyond the ancestor's visible clip.
-    if (!visible_ || !contains(pos)) {
+    if (!visible_ || layout_result_.collapsed || !contains(pos)) {
         return nullptr;
     }
 
@@ -361,7 +397,8 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
         UIElement* child = it.get();
 
         if (auto* component = child->asComponent()) {
-            if (!component->visible() || !component->enabled()) {
+            if (!component->visible() || component->layout_result_.collapsed ||
+                !component->enabled()) {
                 continue;
             }
 
@@ -374,7 +411,8 @@ auto View::hitTest(const Vec2d& pos) -> UIElement* {
             const auto mapped = view->mapRectFromParent(Rectd{pos.x, pos.y, 0.0, 0.0});
             const Vec2d child_pos{mapped.x, mapped.y};
 
-            if (!view->visible() || !view->contains(child_pos)) {
+            if (!view->visible() || view->layout_result_.collapsed ||
+                !view->contains(child_pos)) {
                 continue;
             }
 
@@ -399,7 +437,7 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
 
         if (auto* component = child->asComponent()) {
 
-            if (!component->visible()) {
+            if (!component->visible() || component->layout_result_.collapsed) {
                 continue;
             }
 
@@ -418,7 +456,7 @@ void View::drawChildren(GraphicContext& gc, const Rectd& dirty_rect) {
             }
         } else if (auto* view = child->asView()) {
 
-            if (!view->visible()) {
+            if (!view->visible() || view->layout_result_.collapsed) {
                 continue;
             }
 
@@ -447,7 +485,7 @@ void View::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         updateLayoutIfNeeded();
     }
 
-    if (!visible_) {
+    if (!visible_ || layout_result_.collapsed) {
         return;
     }
 
@@ -499,6 +537,9 @@ void View::layoutSizing() {
     Sized new_size = {0, 0};
 
     for (const auto& child : children_) {
+        if (child->layout_result_.collapsed) {
+            continue;
+        }
         const auto& child_size = child->layout_result_.preferred_size;
 
         if (style_.direction == LayoutDirection::TopToBottom) {
@@ -539,7 +580,89 @@ void View::layoutPreferredSizing() {
     layout_result_.preferred_size.height = Detail::layoutPreferredAxisSize(sizing.height, height);
 }
 
+void View::applyCollapseRules() {
+    if (style_.collapse_rules.empty()) {
+        return;
+    }
+
+    const auto& element = style_.element;
+    const bool vertical = style_.direction == LayoutDirection::TopToBottom;
+
+    double main_size = vertical ? layout_result_.allocated_size.height
+                                : layout_result_.allocated_size.width;
+    main_size = Detail::layoutNonNegativeFinite(
+        main_size - (vertical ? element.padding.top + element.padding.bottom
+                              : element.padding.left + element.padding.right));
+
+    const double gap = children_.size() > 1
+        ? static_cast<double>(children_.size() - 1) *
+              Detail::layoutNonNegativeFinite(element.child_gap)
+        : 0.0;
+
+    auto mainFixedSize = [&](UIElement& child) -> double {
+        const auto sizing = child.element().sizing;
+        const auto& axis = vertical ? sizing.height : sizing.width;
+        if (axis.type == LayoutSizingType::Fixed) {
+            return Detail::layoutAxisMinimum(axis);
+        }
+        return vertical ? child.layout_result_.preferred_size.height
+                        : child.layout_result_.preferred_size.width;
+    };
+
+    auto findChild = [&](const std::string& id) -> UIElement* {
+        for (auto& child : children_) {
+            if (child->element().id == id) {
+                return child.get();
+            }
+        }
+        return nullptr;
+    };
+
+    double fixed_visible = gap;
+    for (auto& child : children_) {
+        if (!child->layout_result_.collapsed) {
+            fixed_visible += mainFixedSize(*child);
+        }
+    }
+    double content_size = Detail::layoutNonNegativeFinite(main_size - fixed_visible);
+
+    // Collapse in configured priority order while content is too small.
+    for (const auto& rule : style_.collapse_rules) {
+        auto* child = findChild(rule.child_id);
+        if (child == nullptr || child->layout_result_.collapsed) {
+            continue;
+        }
+        const auto sizing = child->element().sizing;
+        const auto& axis = vertical ? sizing.height : sizing.width;
+        if (axis.type != LayoutSizingType::Fixed) {
+            continue;
+        }
+        if (content_size < rule.min_content_size) {
+            child->layout_result_.collapsed = true;
+            fixed_visible -= mainFixedSize(*child);
+            content_size = Detail::layoutNonNegativeFinite(main_size - fixed_visible);
+        }
+    }
+
+    // Re-expand in reverse order when there is enough room again.
+    for (auto it = style_.collapse_rules.rbegin(); it != style_.collapse_rules.rend(); ++it) {
+        auto* child = findChild(it->child_id);
+        if (child == nullptr || !child->layout_result_.collapsed) {
+            continue;
+        }
+        const double candidate = Detail::layoutNonNegativeFinite(
+            main_size - (fixed_visible + mainFixedSize(*child)));
+        if (candidate >= it->min_content_size) {
+            child->layout_result_.collapsed = false;
+            fixed_visible += mainFixedSize(*child);
+            content_size = candidate;
+        }
+    }
+}
+
 void View::layoutGrow() {
+    applyCollapseRules();
+
     const auto& element = style_.element;
     const bool vertical = style_.direction == LayoutDirection::TopToBottom;
 
@@ -566,6 +689,10 @@ void View::layoutGrow() {
 
     for (auto& child : children_) {
         auto& result = child->layout_result_;
+        if (result.collapsed) {
+            result.allocated_size = {0.0, 0.0};
+            continue;
+        }
         const auto sizing = child->element().sizing;
         const auto& axis = vertical ? sizing.height : sizing.width;
         const double preferred_main =

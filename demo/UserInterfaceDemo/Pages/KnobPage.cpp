@@ -2,6 +2,7 @@
 #include "DemoStyles.hpp"
 
 #include <grain/Color/Color.hpp>
+#include <grain/Platform/App.hpp>
 #include <grain/UI/CheckBox.hpp>
 #include <grain/UI/Knob.hpp>
 #include <grain/UI/Label.hpp>
@@ -77,8 +78,9 @@ class KnobPage final : public ContentPage {
         );
         knob.setTrackSize(6.0);
         knob.setTrackAngleOffset(20.0);
-        const Color indicator_blue{0.2F, 0.5F, 1.0F, 1.0F};
-        knob.setIndicatorColor(indicator_blue);
+        const auto palette = App::instance().palette();
+        const Color indicator_accent = palette.accent.value_or(Color::transparent());
+        knob.setIndicatorColor(indicator_accent);
 
         auto& feedback = parent.addChild<Label>("");
         feedback.setStyle(styles.status);
@@ -122,8 +124,8 @@ class KnobPage final : public ContentPage {
             knob.setTrackSize(checked ? 12.0 : 6.0);
         }));
         static_cast<void>(blue_indicator.checkedChanged.connect([&knob,
-                                                                 indicator_blue](bool checked) {
-            knob.setIndicatorColor(checked ? indicator_blue : Color::black());
+                                                                 indicator_accent](bool checked) {
+            knob.setIndicatorColor(checked ? indicator_accent : App::instance().palette().foreground.value_or(Color::transparent()));
         }));
 
         addCommonStateControls(parent, styles, knob);

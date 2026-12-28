@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 namespace Grain {
 
@@ -131,6 +132,44 @@ public:
             static_cast<float>((value >> 8) & 0xff) / 255.0f,
             static_cast<float>(value & 0xff) / 255.0f
         };
+    }
+
+    // Create a color from "#RGB", "#RRGGBB", or "#RRGGBBAA" hex text.
+    // Invalid input returns transparent black.
+    [[nodiscard]] static constexpr auto fromHex(std::string_view text) -> Color {
+        std::uint32_t value = 0;
+        int digits = 0;
+        for (char c : text) {
+            if (c == '#') {
+                continue;
+            }
+            int digit = -1;
+            if (c >= '0' && c <= '9') {
+                digit = c - '0';
+            } else if (c >= 'a' && c <= 'f') {
+                digit = c - 'a' + 10;
+            } else if (c >= 'A' && c <= 'F') {
+                digit = c - 'A' + 10;
+            } else {
+                return transparent();
+            }
+            if (digits >= 8) {
+                return transparent();
+            }
+            value = (value << 4) | static_cast<std::uint32_t>(digit);
+            ++digits;
+        }
+        if (digits == 3) {
+            const std::uint32_t r = (value >> 8) & 0xf;
+            const std::uint32_t g = (value >> 4) & 0xf;
+            const std::uint32_t b = value & 0xf;
+            value = (r << 28) | (r << 24) | (g << 20) | (g << 16) | (b << 12) | (b << 8) | 0xff;
+        } else if (digits == 6) {
+            value = (value << 8) | 0xff;
+        } else if (digits != 8) {
+            return transparent();
+        }
+        return fromRGBA32(value);
     }
 
     float lumina601() const noexcept {

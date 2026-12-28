@@ -5,14 +5,18 @@
 namespace Grain::UserInterfaceDemo {
 
 struct DemoColors {
-    inline static constexpr Color kBlack{0.0F, 0.0F, 0.0F, 1.0F};
-    inline static constexpr Color kWhite{1.0F, 1.0F, 1.0F, 1.0F};
-    inline static constexpr Color kGrey{0.55F, 0.55F, 0.55F, 1.0F};
-    inline static constexpr Color kDarkGrey{0.11F, 0.11F, 0.11F, 1.0F};
-    inline static constexpr Color kMediumGrey{0.23F, 0.23F, 0.23F, 1.0F};
-    inline static constexpr Color kLightGrey{0.96F, 0.96F, 0.96F, 1.0F};
-    inline static constexpr Color kDisabledGrey{0.78F, 0.78F, 0.78F, 1.0F};
-    inline static constexpr Color kFocusRed{1.0F, 0.0F, 0.0F, 1.0F};
+    // Mirrors defaultUIPalette()/the supplied draft image.
+    inline static const Color kBlack = Color::fromHex("#333333");          // foreground
+    inline static const Color kWhite = Color::fromHex("#FAFAFA");          // surface
+    inline static const Color kGrey = Color::fromHex("#A6A6A6");             // muted
+    inline static const Color kDarkGrey = Color::fromHex("#262626");        // fill_selected
+    inline static const Color kMediumGrey = Color::fromHex("#454545");
+    inline static const Color kLightGrey = Color::fromHex("#F5F5F5");       // background
+    inline static const Color kDisabledGrey = Color::fromHex("#EDEDED");    // fill_disabled
+    inline static const Color kFocusRed = Color::fromHex("#FF000080");      // focus
+    inline static const Color kFill = Color::fromHex("#E3E3E3");
+    inline static const Color kFillHover = Color::fromHex("#D3D3D3");
+    inline static const Color kForegroundSelected = Color::fromHex("#B3B3B3");
 };
 
 struct DemoStyles {

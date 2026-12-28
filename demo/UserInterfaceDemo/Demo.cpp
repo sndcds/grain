@@ -51,6 +51,7 @@ Demo::Demo(App& app) : app_(&app) {
     addPage("LevelCurveControl", makeLevelCurveControlPage);
     addPage("BezierCurveControl", makeBezierCurveControlPage);
     addPage("ProgressIndicator", makeProgressIndicatorPage);
+    addPage("Palette", makePalettePage);
 
     // Cross-axis Percent sizing is resolved when the vertical stack has a
     // flexible main-axis child. Keep the spacer invisible and out of accessibility.
@@ -59,7 +60,6 @@ Demo::Demo(App& app) : app_(&app) {
     spacer.setAccessibilityHidden(true);
 
     auto& quit = sidebar_->addChild<Button>("Quit");
-    quit.setStyle(styles_.sidebar_button);
     static_cast<void>(quit.clicked.connect([this] {
         if (app_ != nullptr) {
             app_->quit();
@@ -88,7 +88,6 @@ void Demo::addPage(const std::string& title, PageFactory factory) {
     pages_.push_back({title, std::move(factory)});
 
     auto& button = sidebar_->addChild<Button>(title);
-    button.setStyle(styles_.sidebar_button);
     sidebar_buttons_.push_back(&button);
     static_cast<void>(button.clicked.connect([this, index] { showPage(index); }));
 }

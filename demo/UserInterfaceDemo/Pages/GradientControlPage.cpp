@@ -1,6 +1,7 @@
 #include "ContentPage.hpp"
 #include "DemoStyles.hpp"
 
+#include <grain/Platform/App.hpp>
 #include <grain/UI/Button.hpp>
 #include <grain/UI/GradientControl.hpp>
 #include <grain/UI/Label.hpp>
@@ -64,18 +65,12 @@ class GradientControlPage final : public ContentPage {
         auto& select_all = edit_row.addChild<Button>("Select all");
         auto& flip = edit_row.addChild<Button>("Flip");
         auto& stretch = edit_row.addChild<Button>("Stretch");
-        select_all.setStyle(styles.preview_button);
-        flip.setStyle(styles.preview_button);
-        stretch.setStyle(styles.preview_button);
 
         auto& second_edit_row = parent.addChild<View>();
         second_edit_row.setStyle(styles.radio_group);
         auto& distribute = second_edit_row.addChild<Button>("Distribute");
         auto& remove = second_edit_row.addChild<Button>("Delete selected");
         auto& reset = second_edit_row.addChild<Button>("Reset");
-        distribute.setStyle(styles.preview_button);
-        remove.setStyle(styles.preview_button);
-        reset.setStyle(styles.preview_button);
 
         static_cast<void>(select_all.clicked.connect([this] {
             if (control_ != nullptr) {
@@ -115,13 +110,11 @@ class GradientControlPage final : public ContentPage {
         auto& red = color_row.addChild<Button>("Red");
         auto& green = color_row.addChild<Button>("Green");
         auto& blue = color_row.addChild<Button>("Blue");
-        red.setStyle(styles.preview_button);
-        green.setStyle(styles.preview_button);
-        blue.setStyle(styles.preview_button);
 
-        const Color red_color{0.9F, 0.1F, 0.1F, 1.0F};
-        const Color green_color{0.1F, 0.7F, 0.2F, 1.0F};
-        const Color blue_color{0.1F, 0.3F, 0.95F, 1.0F};
+        const auto palette = App::instance().palette();
+        const Color red_color = palette.danger.value_or(Color::transparent());
+        const Color green_color = palette.accent.value_or(Color::transparent());
+        const Color blue_color = palette.fill_selected.value_or(Color::transparent());
         static_cast<void>(red.clicked.connect([this, red_color] {
             if (control_ != nullptr) {
                 static_cast<void>(control_->setSelectedColor(red_color));
@@ -142,8 +135,6 @@ class GradientControlPage final : public ContentPage {
         mode_row.setStyle(styles.radio_group);
         auto& single = mode_row.addChild<Button>("Single color");
         auto& two = mode_row.addChild<Button>("Two colors");
-        single.setStyle(styles.preview_button);
-        two.setStyle(styles.preview_button);
         static_cast<void>(single.clicked.connect([this] {
             if (control_ != nullptr) {
                 static_cast<void>(control_->setSelectedStopsTwoColored(false));

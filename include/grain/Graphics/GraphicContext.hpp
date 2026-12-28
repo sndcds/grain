@@ -107,7 +107,10 @@ class GraphicContext {
     void addPath(const GraphicPath& path);
     void addPath(const GraphicCompoundPath& path);
 
-    void addRoundBarPath(const Rectd& rect);
+    // Smooth capsule/bar variant.
+    void addSmoothRoundedRectPath(const Rectd& rect);
+    // Simple rounded-rect/bar variant with one cubic per corner.
+    void addRoundRectPath(const Rectd& rect);
     void addRoundRectPath(const Rectd& rect, double radius);
 
     //--------------------------------------------------------------------------

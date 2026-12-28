@@ -45,7 +45,7 @@ void CheckBox::drawIndicator(
         return;
     }
 
-    gc.setStrokeColor(Color::white());
+    gc.setStrokeColor(effectivePalette().surface.value_or(Color::white()));
     gc.setStrokeWidth(std::max(1.0, rect.width / 8.0));
     gc.setStrokeCapStyle(StrokeCapStyle::Round);
     gc.setStrokeJoinStyle(StrokeJoinStyle::Round);

@@ -1,4 +1,5 @@
 #include <grain/Platform/Window.hpp>
+#include <grain/Platform/App.hpp>
 #include <grain/UI/View.hpp>
 
 #include "../../include/grain/Platform/Platform.hpp"
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace Grain {
@@ -16,6 +18,7 @@ class Window::Impl {
 
     std::unique_ptr<Platform::Window> platform_window_;
     std::unique_ptr<View> root_view_;
+    std::optional<UIPalette> palette_override_;
 
     explicit Impl(uint64_t id, std::unique_ptr<Platform::Window> platform_window)
         : id_(id), platform_window_(std::move(platform_window)) {}
@@ -59,6 +62,31 @@ auto Window::contentBounds() const -> Rectd {
     }
 
     return impl_->platform_window_->contentBounds();
+}
+
+auto Window::paletteOverride() const -> std::optional<UIPalette> {
+    return impl_ != nullptr ? impl_->palette_override_ : std::nullopt;
+}
+
+void Window::setPaletteOverride(std::optional<UIPalette> palette) {
+    if (impl_ == nullptr || impl_->palette_override_ == palette) {
+        return;
+    }
+    impl_->palette_override_ = std::move(palette);
+    notifyPaletteChanged();
+}
+
+auto Window::effectivePalette() const -> UIPalette {
+    // App palette is authoritative; window-level overrides are ignored.
+    return App::instance().palette();
+}
+
+void Window::notifyPaletteChanged() {
+    if (impl_ == nullptr || impl_->root_view_ == nullptr) {
+        return;
+    }
+    impl_->root_view_->notifyPaletteChanged();
+    requestRedraw();
 }
 
 void Window::show() {

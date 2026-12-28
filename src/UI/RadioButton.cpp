@@ -207,7 +207,7 @@ void RadioButton::drawIndicator(GraphicContext& gc, const Rectd& rect,
     gc.beginPath();
     gc.addEllipsePath(
         {rect.x + inset, rect.y + inset, rect.width - 2.0 * inset, rect.height - 2.0 * inset});
-    gc.setFillColor(Color::white());
+    gc.setFillColor(effectivePalette().surface.value_or(Color::white()));
     gc.fillPath();
 }
 

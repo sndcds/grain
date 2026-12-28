@@ -390,6 +390,7 @@ target_sources(
         src/UI/ComboBox.cpp
         src/UI/SelectionModel.cpp
         src/UI/Component.cpp
+        src/UI/UIPalette.cpp
         src/UI/UIStyle.cpp
         src/UI/LabelTextLayout.cpp
         src/UI/Label.cpp

@@ -46,16 +46,14 @@ ContentPage::ContentPage(std::string title, std::string description)
     : title_(std::move(title)), description_(std::move(description)) {}
 
 void ContentPage::build(View& parent, const DemoStyles& styles) {
-    auto& title = parent.addChild<Label>(title_);
-    title.setStyle(styles.page_title);
+    (void)styles;
+    parent.addChild<Label>(title_);
 
     if (!description_.empty()) {
-        auto& description = parent.addChild<Label>(description_);
-        description.setStyle(styles.description);
+        parent.addChild<Label>(description_);
     }
 
     auto& body = parent.addChild<View>();
-    body.setStyle(styles.page_body);
     buildBody(body, styles);
 }
 
@@ -74,19 +72,15 @@ void ContentPage::addCommonStateControls(
     const DemoStyles& styles,
     const std::vector<Component*>& targets
 ) {
-    auto& heading = parent.addChild<Label>("DEMO ELEMENT STATE");
-    heading.setStyle(styles.section);
+    (void)styles;
+    parent.addChild<Label>("DEMO ELEMENT STATE");
 
     auto& row = parent.addChild<View>();
-    row.setStyle(styles.state_row);
 
     auto& disabled = row.addChild<CheckBox>("Disabled");
-    disabled.setStyle(styles.toggle);
     auto& hidden = row.addChild<CheckBox>("Hidden");
-    hidden.setStyle(styles.toggle);
 
     auto& status = parent.addChild<Label>("");
-    status.setStyle(styles.status);
 
     static_cast<void>(disabled.checkedChanged.connect([targets, &status](bool checked) {
         for (auto* target : targets) {

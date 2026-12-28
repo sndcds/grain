@@ -4,11 +4,13 @@
 #include <grain/UI/Accessibility.hpp>
 #include <grain/UI/LayoutResult.hpp>
 #include <grain/UI/LayoutStyle.hpp>
+#include <grain/UI/UIPalette.hpp>
 
 #include <sigslot/signal.hpp>
 
 #include <cstdint>
 #include <exception>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -131,6 +133,17 @@ class UIElement : public sigslot::observer_st {
     virtual auto layoutPositioning(const Rectd& bounds) -> LayoutResult& = 0;
 
     [[nodiscard]] virtual auto element() const -> LayoutElementStyle = 0;
+
+    // Palette override for this element. Ignored while the App palette is
+    // authoritative: effectivePalette() returns the App palette only.
+    [[nodiscard]] virtual auto paletteOverride() const -> std::optional<UIPalette> {
+        return std::nullopt;
+    }
+    [[nodiscard]] auto effectivePalette() const -> UIPalette;
+    // Called on every descendant when an ancestor palette changes.
+    virtual void onPaletteChanged(const UIPalette& palette) {
+        (void)palette;
+    }
 
     // Accessibility metadata belongs to the existing element hierarchy. Hidden
     // elements and their subtrees are omitted by accessibility tree walkers.

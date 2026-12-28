@@ -58,7 +58,6 @@ class Button : public Component {
     [[nodiscard]] virtual auto titleContentRect(const Rectd& bounds) const -> Rectd;
 
     [[nodiscard]] auto currentColors() const -> const ControlStateStyle&;
-    [[nodiscard]] auto currentBorderWidth(const ControlStateStyle& colors) const -> double;
     [[nodiscard]] auto focusIndicatorCornerRadius(const Rectd& bounds) const -> double override;
 
     // Called after the enabled check and before clicked observers. Derived
@@ -75,6 +74,9 @@ class Button : public Component {
   private:
     void deliverNotifications(bool title_changed, bool accessibility_changed);
     [[nodiscard]] auto cornerRadius(const Rectd& bounds) const -> double;
+    // Resolves the current state through effectivePalette(); explicit style
+    // colors that differ from the default button style remain local overrides.
+    [[nodiscard]] auto paletteColorsForCurrentState() const -> ControlStateStyle;
 
     std::string title_;
     bool selected_ = false;

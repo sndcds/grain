@@ -63,9 +63,6 @@ class LevelCurveControlPage final : public ContentPage {
         auto& linear = preset_row.addChild<Button>("Linear");
         auto& smooth = preset_row.addChild<Button>("Smooth");
         auto& reset = preset_row.addChild<Button>("Reset");
-        linear.setStyle(styles.preview_button);
-        smooth.setStyle(styles.preview_button);
-        reset.setStyle(styles.preview_button);
 
         static_cast<void>(linear.clicked.connect([this] {
             if (control_ != nullptr) {

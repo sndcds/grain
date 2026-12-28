@@ -18,5 +18,6 @@ auto makeGradientControlPage() -> std::unique_ptr<ContentPage>;
 auto makeLevelCurveControlPage() -> std::unique_ptr<ContentPage>;
 auto makeBezierCurveControlPage() -> std::unique_ptr<ContentPage>;
 auto makeProgressIndicatorPage() -> std::unique_ptr<ContentPage>;
+auto makePalettePage() -> std::unique_ptr<ContentPage>;
 
 } // namespace Grain::UserInterfaceDemo

@@ -9,7 +9,6 @@
 
 namespace Grain {
 
-
 //------------------------------------------------------------------------------
 //  Clip
 //------------------------------------------------------------------------------
@@ -47,18 +46,15 @@ void GraphicContext::setStrokeWidth(double width) {
     state_.line_width_ = width;
 }
 
-
 void GraphicContext::setStrokeJoinStyle(StrokeJoinStyle style) {
 
     state_.line_join_ = style;
 }
 
-
 void GraphicContext::setStrokeCapStyle(StrokeCapStyle style) {
 
     state_.line_cap_ = style;
 }
-
 
 //------------------------------------------------------------------------------
 //  Path
@@ -72,7 +68,6 @@ void GraphicContext::addRectPath(const Rectd& rect) {
     lineTo({rect.x, rect.y});
     closePath();
 }
-
 
 void GraphicContext::addFramePath(
     const Rectd& outer,
@@ -93,7 +88,6 @@ void GraphicContext::addFramePath(
     lineTo({inner.x, inner.bottom()});
     closePath();
 }
-
 
 void GraphicContext::addPath(const GraphicPath& path) {
 
@@ -190,11 +184,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
     }
 }
 
-
-//------------------------------------------------------------------------------
-//  Add compound path
-//------------------------------------------------------------------------------
-
 void GraphicContext::addPath(const GraphicCompoundPath& path) {
 
     const int32_t count = path.pathCount();
@@ -212,8 +201,7 @@ void GraphicContext::addPath(const GraphicCompoundPath& path) {
     }
 }
 
-
-void GraphicContext::addRoundBarPath(const Rectd& rect) {
+void GraphicContext::addSmoothRoundedRectPath(const Rectd& rect) {
 
     if (std::abs(rect.width - rect.height) <
         std::numeric_limits<double>::epsilon()) {
@@ -274,6 +262,37 @@ void GraphicContext::addRoundBarPath(const Rectd& rect) {
     }
 }
 
+void GraphicContext::addRoundRectPath(const Rectd& rect) {
+    if (rect.width == rect.height) {
+        addCirclePath(rect.center(), rect.width / 2.0);
+        return;
+    }
+
+    const double radius = std::min(rect.width, rect.height) / 2.0;
+
+    const double x0 = rect.x;
+    const double x1 = rect.x + radius;
+    const double x2 = rect.x + rect.width - radius;
+    const double x3 = rect.x + rect.width;
+
+    const double y0 = rect.y;
+    const double y1 = rect.y + radius;
+    const double y2 = rect.y + rect.height - radius;
+    const double y3 = rect.y + rect.height;
+
+    // Simple rounded corners: one cubic per corner with both control points
+    // on the sharp corner, instead of the smoother multi-control capsule.
+    moveTo({x1, y0});
+    lineTo({x2, y0});
+    curveTo({x3, y0}, {x3, y0}, {x3, y1});
+    lineTo({x3, y2});
+    curveTo({x3, y3}, {x3, y3}, {x2, y3});
+    lineTo({x1, y3});
+    curveTo({x0, y3}, {x0, y3}, {x0, y2});
+    lineTo({x0, y1});
+    curveTo({x0, y0}, {x0, y0}, {x1, y0});
+    closePath();
+}
 
 void GraphicContext::addRoundRectPath(
     const Rectd& rect,
@@ -377,7 +396,6 @@ void GraphicContext::addRoundRectPath(
     closePath();
 }
 
-
 //------------------------------------------------------------------------------
 //  Transform
 //------------------------------------------------------------------------------
@@ -387,23 +405,19 @@ void GraphicContext::translate(double x, double y) {
     state_.transform_ *= Mat3<double>::translation(x, y);
 }
 
-
 void GraphicContext::scale(double x, double y) {
 
     state_.transform_ *= Mat3<double>::scaling(x, y);
 }
-
 
 void GraphicContext::rotate(double radians) {
 
     state_.transform_ *= Mat3<double>::rotation(radians);
 }
 
-
 void GraphicContext::rotateDegrees(double degrees) {
 
     state_.transform_ *= Mat3<double>::rotationDegrees(degrees);
 }
-
 
 } // namespace Grain

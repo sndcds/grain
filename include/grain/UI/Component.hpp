@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace Grain {
 
@@ -99,6 +100,14 @@ class Component : public UIElement {
     void setStyle(const LayoutComponentStyle& style);
     void setFontStyle(const FontStyle& font_style);
 
+    // Optional component-local palette override. Ignored while the App
+    // palette is authoritative: effectivePalette() returns the App palette.
+    [[nodiscard]] auto paletteOverride() const -> std::optional<UIPalette> override {
+        return palette_override_;
+    }
+    void setPaletteOverride(std::optional<UIPalette> palette);
+    void onPaletteChanged(const UIPalette& palette) override;
+
     [[nodiscard]] auto style() const -> const LayoutComponentStyle& {
         return style_;
     }
@@ -143,6 +152,7 @@ class Component : public UIElement {
     friend class View;
 
     LayoutComponentStyle style_{};
+    std::optional<UIPalette> palette_override_;
 
     bool enabled_ = true;
     bool hovered_ = false;

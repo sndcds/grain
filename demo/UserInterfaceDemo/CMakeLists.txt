@@ -16,6 +16,7 @@ add_executable(
         Pages/LevelCurveControlPage.cpp
         Pages/BezierCurveControlPage.cpp
         Pages/ProgressIndicatorPage.cpp
+        Pages/PalettePage.cpp
 )
 
 target_include_directories(
