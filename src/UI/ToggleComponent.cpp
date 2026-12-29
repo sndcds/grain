@@ -53,6 +53,21 @@ void ToggleComponent::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     }
 }
 
+auto ToggleComponent::drawState(bool selected) const -> DrawState {
+
+    const bool is_pressed = pressed() && hovered();
+
+    if (selected) {
+        return is_pressed
+            ? DrawState::SelectedPressed
+            : DrawState::Selected;
+    }
+
+    return is_pressed
+        ? DrawState::Pressed
+        : DrawState::Normal;
+}
+
 void ToggleComponent::layoutSizing() {
     Button::layoutSizing();
     const double text_width =

@@ -1,6 +1,7 @@
 #include <grain/UI/Label.hpp>
 
 #include "LabelTextLayout.hpp"
+#include "ControlLayout.hpp"
 
 #include <grain/Graphics/GraphicContext.hpp>
 #include <grain/Text/Unicode/GraphemeSegmenter.hpp>
@@ -150,14 +151,16 @@ void Label::rebuildLines(double width) {
 }
 
 void Label::layoutSizing() {
-    rebuildLines(layout_result_.bounds.width);
+    const Rectd content = Detail::controlContentRect(layout_result_.bounds, style_.element.padding);
+    rebuildLines(content.width);
 }
 
 auto Label::layoutPositioning(const Rectd& bounds) -> LayoutResult& {
     auto& result = Component::layoutPositioning(bounds);
     const auto previous_preferred = result.preferred_size;
 
-    rebuildLines(bounds.width);
+    const Rectd content = Detail::controlContentRect(bounds, style_.element.padding);
+    rebuildLines(content.width);
     layoutPreferredSizing();
 
     if (result.preferred_size != previous_preferred) {
@@ -172,9 +175,10 @@ void Label::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         return;
     }
 
-    rebuildLines(layout_result_.bounds.width);
-
     const auto bounds = layout_result_.bounds;
+    const Rectd content = Detail::controlContentRect(bounds, style_.element.padding);
+    rebuildLines(content.width);
+
     const auto& colors = enabled_ ? style_.visual.normal : style_.visual.disabled;
     const auto& font = this->font();
     if (font == nullptr || !font->isValid()) {
@@ -207,11 +211,11 @@ void Label::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     }
 
     const double text_height = line_height_ * static_cast<double>(lines_.size());
-    double y = verticalOffset(style_.visual.text_alignment, bounds, text_height);
+    double y = verticalOffset(style_.visual.text_alignment, content, text_height);
     const auto horizontal = horizontalAlignment(style_.visual.text_alignment);
 
     for (const auto& line : lines_) {
-        const Rectd line_bounds{bounds.x, y, bounds.width, line_height_};
+        const Rectd line_bounds{content.x, y, content.width, line_height_};
         gc.drawTextInRect(String(line), line_bounds, horizontal, font.get(), colors.foreground);
         y += line_height_;
     }

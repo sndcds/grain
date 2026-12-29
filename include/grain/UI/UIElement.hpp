@@ -24,10 +24,19 @@ class View;
 class Window;
 
 class UIElement : public sigslot::observer_st {
-  public:
+
+public:
+    enum class DrawState : uint8_t {
+        Normal,
+        Pressed,
+        Selected,
+        SelectedPressed,
+    };
+
+public:
     UIElement();
     UIElement(const UIElement&) = delete;
-    virtual ~UIElement();
+    ~UIElement() override;
 
     // Owners call this on the main thread before resetting or tearing down an
     // element, after stopping and joining its producers. It is idempotent and
@@ -108,9 +117,39 @@ class UIElement : public sigslot::observer_st {
 
     virtual void draw(GraphicContext& gc, const Rectd& dirty_rect) = 0;
 
+    virtual auto drawState(bool selected = false) const -> DrawState;
+
     [[nodiscard]] virtual auto bounds() const -> const Rectd& {
         return layout_result_.bounds;
     }
+
+    // Utility for hit-testing a mouse position against this element's bounds.
+    [[nodiscard]] auto isMouseInsideBounds(const Vec2d& mouse_pos) const -> bool {
+        return bounds().contains(mouse_pos);
+    }
+
+    [[nodiscard]] auto preferredSize() const -> const Sized& {
+        return layout_result_.preferred_size;
+    }
+
+    [[nodiscard]] auto allocatedSize() const -> const Sized& {
+        return layout_result_.allocated_size;
+    }
+
+    void setAllocatedSize(const Sized& size) {
+        layout_result_.allocated_size = size;
+    };
+
+    // Shared rounded-control radius: use the requested radius when it is a
+    // positive finite value, otherwise derive a pill-like radius from the
+    // bounds height. Intended as a utility for all UI derivatives.
+    [[nodiscard]] static auto controlCornerRadius(
+        const Rectd& bounds,
+        double requested_corner_radius
+    ) -> double;
+
+    // True when a border width should actually be stroked: finite and > 0.
+    [[nodiscard]] static auto isVisibleBorderWidth(double border_width) -> bool;
 
     // Component rectangles start in their parent View's coordinate space. View
     // rectangles start in their own content space. Both map through the same

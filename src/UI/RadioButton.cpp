@@ -1,6 +1,7 @@
 #include <grain/UI/RadioButton.hpp>
 
 #include <grain/Graphics/GraphicContext.hpp>
+#include <grain/Platform/App.hpp>
 #include <grain/UI/View.hpp>
 
 #include <cmath>
@@ -155,7 +156,18 @@ struct RadioButton::GroupOperation {
     }
 };
 
-RadioButton::RadioButton(std::string title) : ToggleComponent(std::move(title)) {}
+RadioButton::RadioButton(std::string title) : ToggleComponent(std::move(title)) {
+    // Radio buttons are transparent and never use the accent color for the
+    // selected dot; they use the state foreground and border colors.
+    style_.visual.normal.background = Color::transparent();
+    style_.visual.hovered.background = Color::transparent();
+    style_.visual.pressed.background = Color::transparent();
+    style_.visual.selected.background = Color::transparent();
+    style_.visual.selected_hovered.background = Color::transparent();
+    style_.visual.active.background = Color::transparent();
+    style_.visual.default_state.background = Color::transparent();
+    style_.visual.disabled.background = Color::transparent();
+}
 
 void RadioButton::enqueueChecked(RadioButton& button, bool checked) {
     GroupOperation::enqueue(button, checked, false);
@@ -184,31 +196,59 @@ void RadioButton::onClick() {
     setChecked(true);
 }
 
-void RadioButton::drawIndicator(GraphicContext& gc, const Rectd& rect,
-                                const ControlStateStyle& colors) {
+void RadioButton::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const {
+    // Focus border uses the global focus color, same as Button.
+    const double line_width = App::instance().focusBorderWidth();
+    const auto color = effectivePalette().focusColor();
+    const double radius = controlCornerRadius(bounds, style_.visual.corner_radius);
+
+    gc.save();
+    gc.setBlendMode(ColorBlendMode::Normal);
+    gc.setStrokeColor(color);
+    gc.setStrokeWidth(line_width);
     gc.beginPath();
-    gc.addEllipsePath(rect);
-    gc.setFillColor(checked() ? colors.accent : colors.background);
-    gc.fillPath();
+    gc.addRoundRectPathWithOffset(bounds, radius, 0.0, line_width);
+    gc.strokePath();
+    gc.restore();
+}
 
-    if (std::isfinite(style_.visual.border_width) && style_.visual.border_width > 0.0) {
-        gc.beginPath();
-        gc.addEllipsePath(rect);
-        gc.setStrokeColor(colors.border);
-        gc.setStrokeWidth(style_.visual.border_width);
-        gc.strokePath();
+void RadioButton::drawIndicator(
+    GraphicContext& gc, const Rectd& rect,
+    const ControlStateStyle& colors
+) {
+
+    const auto palette = effectivePalette();
+
+    const auto center = rect.center();
+    const double radius = rect.width / 2.0;
+
+    auto draw_state = drawState(checked());
+
+
+    if (draw_state == DrawState::Normal) {
+        gc.setStrokeColor(palette.foregroundColor());
+        gc.setStrokeWidth(1.0);
+        gc.strokeCircle(center, radius - 0.5);
     }
-
-    if (!checked()) {
-        return;
+    else if (draw_state == DrawState::Pressed) {
+        gc.setStrokeColor(palette.foregroundColor());
+        gc.setStrokeWidth(2.0);
+        gc.strokeCircle(center, radius - 1.0);
     }
-
-    const double inset = rect.width * 0.28;
-    gc.beginPath();
-    gc.addEllipsePath(
-        {rect.x + inset, rect.y + inset, rect.width - 2.0 * inset, rect.height - 2.0 * inset});
-    gc.setFillColor(effectivePalette().surface.value_or(Color::white()));
-    gc.fillPath();
+    else if (draw_state == DrawState::Selected) {
+        gc.setStrokeColor(palette.foregroundColor());
+        gc.setStrokeWidth(1.0);
+        gc.strokeCircle(center, radius - 0.5);
+        gc.setFillColor(palette.foregroundColor());
+        gc.fillCircle(center, radius * 0.6);
+    }
+    else if (draw_state == DrawState::SelectedPressed) {
+        gc.setStrokeColor(palette.foregroundColor());
+        gc.setStrokeWidth(1.0);
+        gc.strokeCircle(center, radius - 0.5);
+        gc.setFillColor(palette.foregroundColor());
+        gc.fillCircle(center, radius * 0.5);
+    }
 }
 
 } // namespace Grain

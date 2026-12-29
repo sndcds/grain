@@ -16,6 +16,78 @@ auto UIPalette::fontForLevel(PaletteLevel level) const -> std::optional<FontStyl
     }
 }
 
+auto UIPalette::focusColor() const -> Color {
+    return focusColor(Color{1.0F, 0.0F, 0.0F, 0.5F});
+}
+
+auto UIPalette::focusColor(const Color& fallback) const -> Color {
+    return focus.value_or(defaultUIPalette().focus.value_or(fallback));
+}
+
+auto UIPalette::colorOr(const std::optional<Color>& value, const Color& fallback) -> Color {
+    return value.value_or(fallback);
+}
+
+auto UIPalette::fontOr(const std::optional<FontStyle>& value, const FontStyle& fallback) -> FontStyle {
+    return value.value_or(fallback);
+}
+
+auto UIPalette::backgroundColor() const -> Color {
+    return colorOr(background, colorOr(defaultUIPalette().background, Color{1.0F, 1.0F, 1.0F, 1.0F}));
+}
+
+auto UIPalette::surfaceColor() const -> Color {
+    return colorOr(surface, colorOr(defaultUIPalette().surface, Color{1.0F, 1.0F, 1.0F, 1.0F}));
+}
+
+auto UIPalette::foregroundColor() const -> Color {
+    return colorOr(foreground, colorOr(defaultUIPalette().foreground, Color{0.0F, 0.0F, 0.0F, 1.0F}));
+}
+
+auto UIPalette::foregroundSelectedColor() const -> Color {
+    return colorOr(foreground_selected, colorOr(defaultUIPalette().foreground_selected, Color{1.0F, 1.0F, 1.0F, 1.0F}));
+}
+
+auto UIPalette::mutedColor() const -> Color {
+    return colorOr(muted, colorOr(defaultUIPalette().muted, Color{0.65F, 0.65F, 0.65F, 1.0F}));
+}
+
+auto UIPalette::borderColor() const -> Color {
+    return colorOr(border, colorOr(defaultUIPalette().border, Color{0.78F, 0.78F, 0.78F, 1.0F}));
+}
+
+auto UIPalette::accentColor() const -> Color {
+    return colorOr(accent, colorOr(defaultUIPalette().accent, Color{0.2F, 0.5F, 1.0F, 1.0F}));
+}
+
+auto UIPalette::trackColor() const -> Color {
+    return colorOr(track, colorOr(defaultUIPalette().track, Color{0.94F, 0.94F, 0.94F, 1.0F}));
+}
+
+auto UIPalette::fillColor() const -> Color {
+    return colorOr(fill, colorOr(defaultUIPalette().fill, Color{0.89F, 0.89F, 0.89F, 1.0F}));
+}
+
+auto UIPalette::fillHoverColor() const -> Color {
+    return colorOr(fill_hover, colorOr(defaultUIPalette().fill_hover, Color{0.83F, 0.83F, 0.83F, 1.0F}));
+}
+
+auto UIPalette::fillPressedColor() const -> Color {
+    return colorOr(fill_pressed, colorOr(defaultUIPalette().fill_pressed, Color{0.65F, 0.65F, 0.65F, 1.0F}));
+}
+
+auto UIPalette::fillSelectedColor() const -> Color {
+    return colorOr(fill_selected, colorOr(defaultUIPalette().fill_selected, Color{0.15F, 0.15F, 0.15F, 1.0F}));
+}
+
+auto UIPalette::fillDisabledColor() const -> Color {
+    return colorOr(fill_disabled, colorOr(defaultUIPalette().fill_disabled, Color{0.93F, 0.93F, 0.93F, 1.0F}));
+}
+
+auto UIPalette::dangerColor() const -> Color {
+    return colorOr(danger, colorOr(defaultUIPalette().danger, Color{0.75F, 0.15F, 0.15F, 1.0F}));
+}
+
 auto defaultUIPalette() -> UIPalette {
     UIPalette palette;
     palette.background = Color::fromHex("#FBFBF8");

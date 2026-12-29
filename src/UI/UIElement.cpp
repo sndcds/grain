@@ -281,6 +281,11 @@ auto UIElement::parentView() const noexcept -> const View* {
     return parent != nullptr ? parent->asView() : nullptr;
 }
 
+auto UIElement::drawState(bool selected) const -> DrawState {
+    (void)selected;
+    return DrawState::Normal;
+}
+
 void UIElement::setAccessibilityLabel(std::string label) {
     if (accessibility_label_ == label) {
         return;
@@ -332,6 +337,16 @@ auto UIElement::performAccessibilityAction(AccessibilityAction action) -> bool {
     return false;
 }
 
+auto UIElement::controlCornerRadius(const Rectd& bounds, double requested_corner_radius) -> double {
+    return std::isfinite(requested_corner_radius) && requested_corner_radius > 0.0
+        ? requested_corner_radius
+        : bounds.height / 2.5;
+}
+
+auto UIElement::isVisibleBorderWidth(double border_width) -> bool {
+    return std::isfinite(border_width) && border_width > 0.0;
+}
+
 auto UIElement::focusIndicatorCornerRadius(const Rectd& bounds) const -> double {
     (void)bounds;
     return 0.0;
@@ -343,26 +358,23 @@ void UIElement::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) cons
     }
 
     const FocusStyle style = element().focus;
-
     const bool valid_color =
-        std::isfinite(style.color.red) && std::isfinite(style.color.green) &&
-        std::isfinite(style.color.blue) && std::isfinite(style.color.alpha) &&
-        style.color.alpha > 0.0f;
+        style.color.alpha > 0.0F && std::isfinite(style.color.red) &&
+        std::isfinite(style.color.green) && std::isfinite(style.color.blue) &&
+        std::isfinite(style.color.alpha);
 
-    if (!valid_color || !std::isfinite(style.line_width) || !std::isfinite(style.inset) ||
-        style.line_width <= 0.0 || style.inset < 0.0) {
+    if (!valid_color || !isVisibleBorderWidth(style.line_width) ||
+        !std::isfinite(style.inset) || style.inset < 0.0) {
         return;
     }
 
-    const double outline_inset = style.inset + style.line_width * 0.5;
-
+    const double outline_inset = style.inset + (style.line_width * 0.5);
     if (!std::isfinite(outline_inset)) {
         return;
     }
 
     Rectd outline_bounds = bounds;
     outline_bounds.inset(outline_inset);
-
     if (!outline_bounds.isValid()) {
         return;
     }
@@ -374,13 +386,14 @@ void UIElement::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) cons
     gc.setStrokeSolid();
 
     const double corner_radius = focusIndicatorCornerRadius(outline_bounds);
-    if (std::isfinite(corner_radius) && corner_radius > 0.0) {
+    if (isVisibleBorderWidth(corner_radius)) {
         gc.beginPath();
         gc.addRoundRectPath(outline_bounds, corner_radius);
         gc.strokePath();
     } else {
         gc.strokeRect(outline_bounds);
     }
+
     gc.restore();
 }
 

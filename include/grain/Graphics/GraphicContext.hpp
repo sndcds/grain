@@ -63,8 +63,15 @@ class GraphicContext {
     virtual void setShouldSmoothFonts(bool flag) = 0;
     virtual void setShouldSubpixelQuantizeFonts(bool flag) = 0;
 
-    virtual void setTextMatrix(double a, double b, double c, double d, double tx, double ty,
-                               bool flipped = true) = 0;
+    virtual void setTextMatrix(
+        double a,
+        double b,
+        double c,
+        double d,
+        double tx,
+        double ty,
+        bool flipped = true
+    ) = 0;
 
     //--------------------------------------------------------------------------
     //  Fill
@@ -107,11 +114,33 @@ class GraphicContext {
     void addPath(const GraphicPath& path);
     void addPath(const GraphicCompoundPath& path);
 
-    // Smooth capsule/bar variant.
-    void addSmoothRoundedRectPath(const Rectd& rect);
-    // Simple rounded-rect/bar variant with one cubic per corner.
-    void addRoundRectPath(const Rectd& rect);
+
+    // Simple rounded-rect/bar variant with one cubic per corner
     void addRoundRectPath(const Rectd& rect, double radius);
+
+    // Capsule/bar variant
+    void addRoundRectPath(const Rectd& rect);
+
+    // Apple like continuous rect variant
+    void addContinuousRectPath(const Rectd& rect, double radius);
+
+    void addRoundRectPathWithOffset(
+        const Rectd& rect,
+        double radius,
+        double offset,
+        double line_width
+    );
+
+    // Draws a checkmark inside a centered square derived from `rect`.
+    // check_scale scales the check around the square center; line_width_scale
+    // scales the stroke width. Both at 1.0 are tuned for a checkbox.
+    void drawCheckmark(
+        const Rectd& rect,
+        const Color& color,
+        double check_scale = 1.0,
+        double line_width_scale = 1.0
+    );
+
 
     //--------------------------------------------------------------------------
     //  Draw

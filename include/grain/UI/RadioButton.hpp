@@ -16,6 +16,7 @@ class RadioButton : public ToggleComponent {
     void setChecked(bool checked_value) override;
     void click() override;
     [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const override;
 
   protected:
     void onClick() override;

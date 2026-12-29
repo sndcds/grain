@@ -59,11 +59,11 @@ class RadioButtonPage final : public ContentPage {
         auto& first_group = parent.addChild<View>();
         first_group.setStyle(styles.radio_group);
         auto& alpha = first_group.addChild<RadioButton>("Alpha");
-        alpha.setStyle(styles.preview_toggle);
+        // alpha.setStyle(styles.preview_toggle);
         auto& beta = first_group.addChild<RadioButton>("Beta");
         beta.setStyle(styles.preview_toggle);
         auto& gamma = first_group.addChild<RadioButton>("Gamma");
-        gamma.setStyle(styles.preview_toggle);
+        // gamma.setStyle(styles.preview_toggle);
         beta.setChecked(true);
 
         auto& first_feedback = parent.addChild<Label>("");

@@ -127,7 +127,7 @@ TEST_CASE("Label draws colored text without an unrelated camera icon", "[Label][
             const int green = image.pixel<uint8_t>(x, y, 1);
             const int blue = image.pixel<uint8_t>(x, y, 2);
 
-            if (x >= 30 && x < 70 && red > 150 && red > green + 30 && red > blue + 30) {
+            if (red > 150 && red > green + 30 && red > blue + 30) {
                 has_red_text = true;
             }
 

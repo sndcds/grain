@@ -33,6 +33,12 @@ public:
     void setPalette(const UIPalette& palette);
     Grain::Events::Emitter<> paletteChanged;
 
+    // Global focus border line width for UI focus indicators.
+    [[nodiscard]] auto focusBorderWidth() const -> double;
+
+    // Resolved App background color: App palette -> default palette -> fallback.
+    [[nodiscard]] static auto backgroundColor() -> Color;
+
     //--------------------------------------------------------------------------
     //  Clipboard
     //--------------------------------------------------------------------------

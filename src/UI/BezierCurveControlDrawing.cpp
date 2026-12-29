@@ -276,7 +276,7 @@ void drawAutomaticControlReferences(
     }
 
     const Color reference_color = control.enabled()
-        ? control.effectivePalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 1.0F})
+        ? control.effectivePalette().focusColor(Color{1.0F, 0.0F, 0.0F, 1.0F})
         : colors.foreground;
     const auto finite = [](const Vec2d& value) noexcept {
         return std::isfinite(value.x) && std::isfinite(value.y);
@@ -547,7 +547,7 @@ void BezierCurveControl::drawFocusIndicator(GraphicContext& gc, const Rectd& bou
 
     gc.save();
     gc.setBlendMode(ColorBlendMode::Normal);
-    gc.setStrokeColor(effectivePalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 0.5F}));
+    gc.setStrokeColor(effectivePalette().focusColor());
     gc.setStrokeWidth(focus_width);
     gc.beginPath();
     gc.addRoundRectPath(r, radius);

@@ -189,21 +189,27 @@ void Window::handleEvent(const Event& event) {
     }
 }
 
-auto Window::create(uint64_t id, std::unique_ptr<Platform::Window> platform_window)
-    -> std::unique_ptr<Window> {
+auto Window::create(
+    uint64_t id,
+    std::unique_ptr<Platform::Window> platform_window
+) -> std::unique_ptr<Window>
+{
     if (!platform_window) {
         return nullptr;
     }
 
     auto impl = std::make_unique<Impl>(id, std::move(platform_window));
-
     auto window = std::unique_ptr<Window>(new Window(std::move(impl)));
-
-    Window* window_ptr = window.get();
+    // Window* window_ptr = window.get();
 
     auto view = std::make_unique<View>();
-    window->setRootView(std::move(view));
+    if (view) {
+        auto style = view->style();
+        style.background = Grain::App::backgroundColor();
+        view->setStyle(style);
+    }
 
+    window->setRootView(std::move(view));
     return window;
 }
 

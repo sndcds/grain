@@ -379,6 +379,9 @@ target_sources(
         src/UI/Accessibility.cpp
         src/UI/UIElement.cpp
         src/UI/View.cpp
+        src/UI/RowLayout.cpp
+        src/UI/ContainerView.cpp
+        src/UI/FlexLayout.cpp
         src/UI/Viewport.cpp
         src/UI/SignalView.cpp
         src/UI/SignalViewDrawing.cpp

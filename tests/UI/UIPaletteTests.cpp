@@ -94,3 +94,37 @@ TEST_CASE("UIPalette App palette is authoritative and lower overrides are ignore
 
     App::instance().setPalette(saved_app_palette);
 }
+
+TEST_CASE("UIPalette semantic accessors resolve override, default, and hard fallback", "[UIPalette]") {
+    const auto defaults = defaultUIPalette();
+
+    UIPalette empty;
+    CHECK(empty.backgroundColor() == defaults.backgroundColor());
+    CHECK(empty.surfaceColor() == defaults.surfaceColor());
+    CHECK(empty.foregroundColor() == defaults.foregroundColor());
+    CHECK(empty.foregroundSelectedColor() == defaults.foregroundSelectedColor());
+    CHECK(empty.mutedColor() == defaults.mutedColor());
+    CHECK(empty.borderColor() == defaults.borderColor());
+    CHECK(empty.focusColor() == defaults.focusColor());
+    CHECK(empty.accentColor() == defaults.accentColor());
+    CHECK(empty.trackColor() == defaults.trackColor());
+    CHECK(empty.fillColor() == defaults.fillColor());
+    CHECK(empty.fillHoverColor() == defaults.fillHoverColor());
+    CHECK(empty.fillPressedColor() == defaults.fillPressedColor());
+    CHECK(empty.fillSelectedColor() == defaults.fillSelectedColor());
+    CHECK(empty.fillDisabledColor() == defaults.fillDisabledColor());
+    CHECK(empty.dangerColor() == defaults.dangerColor());
+
+    UIPalette override_palette;
+    override_palette.focus = Color{0.0F, 1.0F, 0.0F, 1.0F};
+    override_palette.border = Color{0.1F, 0.2F, 0.3F, 1.0F};
+    CHECK(override_palette.focusColor() == Color{0.0F, 1.0F, 0.0F, 1.0F});
+    CHECK(override_palette.borderColor() == Color{0.1F, 0.2F, 0.3F, 1.0F});
+    CHECK(override_palette.backgroundColor() == defaults.backgroundColor());
+
+    CHECK(UIPalette::colorOr(std::nullopt, Color{1.0F, 0.0F, 0.0F, 1.0F}) == Color{1.0F, 0.0F, 0.0F, 1.0F});
+    CHECK(UIPalette::colorOr(Color{0.0F, 0.0F, 1.0F, 1.0F}, Color{1.0F, 0.0F, 0.0F, 1.0F}) ==
+          Color{0.0F, 0.0F, 1.0F, 1.0F});
+    CHECK(UIPalette::fontOr(std::nullopt, FontStyle{"F", 9.0F, false, false}) ==
+          FontStyle{"F", 9.0F, false, false});
+}

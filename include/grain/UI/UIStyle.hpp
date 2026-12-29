@@ -27,7 +27,7 @@ struct FontStyle {
 struct ControlStateStyle {
     Color foreground{0.12F, 0.12F, 0.12F, 1.0F};
     Color background{1, 1, 1, 1};
-    Color border{0, 0, 1, 1};
+    Color border{0.06, 0.06, 0.06, 1};
     Color accent{0.2F, 0.5F, 1.0F, 1.0F};
 
     // Empty inherits ComponentVisualStyle::border_width.

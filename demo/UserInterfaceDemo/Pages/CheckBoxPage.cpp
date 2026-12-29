@@ -29,13 +29,13 @@ class CheckBoxPage final : public ContentPage {
         preview.setStyle(styles.preview);
 
         auto& checkbox = preview.addChild<CheckBox>("Enable option");
-
+/*
         auto checkbox_style = styles.preview_toggle;
         checkbox_style.visual.border_width = 3.0;
         checkbox_style.visual.corner_radius = 20.0;
         checkbox.setStyle(checkbox_style);
         checkbox.setChecked(true);
-
+*/
         auto& feedback = parent.addChild<Label>("Checked: true");
         feedback.setStyle(styles.status);
         static_cast<void>(checkbox.checkedChanged.connect([&feedback](bool checked) {

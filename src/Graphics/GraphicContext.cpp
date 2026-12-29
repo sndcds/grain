@@ -6,7 +6,6 @@
 #include <cmath>
 #include <limits>
 
-
 namespace Grain {
 
 //------------------------------------------------------------------------------
@@ -42,17 +41,14 @@ void GraphicContext::setStrokeColor(const Color& color) {
 }
 
 void GraphicContext::setStrokeWidth(double width) {
-
     state_.line_width_ = width;
 }
 
 void GraphicContext::setStrokeJoinStyle(StrokeJoinStyle style) {
-
     state_.line_join_ = style;
 }
 
 void GraphicContext::setStrokeCapStyle(StrokeCapStyle style) {
-
     state_.line_cap_ = style;
 }
 
@@ -74,14 +70,14 @@ void GraphicContext::addFramePath(
     const Rectd& inner
 ) {
 
-    // Outer contour (clockwise).
+    // Outer contour (clockwise)
     moveTo({outer.x, outer.bottom()});
     lineTo({outer.right(), outer.bottom()});
     lineTo({outer.right(), outer.y});
     lineTo({outer.x, outer.y});
     closePath();
 
-    // Inner contour (counter-clockwise).
+    // Inner contour (counter-clockwise)
     moveTo({inner.x, inner.y});
     lineTo({inner.right(), inner.y});
     lineTo({inner.right(), inner.bottom()});
@@ -99,7 +95,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
     const GraphicPathPoint* previousPoint = nullptr;
 
     for (int32_t i = 0; i < path.pointCount(); ++i) {
-
         const auto* point = path.pointPtrAtIndex(i);
 
         if (point == nullptr) {
@@ -107,14 +102,11 @@ void GraphicContext::addPath(const GraphicPath& path) {
         }
 
         if (i == 0) {
-
             moveTo(point->anchor);
             firstPoint = point;
         }
         else {
-
             if (previousPoint->right_flag && point->left_flag) {
-
                 curveTo(
                     previousPoint->right,
                     point->left,
@@ -122,7 +114,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else if (previousPoint->right_flag) {
-
                 curveTo(
                     previousPoint->right,
                     point->anchor,
@@ -130,7 +121,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else if (point->left_flag) {
-
                 curveTo(
                     previousPoint->anchor,
                     point->left,
@@ -138,7 +128,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else {
-
                 lineTo(point->anchor);
             }
         }
@@ -147,11 +136,8 @@ void GraphicContext::addPath(const GraphicPath& path) {
     }
 
     if (path.isClosed()) {
-
         if (firstPoint != nullptr && previousPoint != nullptr) {
-
             if (previousPoint->right_flag && firstPoint->left_flag) {
-
                 curveTo(
                     previousPoint->right,
                     firstPoint->left,
@@ -159,7 +145,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else if (previousPoint->right_flag) {
-
                 curveTo(
                     previousPoint->right,
                     firstPoint->anchor,
@@ -167,7 +152,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else if (firstPoint->left_flag) {
-
                 curveTo(
                     previousPoint->anchor,
                     firstPoint->left,
@@ -175,7 +159,6 @@ void GraphicContext::addPath(const GraphicPath& path) {
                 );
             }
             else {
-
                 lineTo(firstPoint->anchor);
             }
         }
@@ -201,16 +184,15 @@ void GraphicContext::addPath(const GraphicCompoundPath& path) {
     }
 }
 
-void GraphicContext::addSmoothRoundedRectPath(const Rectd& rect) {
+void GraphicContext::addRoundRectPath(const Rectd& rect) {
 
     if (std::abs(rect.width - rect.height) <
-        std::numeric_limits<double>::epsilon()) {
-
-        // Draw as circle.
+        std::numeric_limits<double>::epsilon())
+    {
+        // Draw as circle
         addCirclePath(rect.center(), rect.width / 2.0);
     }
     else {
-
         const bool horizontal = rect.width > rect.height;
 
         const double radius = horizontal
@@ -262,13 +244,7 @@ void GraphicContext::addSmoothRoundedRectPath(const Rectd& rect) {
     }
 }
 
-void GraphicContext::addRoundRectPath(const Rectd& rect) {
-    if (rect.width == rect.height) {
-        addCirclePath(rect.center(), rect.width / 2.0);
-        return;
-    }
-
-    const double radius = std::min(rect.width, rect.height) / 2.0;
+void GraphicContext::addRoundRectPath(const Rectd& rect, double radius) {
 
     const double x0 = rect.x;
     const double x1 = rect.x + radius;
@@ -280,8 +256,6 @@ void GraphicContext::addRoundRectPath(const Rectd& rect) {
     const double y2 = rect.y + rect.height - radius;
     const double y3 = rect.y + rect.height;
 
-    // Simple rounded corners: one cubic per corner with both control points
-    // on the sharp corner, instead of the smoother multi-control capsule.
     moveTo({x1, y0});
     lineTo({x2, y0});
     curveTo({x3, y0}, {x3, y0}, {x3, y1});
@@ -294,11 +268,10 @@ void GraphicContext::addRoundRectPath(const Rectd& rect) {
     closePath();
 }
 
-void GraphicContext::addRoundRectPath(
+void GraphicContext::addContinuousRectPath(
     const Rectd& rect,
     double radius
 ) {
-
     radius = std::min(radius, rect.width / 2.0);
     radius = std::min(radius, rect.height / 2.0);
 
@@ -338,62 +311,73 @@ void GraphicContext::addRoundRectPath(
     const double y3 = rect.y + rect.height;
 
     moveTo({x2, y0});
-
-    curveTo(
-        {x2a, y0},
-        {x2b, y1d},
-        {x2c, y1c}
-    );
-
-    curveTo(
-        {x2 + d, y1 - b},
-        {x3, y1 - a},
-        {x3, y1}
-    );
-
+    curveTo({x2a, y0}, {x2b, y1d}, {x2c, y1c});
+    curveTo({x2 + d, y1 - b}, {x3, y1 - a}, {x3, y1});
     lineTo({x3, y2});
-
-    curveTo(
-        {x3, y2a},
-        {x2d, y2b},
-        {x2c, y2c}
-    );
-
-    curveTo(
-        {x2b, y2d},
-        {x2a, y3},
-        {x2, y3}
-    );
-
+    curveTo({x3, y2a}, {x2d, y2b}, {x2c, y2c});
+    curveTo({x2b, y2d}, {x2a, y3}, {x2, y3});
     lineTo({x1, y3});
-
-    curveTo(
-        {x1a, y3},
-        {x1b, y2d},
-        {x1c, y2c}
-    );
-
-    curveTo(
-        {x1d, y2b},
-        {x0, y2a},
-        {x0, y2}
-    );
-
+    curveTo({x1a, y3}, {x1b, y2d}, {x1c, y2c});
+    curveTo({x1d, y2b}, {x0, y2a}, {x0, y2});
     lineTo({x0, y1});
-
-    curveTo(
-        {x0, y1a},
-        {x1d, y1b},
-        {x1c, y1c}
-    );
-
-    curveTo(
-        {x1b, y1d},
-        {x1a, y0},
-        {x1, y0}
-    );
-
+    curveTo({x0, y1a}, {x1d, y1b}, {x1c, y1c});
+    curveTo({x1b, y1d}, {x1a, y0}, {x1, y0});
     closePath();
+}
+
+void GraphicContext::addRoundRectPathWithOffset(
+    const Rectd& rect,
+    double radius,
+    double offset,
+    double line_width
+) {
+    const double inset = offset + (line_width * 0.5);
+
+    const Rectd local_rect {
+        rect.x + inset,
+        rect.y + inset,
+        rect.width - (inset * 2.0),
+        rect.height - (inset * 2.0)
+    };
+
+    const double local_radius = std::max(0.0, radius - inset);
+
+    addRoundRectPath(local_rect, local_radius);
+}
+
+void GraphicContext::drawCheckmark(
+    const Rectd& rect,
+    const Color& color,
+    double check_scale,
+    double line_width_scale
+) {
+    const double side = std::min(rect.width, rect.height);
+    const Rectd square{
+        rect.x + ((rect.width - side) * 0.5),
+        rect.y + ((rect.height - side) * 0.5),
+        side,
+        side,
+    };
+
+    const double center_x = square.x + (square.width * 0.5);
+    const double center_y = square.y + (square.height * 0.5);
+    const double scale = std::max(0.0, check_scale);
+    auto point = [&](double fx, double fy) -> Vec2d {
+        const double x = square.x + (square.width * fx);
+        const double y = square.y + (square.height * fy);
+        return Vec2d{center_x + ((x - center_x) * scale), center_y + ((y - center_y) * scale)};
+    };
+
+    setStrokeColor(color);
+    setStrokeWidth(std::max(0.0, square.width * 0.12 * std::max(0.0, line_width_scale)));
+    setStrokeCapStyle(StrokeCapStyle::Round);
+    setStrokeJoinStyle(StrokeJoinStyle::Round);
+
+    beginPath();
+    moveTo(point(0.22, 0.52));
+    lineTo(point(0.43, 0.72));
+    lineTo(point(0.78, 0.28));
+    strokePath();
 }
 
 //------------------------------------------------------------------------------
@@ -401,22 +385,18 @@ void GraphicContext::addRoundRectPath(
 //------------------------------------------------------------------------------
 
 void GraphicContext::translate(double x, double y) {
-
     state_.transform_ *= Mat3<double>::translation(x, y);
 }
 
 void GraphicContext::scale(double x, double y) {
-
     state_.transform_ *= Mat3<double>::scaling(x, y);
 }
 
 void GraphicContext::rotate(double radians) {
-
     state_.transform_ *= Mat3<double>::rotation(radians);
 }
 
 void GraphicContext::rotateDegrees(double degrees) {
-
     state_.transform_ *= Mat3<double>::rotationDegrees(degrees);
 }
 

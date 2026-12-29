@@ -8,6 +8,7 @@
 #include <grain/String/StringUtf8.hpp>
 #include <grain/Text/Font.hpp>
 #include <grain/Text/TextLayout.hpp>
+#include <grain/Platform/App.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -318,10 +319,14 @@ TextField::TextField() : grapheme_segmenter_(""), edit_history_(std::make_unique
     style_.visual = defaultTextFieldVisualStyle();
     style_.element.padding = {kDefaultHorizontalPadding, kDefaultHorizontalPadding,
                               kDefaultVerticalPadding, kDefaultVerticalPadding};
+    style_.element.sizing.height.min_value = 32.0;
+
     text_alignment_ = Alignment::Left;
     editable_ = true;
     number_mode_ = false;
-    text_ = "Hello World!";
+
+    text_ = "";
+
     rebuildTextRepresentations();
     setCanGetFocus(true);
 }
@@ -662,8 +667,22 @@ void TextField::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     content_rect_ = textContentRect(bounds);
 
     const auto& colors = enabled_ ? style_.visual.normal : style_.visual.disabled;
+    const double radius = controlCornerRadius(bounds, style_.visual.corner_radius);
+
     gc.setFillColor(colors.background);
-    gc.fillRect(bounds);
+    gc.beginPath();
+    gc.addRoundRectPath(bounds, radius);
+    gc.fillPath();
+
+    if (isVisibleBorderWidth(style_.visual.border_width)) {
+        auto border_rect = bounds;
+        border_rect.inset(style_.visual.border_width / 2.0);
+        gc.setStrokeColor(colors.border);
+        gc.setStrokeWidth(style_.visual.border_width);
+        gc.beginPath();
+        gc.addRoundRectPath(border_rect, radius);
+        gc.strokePath();
+    }
 
     const Color& text_color = colors.foreground;
     const int32_t length = textLength();
@@ -688,23 +707,26 @@ void TextField::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
             double offset = resolved_offset;
             double text_x = content_rect_.x + offset;
+            // drawTextLayout() takes the line's top-left y and adds ascent
+            // internally, so center the ascent+descent box, not the baseline.
             const double text_y =
-                content_rect_.centerY() - (layout.ascent() - layout.descent()) * 0.5;
+                content_rect_.centerY() - (layout.ascent() + layout.descent()) * 0.5;
             const double cursor_offset = layout.offsetForIndex(clampedCursorIndex());
             double cursor_x = text_x + cursor_offset;
 
-            if (cursor_must_be_visible_) {
-                if (cursor_x < content_rect_.x) {
-                    offset += content_rect_.x - cursor_x;
-                } else if (cursor_x > content_rect_.right()) {
-                    offset -= cursor_x - content_rect_.right();
-                }
-
-                offset = std::clamp(offset, minimum_offset, maximum_offset);
-                text_x_offset_ = static_cast<float>(offset);
-                text_x = content_rect_.x + offset;
-                cursor_x = text_x + cursor_offset;
+            // Keep the caret inside the visible content rect on every draw,
+            // not only after explicit edits, so cursor movement/resize/layout
+            // changes cannot leave it clipped.
+            if (cursor_x < content_rect_.x) {
+                offset += content_rect_.x - cursor_x;
+            } else if (cursor_x > content_rect_.right()) {
+                offset -= cursor_x - content_rect_.right();
             }
+
+            offset = std::clamp(offset, minimum_offset, maximum_offset);
+            text_x_offset_ = static_cast<float>(offset);
+            text_x = content_rect_.x + offset;
+            cursor_x = text_x + cursor_offset;
 
             cursor_must_be_visible_ = false;
 
@@ -747,11 +769,22 @@ void TextField::draw(GraphicContext& gc, const Rectd& dirty_rect) {
 
             gc.save();
             gc.clip(content_rect_);
-            gc.drawTextLayout(layout, {text_x, text_y}, text_color);
 
+            // Draw the text once, splitting only at selection boundaries.
+            // The selected range uses the same foreground color as normal
+            // text, so it is not double-rendered over the base text.
             if (focused_ && hasSelection()) {
-                gc.drawTextLayoutRange(layout, {text_x, text_y}, selection_begin_, selection_end_,
-                                       style_.visual.selected.foreground);
+                const int32_t begin = selection_begin_;
+                const int32_t end = selection_end_;
+                if (begin > 0) {
+                    gc.drawTextLayoutRange(layout, {text_x, text_y}, 0, begin, text_color);
+                }
+                gc.drawTextLayoutRange(layout, {text_x, text_y}, begin, end, text_color);
+                if (end < length) {
+                    gc.drawTextLayoutRange(layout, {text_x, text_y}, end, length, text_color);
+                }
+            } else {
+                gc.drawTextLayout(layout, {text_x, text_y}, text_color);
             }
 
             if (enabled_ && focused_) {
@@ -784,6 +817,28 @@ void TextField::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         gc.drawTextInRect(info_text_, content_rect_, alignment, font().get(),
                           style_.visual.disabled.foreground);
     }
+}
+
+auto TextField::focusIndicatorCornerRadius(const Rectd& outline_bounds) const -> double {
+    const double inset = std::max(0.0, bounds().x - outline_bounds.x);
+    return std::max(0.0, controlCornerRadius(bounds(), style_.visual.corner_radius) - inset);
+}
+
+void TextField::drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const {
+    // Same focus border as Button: App focus width, palette focus color,
+    // rounded to the control radius.
+    const double line_width = App::instance().focusBorderWidth();
+    const auto color = effectivePalette().focusColor();
+    const double radius = controlCornerRadius(bounds, style_.visual.corner_radius);
+
+    gc.save();
+    gc.setBlendMode(ColorBlendMode::Normal);
+    gc.setStrokeColor(color);
+    gc.setStrokeWidth(line_width);
+    gc.beginPath();
+    gc.addRoundRectPathWithOffset(bounds, radius, 0.0, line_width);
+    gc.strokePath();
+    gc.restore();
 }
 
 void TextField::drawCursor(GraphicContext& gc, float x) const {

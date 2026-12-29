@@ -62,6 +62,7 @@ class TextField : public Component {
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
     void drawCursor(GraphicContext& gc, float x) const;
+    void drawFocusIndicator(GraphicContext& gc, const Rectd& bounds) const override;
 
     [[nodiscard]] auto accessibilityRole() const -> AccessibilityRole override;
     [[nodiscard]] auto accessibilityInfo() const -> AccessibilityInfo override;
@@ -274,6 +275,9 @@ class TextField : public Component {
     // Shared by measurement, drawing, and mouse hit-testing. Derived controls
     // can reserve accessory geometry without duplicating text layout code.
     [[nodiscard]] virtual auto textContentRect(const Rectd& bounds) const -> Rectd;
+
+  protected:
+    auto focusIndicatorCornerRadius(const Rectd& bounds) const -> double override;
     // Returns true once erasure is committed or accepted for deferred execution.
     // The optional output captures immediate notification errors only. Deferred
     // execution errors rethrow from the outer model drain and leave it unset.

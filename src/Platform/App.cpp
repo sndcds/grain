@@ -19,6 +19,7 @@ public:
     uint64_t next_window_id = 1;
     bool running_ = false;
     UIPalette palette_ = defaultUIPalette();
+    double focus_border_width_ = 2.0;
 
     Impl() : platform_app_(Platform::createApp()) {}
 };
@@ -65,6 +66,14 @@ void App::setPalette(const UIPalette& palette) {
         }
     }
     paletteChanged.emit();
+}
+
+auto App::focusBorderWidth() const -> double {
+    return impl_ != nullptr ? impl_->focus_border_width_ : 2.0;
+}
+
+auto App::backgroundColor() -> Color {
+    return App::instance().palette().backgroundColor();
 }
 
 auto App::setClipboardText(std::string_view text) -> bool {

@@ -50,6 +50,8 @@ add_executable(
 
         UI/AccessibilityTests.cpp
         UI/ViewportTests.cpp
+        UI/ContainerViewTests.cpp
+        UI/FlexLayoutTests.cpp
         UI/SignalViewTests.cpp
         UI/ValueComponentTests.cpp
         UI/AngleDialTests.cpp

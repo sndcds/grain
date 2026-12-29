@@ -1,6 +1,7 @@
 #include <grain/UI/Button.hpp>
 
 #include "LayoutUtils.hpp"
+#include "grain/Platform/App.hpp"
 
 #include <grain/Graphics/GraphicContext.hpp>
 #include <grain/UI/View.hpp>
@@ -16,9 +17,9 @@ Button::Button(std::string title, bool selected) : title_(std::move(title)), sel
     style_.visual = defaultButtonVisualStyle();
 
     // Default button dimensions: at least 24pt high, with horizontal padding.
-    style_.element.sizing.height.min_value = 24.0;
-    style_.element.padding.left = 12.0;
-    style_.element.padding.right = 12.0;
+    style_.element.sizing.height.min_value = 32.0;
+    style_.element.padding.left = 8.0;
+    style_.element.padding.right = 8.0;
 }
 
 auto Button::titleContentRect(const Rectd& bounds) const -> Rectd {
@@ -89,17 +90,6 @@ auto Button::paletteColorsForCurrentState() const -> ControlStateStyle {
     return resolved;
 }
 
-auto Button::cornerRadius(const Rectd& bounds) const -> double {
-    return std::isfinite(style_.visual.corner_radius) && style_.visual.corner_radius > 0.0
-        ? style_.visual.corner_radius
-        : bounds.height / 2.5;
-}
-
-auto Button::focusIndicatorCornerRadius(const Rectd& outline_bounds) const -> double {
-    const double inset = std::max(0.0, bounds().x - outline_bounds.x);
-    return std::max(0.0, cornerRadius(bounds()) - inset);
-}
-
 void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     (void)dirty_rect;
 
@@ -109,28 +99,24 @@ void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
     }
 
     const auto colors = paletteColorsForCurrentState();
-    const double radius = cornerRadius(bounds);
-
-    auto button_rect = bounds;
-    button_rect.inset(4);
+    const double radius = controlCornerRadius(bounds, style_.visual.corner_radius);
 
     gc.setFillColor(colors.background);
+
     gc.beginPath();
-    gc.addRoundRectPath(button_rect, radius);
+    gc.addRoundRectPath(bounds, radius);
     gc.clipPath();
+
     gc.beginPath();
-    gc.addRoundRectPath(button_rect, radius);
+    gc.addRoundRectPath(bounds, radius);
     gc.fillPath();
 
     const double border_width = style_.visual.border_width;
-    if (std::isfinite(border_width) && border_width > 0.0) {
-        auto r = button_rect;
-        r.inset(style_.visual.border_width / 2.0);
-
+    if (isVisibleBorderWidth(border_width)) {
         gc.setStrokeColor(colors.border);
         gc.setStrokeWidth(border_width);
         gc.beginPath();
-        gc.addRoundRectPath(r, radius);
+        gc.addRoundRectPathWithOffset(bounds, radius, 0.0, border_width);
         gc.strokePath();
     }
 
@@ -155,22 +141,27 @@ void Button::drawFocusIndicator(
     GraphicContext& gc,
     const Rectd& bounds
 ) const {
-    constexpr double focus_width = 3.0;
-    const auto focus_color = effectivePalette().focus.value_or(defaultUIPalette().focus.value_or(Color{1.0F, 0.0F, 0.0F, 0.5F}));
+    const double line_width = App::instance().focusBorderWidth();
+    const auto color = effectivePalette().focusColor();
+    const double radius = controlCornerRadius(bounds, style_.visual.corner_radius);
 
     gc.save();
     gc.setBlendMode(ColorBlendMode::Normal);
-    gc.setStrokeColor(focus_color);
-    gc.setStrokeWidth(focus_width);
-
-    auto r = bounds;
-    r.inset(focus_width / 2.0);
+    gc.setStrokeColor(color);
+    gc.setStrokeWidth(line_width);
 
     gc.beginPath();
-    gc.addRoundRectPath(r, cornerRadius(bounds));
+    gc.addRoundRectPathWithOffset(
+        bounds,
+        radius,
+        0.0,
+        line_width
+    );
+
     gc.strokePath();
     gc.restore();
 }
+
 
 void Button::setTitle(std::string title) {
     if (title_ == title) {

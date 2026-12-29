@@ -27,11 +27,12 @@ class View : public UIElement {
     View();
     View(const View&) = delete;
 
-    virtual ~View();
+    ~View() override;
 
     void prepareForDestruction() override;
 
     auto operator=(const View&) -> View& = delete;
+
     View(View&&) = delete;
     auto operator=(View&&) -> View& = delete;
 
@@ -129,6 +130,7 @@ class View : public UIElement {
     virtual void drawContent(GraphicContext& gc, const Rectd& dirty_rect);
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
+    virtual auto hitTest(const Vec2d& pos) -> UIElement*;
 
     virtual void requestRedraw();
     virtual void requestRedraw(const Rectd& dirty_rect);
@@ -278,7 +280,6 @@ class View : public UIElement {
     void cancelInteraction(UIElement* element);
     void cancelAllInteractions();
 
-    auto hitTest(const Vec2d& pos) -> UIElement*;
     auto dispatchToTarget(UIElement* target, const Event& event,
                           UIElement** handled_target = nullptr) -> bool;
     [[nodiscard]] auto containsElement(const UIElement* element) const noexcept -> bool;

@@ -38,7 +38,7 @@ class Window : public sigslot::observer_st {
     Window(Window&&) = delete;
     auto operator=(Window&&) -> Window& = delete;
 
-    virtual ~Window();
+    ~Window() override;
 
     [[nodiscard]] auto id() const -> uint64_t;
 

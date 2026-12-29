@@ -796,7 +796,7 @@ void View::layoutGrow() {
         }
     }
 
-    if (has_flexible_children) {
+    {
         const double cross_available_space = Detail::layoutNonNegativeFinite(
             vertical
                 ? layout_result_.allocated_size.width - element.padding.left - element.padding.right
@@ -1133,7 +1133,15 @@ void View::dispatchMouseEvent(const Event& event) {
 
         Component* component = target != nullptr ? target->asComponent() : nullptr;
         if (mouse_capture_target_ != nullptr) {
-            component = nullptr;
+            // While pressed, only the captured/pressed element may hover, and
+            // it is redrawn when the pointer enters or leaves its bounds.
+            const bool inside_captured = target == mouse_capture_target_;
+            const bool was_hovering_captured =
+                hovered_component_ != nullptr && hovered_component_ == mouse_capture_target_;
+            component = inside_captured ? target->asComponent() : nullptr;
+            if (was_hovering_captured != inside_captured) {
+                requestRedraw();
+            }
         }
 
         updateHoveredComponent(component);

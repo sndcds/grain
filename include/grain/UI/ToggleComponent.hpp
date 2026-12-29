@@ -11,6 +11,9 @@ class ToggleComponent : public Button {
     explicit ToggleComponent(std::string title = {});
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
+
+    auto drawState(bool selected) const -> DrawState override;
+
     void layoutSizing() override;
 
     virtual void setChecked(bool checked);

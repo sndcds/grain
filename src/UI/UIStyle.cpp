@@ -68,9 +68,10 @@ ComponentVisualStyle::ComponentVisualStyle() {
 
 auto defaultLabelVisualStyle() -> ComponentVisualStyle {
     ComponentVisualStyle style;
-    style.normal.foreground = Color::black();
-    style.normal.background = Color::transparent();
-    style.disabled = style.normal;
+    // style.text_alignment = Alignment::Left;
+    // style.normal.foreground = Color::black();
+    // style.normal.background = Color::transparent();
+    // style.disabled = style.normal;
     return style;
 }
 

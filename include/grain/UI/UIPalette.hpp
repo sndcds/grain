@@ -52,6 +52,30 @@ struct UIPalette {
 
     [[nodiscard]] auto fontForLevel(PaletteLevel level) const -> std::optional<FontStyle>;
 
+    // Focus color with default-palette and hard fallbacks resolved in one call.
+    [[nodiscard]] auto focusColor() const -> Color;
+    [[nodiscard]] auto focusColor(const Color& fallback) const -> Color;
+
+    // Generic optional-value helpers.
+    [[nodiscard]] static auto colorOr(const std::optional<Color>& value, const Color& fallback) -> Color;
+    [[nodiscard]] static auto fontOr(const std::optional<FontStyle>& value, const FontStyle& fallback) -> FontStyle;
+
+    // Semantic color accessors: value -> defaultUIPalette value -> hard fallback.
+    [[nodiscard]] auto backgroundColor() const -> Color;
+    [[nodiscard]] auto surfaceColor() const -> Color;
+    [[nodiscard]] auto foregroundColor() const -> Color;
+    [[nodiscard]] auto foregroundSelectedColor() const -> Color;
+    [[nodiscard]] auto mutedColor() const -> Color;
+    [[nodiscard]] auto borderColor() const -> Color;
+    [[nodiscard]] auto accentColor() const -> Color;
+    [[nodiscard]] auto trackColor() const -> Color;
+    [[nodiscard]] auto fillColor() const -> Color;
+    [[nodiscard]] auto fillHoverColor() const -> Color;
+    [[nodiscard]] auto fillPressedColor() const -> Color;
+    [[nodiscard]] auto fillSelectedColor() const -> Color;
+    [[nodiscard]] auto fillDisabledColor() const -> Color;
+    [[nodiscard]] auto dangerColor() const -> Color;
+
     auto operator==(const UIPalette&) const -> bool = default;
 };
 
