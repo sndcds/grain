@@ -31,6 +31,7 @@
 #include <grain/UI/View.hpp>
 
 #include <optional>
+#include <utility>
 #include <string>
 #include <utility>
 
@@ -68,38 +69,20 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
 
     LayoutViewStyle style;
     style.direction = LayoutDirection::TopToBottom;
+    style.element.child_gap = 8.0;
+    style.element.padding = {12.0, 12.0, 12.0, 12.0};
     style.element.sizing.width = grow();
-    style.element.sizing.height = grow();
     // Background follows the section's effective theme surface color.
     style.background = section.effectiveTheme()->palette.surfaceColor();
     section.setStyle(style);
 
-    auto& container = section.addChild<ContainerView>();
-    LayoutViewStyle container_style;
-    container_style.element.sizing.width = grow();
-    container_style.element.sizing.height = grow();
-    container_style.background = Color::transparent();
-    container.setStyle(container_style);
-    container.setScrollMode(ContainerScrollMode::Vertical);
-
-    // Scrollable content: vertical stack, width follows the viewport,
-    // height grows with the controls.
-    auto& stack = container.addContent<View>();
-    LayoutViewStyle stack_style;
-    stack_style.direction = LayoutDirection::TopToBottom;
-    stack_style.element.child_gap = 8.0;
-    stack_style.element.padding = {12.0, 12.0, 12.0, 12.0};
-    stack_style.element.sizing.width = grow();
-    stack_style.background = Color::transparent();
-    stack.setStyle(stack_style);
-
-    auto& label = stack.addChild<Label>(title);
+    auto& label = section.addChild<Label>(title);
     auto label_style = label.style();
     label_style.element.sizing.width = grow();
     label_style.visual.font.size = 13.0F;
     label.setStyle(label_style);
 
-    auto& field = stack.addChild<TextField>();
+    auto& field = section.addChild<TextField>();
     field.setText(text.c_str());
     auto field_style = field.style();
     field_style.element.sizing.width = grow();
@@ -117,32 +100,32 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
         element.setStyle(element_style);
     };
 
-    auto& search = stack.addChild<SearchField>();
+    auto& search = section.addChild<SearchField>();
     search.setText("Search...");
     fullWidth(search);
 
-    auto& button = stack.addChild<Button>("Action");
+    auto& button = section.addChild<Button>("Action");
     fullWidth(button);
 
-    auto& popup = stack.addChild<PopUpButton>(popup_model, "Choose...");
+    auto& popup = section.addChild<PopUpButton>(popup_model, "Choose...");
     fullWidth(popup);
 
-    auto& combo = stack.addChild<ComboBox>(combo_model);
+    auto& combo = section.addChild<ComboBox>(combo_model);
     fullWidth(combo);
 
-    auto& check = stack.addChild<CheckBox>("CheckBox");
+    auto& check = section.addChild<CheckBox>("CheckBox");
     fullWidth(check);
 
-    auto& radio = stack.addChild<RadioButton>("RadioButton");
+    auto& radio = section.addChild<RadioButton>("RadioButton");
     fullWidth(radio);
 
-    auto& toggle = stack.addChild<Toggle>();
+    auto& toggle = section.addChild<Toggle>();
     fullWidth(toggle);
 
     // Five horizontal sliders stacked vertically. Sliders have no
     // intrinsic height, so give each a fixed height.
     for (int i = 0; i < 5; ++i) {
-        auto& slider = stack.addChild<Slider>(FixValue(0), FixValue(100), FixValue(10 + i * 20));
+        auto& slider = section.addChild<Slider>(FixValue(0), FixValue(100), FixValue(10 + i * 20));
         slider.setOrientation(Slider::Orientation::Horizontal);
         auto slider_style = slider.style();
         slider_style.element.sizing.width = grow();
@@ -151,7 +134,7 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     }
 
     // Three knobs in a horizontal row.
-    auto& knob_row = stack.addChild<View>();
+    auto& knob_row = section.addChild<View>();
     LayoutViewStyle knob_row_style;
     knob_row_style.direction = LayoutDirection::LeftToRight;
     knob_row_style.element.child_gap = 8.0;
@@ -165,26 +148,44 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
         knob.setStyle(knob_style);
     }
 
-    auto& dial = stack.addChild<AngleDial>();
+    auto& dial = section.addChild<AngleDial>();
     fullWidth(dial);
 
-    auto& progress = stack.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
+    auto& progress = section.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
     fullWidth(progress);
 
     return section;
 }
 
-auto makeRootView() -> std::unique_ptr<View> {
+// Root of each window: a vertically scrolling ContainerView whose content
+// holds the section views.
+auto makeScrollRoot() -> std::pair<std::unique_ptr<View>, View*> {
     auto root = std::make_unique<View>();
-    LayoutViewStyle style;
-    style.direction = LayoutDirection::TopToBottom;
-    style.element.child_gap = 12.0;
-    style.element.padding = {16.0, 16.0, 16.0, 16.0};
-    style.element.sizing.width = grow();
-    style.element.sizing.height = grow();
-    style.background = App::backgroundColor();
-    root->setStyle(style);
-    return root;
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = grow();
+    root_style.element.sizing.height = grow();
+    root_style.background = App::backgroundColor();
+    root->setStyle(root_style);
+
+    auto& container = root->addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = grow();
+    container_style.element.sizing.height = grow();
+    container_style.background = Color::transparent();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = grow();
+    content_style.background = Color::transparent();
+    content.setStyle(content_style);
+
+    return {std::move(root), &content};
 }
 
 // The section/window scopes use the built-in full palette presets.
@@ -202,12 +203,10 @@ int main() {
     if (window1 == nullptr) {
         return 1;
     }
-    window1->setRootView(makeRootView());
-    {
-        auto& root = window1->rootView();
-        addSection(root, "Section A - App theme", "default scope");
-        addSection(root, "Section B - dark view theme", "view override", darkSectionTheme());
-    }
+    auto [root1, content1] = makeScrollRoot();
+    window1->setRootView(std::move(root1));
+    addSection(*content1, "Section A - App theme", "default scope");
+    addSection(*content1, "Section B - dark view theme", "view override", darkSectionTheme());
 
     // Window 2: whole window uses the sepia theme, second section overrides
     // again to green.
@@ -215,16 +214,17 @@ int main() {
     if (window2 == nullptr) {
         return 1;
     }
-    window2->setRootView(makeRootView());
+    auto [root2, content2] = makeScrollRoot();
+    window2->setRootView(std::move(root2));
     window2->setThemeOverride(sepiaWindowTheme());
     {
         auto& root = window2->rootView();
         LayoutViewStyle root_style = root.style();
-        root_style.background = window2->rootView().effectiveTheme()->palette.backgroundColor();
+        root_style.background = root.effectiveTheme()->palette.backgroundColor();
         root.setStyle(root_style);
-        addSection(root, "Section A - window theme", "window override");
-        addSection(root, "Section B - green view theme", "view on window", greenSectionTheme());
     }
+    addSection(*content2, "Section A - window theme", "window override");
+    addSection(*content2, "Section B - green view theme", "view on window", greenSectionTheme());
 
     window1->updateLayout();
     window2->updateLayout();
