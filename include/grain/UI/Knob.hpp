@@ -14,6 +14,8 @@ namespace Grain {
 // dragging inside the knob body adjusts it vertically with precision.
 class Knob : public ValueComponent {
   public:
+    static constexpr const char* kStyleKey = "Knob";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit Knob(
         FixValue min = FixValue(0),
         FixValue max = FixValue(100),

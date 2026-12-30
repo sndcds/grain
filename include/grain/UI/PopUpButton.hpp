@@ -12,6 +12,8 @@ namespace Grain {
 
 class PopUpButton : public Button {
   public:
+    static constexpr const char* kStyleKey = "PopUpButton";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     // The model is non-owning and must outlive this control and its popup.
     explicit PopUpButton(SelectionModel& model, std::string title = {});
     ~PopUpButton() override;

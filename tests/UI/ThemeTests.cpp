@@ -2,6 +2,17 @@
 #include <grain/UI/Button.hpp>
 #include <grain/UI/Label.hpp>
 #include <grain/UI/TextField.hpp>
+#include <grain/UI/Slider.hpp>
+#include <grain/UI/Knob.hpp>
+#include <grain/UI/AngleDial.hpp>
+#include <grain/UI/ProgressIndicator.hpp>
+#include <grain/UI/GradientControl.hpp>
+#include <grain/UI/BezierCurveControl.hpp>
+#include <grain/UI/LevelCurveControl.hpp>
+#include <grain/UI/ComboBox.hpp>
+#include <grain/UI/PopUpButton.hpp>
+#include <grain/UI/SearchField.hpp>
+#include <grain/UI/SelectionModel.hpp>
 #include <grain/UI/Theme.hpp>
 #include <grain/UI/View.hpp>
 
@@ -141,4 +152,30 @@ TEST_CASE("view theme override isolates its subtree and App changes invalidate c
     CHECK(themed_label.effectiveTheme()->palette.focus == override_focus);
 
     app.setTheme(before);
+}
+
+TEST_CASE("all control components expose a typed style key", "[Theme]") {
+    auto theme = defaultTheme();
+    theme.defaults<Slider>().visual.font.size = 9.0F;
+    theme.defaults<Knob>().visual.corner_radius = 4.0;
+    theme.defaults<AngleDial>().visual.corner_radius = 6.0;
+    theme.defaults<ProgressIndicator>().visual.font.size = 8.0F;
+    theme.defaults<GradientControl>().visual.corner_radius = 3.0;
+    theme.defaults<BezierCurveControl>().visual.corner_radius = 5.0;
+    theme.defaults<LevelCurveControl>().visual.corner_radius = 7.0;
+    theme.defaults<ComboBox>().visual.font.size = 10.0F;
+    theme.defaults<PopUpButton>().visual.corner_radius = 8.0;
+    theme.defaults<SearchField>().visual.font.size = 12.0F;
+
+    CHECK(theme.component_defaults.size() == 10);
+    CHECK(theme.defaults<Slider>().visual.font.size == 9.0F);
+    CHECK(theme.defaults<SearchField>().visual.font.size == 12.0F);
+
+    View root;
+    root.setThemeOverride(theme);
+    auto& slider = root.addChild<Slider>();
+    CHECK(slider.style().visual.font.size == 9.0F);
+    SelectionModel model;
+    auto& combo = root.addChild<ComboBox>(model);
+    CHECK(combo.style().visual.font.size == 10.0F); // ComboBox key, not TextField key
 }

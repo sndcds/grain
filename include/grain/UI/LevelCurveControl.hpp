@@ -35,6 +35,8 @@ struct LevelCurveControlStyle {
 // increases downward in view coordinates, matching the legacy control.
 class LevelCurveControl : public Component {
   public:
+    static constexpr const char* kStyleKey = "LevelCurveControl";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     LevelCurveControl();
     ~LevelCurveControl() override = default;
 

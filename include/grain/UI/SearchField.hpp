@@ -8,6 +8,8 @@ namespace Grain {
 
 class SearchField : public TextField {
   public:
+    static constexpr const char* kStyleKey = "SearchField";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     SearchField();
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;

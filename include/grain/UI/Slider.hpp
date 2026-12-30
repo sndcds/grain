@@ -14,6 +14,8 @@ namespace Grain {
 
 class Slider : public ValueComponent {
   public:
+    static constexpr const char* kStyleKey = "Slider";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     enum class Orientation : int8_t { Horizontal, Vertical };
 
     explicit Slider(FixValue min = FixValue(0), FixValue max = FixValue(1),

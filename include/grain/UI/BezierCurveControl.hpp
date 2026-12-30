@@ -61,6 +61,8 @@ struct BezierCurveControlStyle {
 // are rejected rather than queued.
 class BezierCurveControl : public Component {
   public:
+    static constexpr const char* kStyleKey = "BezierCurveControl";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     using PointType = BezierValueCurvePoint::PointType;
     using Part = BezierValueCurvePoint::Part;
 

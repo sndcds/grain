@@ -6,6 +6,8 @@ namespace Grain {
 
 class ProgressIndicator : public Component {
   public:
+    static constexpr const char* kStyleKey = "ProgressIndicator";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit ProgressIndicator(double min = 0.0, double max = 1.0, double value = 0.0);
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;

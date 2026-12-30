@@ -15,6 +15,8 @@ namespace Grain {
 
 class ComboBox : public TextField {
   public:
+    static constexpr const char* kStyleKey = "ComboBox";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     // The model is non-owning and must outlive this control and its popup.
     explicit ComboBox(SelectionModel& model);
     ~ComboBox() override;

@@ -17,6 +17,8 @@ class MenuPopup;
 // drag selected stops horizontally. Right-click opens the editing menu.
 class GradientControl : public Component {
   public:
+    static constexpr const char* kStyleKey = "GradientControl";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     enum class MenuAction : std::uint64_t {
         Reset = 1,
         SelectAll,

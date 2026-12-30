@@ -10,6 +10,8 @@ namespace Grain {
 // dragging; other ranges clamp at their endpoints.
 class AngleDial : public ValueComponent {
   public:
+    static constexpr const char* kStyleKey = "AngleDial";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit AngleDial(
         FixValue min = FixValue(0),
         FixValue max = FixValue(360),
