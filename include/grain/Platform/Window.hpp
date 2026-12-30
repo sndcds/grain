@@ -53,6 +53,7 @@ class Window : public sigslot::observer_st {
     void setPaletteOverride(std::optional<UIPalette> palette);
     [[nodiscard]] auto effectivePalette() const -> UIPalette;
     void notifyPaletteChanged();
+    void notifyThemeChanged();
 
     void show();
     void requestRedraw();

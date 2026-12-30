@@ -1,0 +1,144 @@
+#include <grain/Platform/App.hpp>
+#include <grain/UI/Button.hpp>
+#include <grain/UI/Label.hpp>
+#include <grain/UI/TextField.hpp>
+#include <grain/UI/Theme.hpp>
+#include <grain/UI/View.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace Grain;
+
+TEST_CASE("defaultTheme uses default palette", "[Theme]") {
+    const auto theme = defaultTheme();
+    CHECK(theme.palette == defaultUIPalette());
+    CHECK(theme.component_defaults.empty());
+}
+
+TEST_CASE("mergeTheme merges palette and component defaults", "[Theme]") {
+    auto base = defaultTheme();
+    LayoutComponentStyle label_style;
+    label_style.visual.font.size = 11.0F;
+    base.component_defaults["Label"] = label_style;
+
+    Theme override_theme;
+    override_theme.palette.focus = Color{0.0F, 1.0F, 0.0F, 1.0F};
+    LayoutComponentStyle button_style;
+    button_style.visual.corner_radius = 9.0;
+    override_theme.component_defaults["Button"] = button_style;
+
+    const auto merged = mergeTheme(base, override_theme);
+    CHECK(merged.palette.focus == Color{0.0F, 1.0F, 0.0F, 1.0F});
+    CHECK(merged.palette.background == base.palette.background);
+    CHECK(merged.component_defaults.at("Label").visual.font.size == 11.0F);
+    CHECK(merged.component_defaults.at("Button").visual.corner_radius == 9.0);
+}
+
+TEST_CASE("App theme is shared and setTheme emits", "[Theme][App]") {
+    auto& app = App::instance();
+    const auto before = app.theme();
+    CHECK(before != nullptr);
+    CHECK(before->palette == defaultUIPalette());
+
+    bool emitted = false;
+    auto connection = app.themeChanged.connect([&] { emitted = true; });
+
+    auto next = *before;
+    next.palette.focus = Color{1.0F, 0.0F, 0.0F, 1.0F};
+    app.setTheme(makeSharedTheme(std::move(next)));
+
+    CHECK(app.theme()->palette.focus == Color{1.0F, 0.0F, 0.0F, 1.0F});
+    CHECK(app.palette().focus == Color{1.0F, 0.0F, 0.0F, 1.0F});
+    CHECK(emitted);
+
+    app.setTheme(before);
+}
+
+TEST_CASE("effectiveTheme resolves hierarchically and caches per element", "[Theme]") {
+    View root;
+    auto& view = root.addChild<View>();
+
+    Theme override_theme;
+    override_theme.palette.focus = Color{0.0F, 1.0F, 0.0F, 1.0F};
+    view.setThemeOverride(override_theme);
+
+    auto& button = view.addChild<Button>("OK");
+    const auto effective = button.effectiveTheme();
+    CHECK(effective->palette.focus == Color{0.0F, 1.0F, 0.0F, 1.0F});
+    CHECK(effective->palette.background == App::instance().palette().background);
+    CHECK(button.effectiveTheme() == effective); // cached, no recompute
+
+    view.notifyThemeChanged();
+    const auto after_notify = button.effectiveTheme();
+    CHECK(after_notify->palette.focus == Color{0.0F, 1.0F, 0.0F, 1.0F});
+}
+
+TEST_CASE("component defaults are applied when added under a themed view", "[Theme]") {
+    auto theme = defaultTheme();
+    LayoutComponentStyle label_style;
+    label_style.visual.font.size = 11.0F;
+    label_style.visual.normal.foreground = Color::fromHex("#6B7280");
+    theme.component_defaults["Label"] = label_style;
+
+    View root;
+    root.setThemeOverride(theme);
+    auto& label = root.addChild<Label>("Name");
+    CHECK(label.style().visual.font.size == 11.0F);
+    CHECK(label.style().visual.normal.foreground == Color::fromHex("#6B7280"));
+}
+
+TEST_CASE("typed theme defaults and App::configure are concise", "[Theme][App]") {
+    auto& app = App::instance();
+    const auto before = app.theme();
+
+    app.configure([](Theme& theme) {
+        theme.palette.focus = Color{1.0F, 0.0F, 1.0F, 1.0F};
+        theme.defaults<Label>().visual.font.size = 11.0F;
+        theme.defaults<TextField>().visual.normal.border = theme.palette.borderColor();
+    });
+
+    CHECK(app.theme()->palette.focus == Color{1.0F, 0.0F, 1.0F, 1.0F});
+    CHECK(app.theme()->defaults<Label>().visual.font.size == 11.0F);
+    CHECK(app.theme()->defaults<TextField>().visual.normal.border ==
+          app.theme()->palette.borderColor());
+
+    app.setTheme(before);
+}
+
+TEST_CASE("view theme override isolates its subtree and App changes invalidate caches", "[Theme]") {
+    auto& app = App::instance();
+    const auto before = app.theme();
+    const auto app_focus = before->palette.focus;
+    const Color override_focus{0.0F, 1.0F, 0.0F, 1.0F};
+    const Color next_focus{0.0F, 0.0F, 1.0F, 1.0F};
+
+    View root;
+    auto& themed = root.addChild<View>();
+    auto& plain = root.addChild<View>();
+
+    Theme override_theme;
+    override_theme.palette.focus = override_focus;
+    themed.setThemeOverride(override_theme);
+
+    auto& themed_label = themed.addChild<Label>("A");
+    auto& plain_label = plain.addChild<Label>("B");
+
+    const auto themed_eff = themed_label.effectiveTheme();
+    const auto plain_eff = plain_label.effectiveTheme();
+    CHECK(themed_eff->palette.focus == override_focus);
+    CHECK(plain_eff->palette.focus == app_focus);
+    CHECK(themed_eff != plain_eff); // sibling subtree is isolated
+
+    // App theme change: cached themes stay until notified (no work in draw),
+    // then resolve to the new App theme while the view override still wins.
+    auto next = *before;
+    next.palette.focus = next_focus;
+    app.setTheme(makeSharedTheme(std::move(next)));
+    CHECK(plain_label.effectiveTheme() == plain_eff); // still cached
+
+    root.notifyThemeChanged(); // what Window::notifyThemeChanged triggers
+    CHECK(plain_label.effectiveTheme()->palette.focus == next_focus);
+    CHECK(themed_label.effectiveTheme()->palette.focus == override_focus);
+
+    app.setTheme(before);
+}

@@ -12,6 +12,8 @@ namespace Grain {
 
 class Button : public Component {
   public:
+    static constexpr const char* kStyleKey = "Button";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit Button(std::string title = {}, bool selected = false);
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;

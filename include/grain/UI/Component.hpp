@@ -1,5 +1,6 @@
 #pragma once
 
+#include <grain/UI/Theme.hpp>
 #include <grain/UI/UIElement.hpp>
 
 #include <grain/Geometry/Rect.hpp>
@@ -99,6 +100,14 @@ class Component : public UIElement {
     // request redraw without a layout pass. Fonts are shared through FontCache.
     void setStyle(const LayoutComponentStyle& style);
     void setFontStyle(const FontStyle& font_style);
+
+    // Key used to look up this component's default style in Theme::component_defaults.
+    [[nodiscard]] virtual auto styleKey() const -> std::string {
+        return "Component";
+    }
+    // Applies matching component defaults from a theme scope. Called when the
+    // component is added under a View/Window; local style overrides still win.
+    void applyThemeDefaults(const Theme& theme);
 
     // Optional component-local palette override. Ignored while the App
     // palette is authoritative: effectivePalette() returns the App palette.

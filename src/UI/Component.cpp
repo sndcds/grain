@@ -174,6 +174,13 @@ void Component::setNumberMode(bool number_mode) {
     emitAccessibilityChange();
 }
 
+void Component::applyThemeDefaults(const Theme& theme) {
+    const auto it = theme.component_defaults.find(styleKey());
+    if (it != theme.component_defaults.end()) {
+        setStyle(it->second);
+    }
+}
+
 void Component::setStyle(const LayoutComponentStyle& style) {
     auto updated = style;
     updated.visual.font = updated.visual.font.sanitized();

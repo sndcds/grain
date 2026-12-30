@@ -89,6 +89,14 @@ void Window::notifyPaletteChanged() {
     requestRedraw();
 }
 
+void Window::notifyThemeChanged() {
+    if (impl_ == nullptr || impl_->root_view_ == nullptr) {
+        return;
+    }
+    impl_->root_view_->notifyThemeChanged();
+    requestRedraw();
+}
+
 void Window::show() {
     if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
         return;

@@ -20,6 +20,8 @@ struct ToggleStyle {
 // ToggleComponent supplies checked state and checkedChanged.
 class Toggle : public ToggleComponent {
   public:
+    static constexpr const char* kStyleKey = "Toggle";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     Toggle();
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;

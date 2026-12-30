@@ -11,6 +11,8 @@ namespace Grain {
 
 class Label : public Component {
   public:
+    static constexpr const char* kStyleKey = "Label";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit Label(std::string text = {});
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;

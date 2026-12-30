@@ -5,6 +5,7 @@
 #include <grain/Platform/Window.hpp>
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Events/Emitter.hpp>
+#include <grain/UI/Theme.hpp>
 #include <grain/UI/UIPalette.hpp>
 
 #include <sigslot/signal.hpp>
@@ -32,6 +33,17 @@ public:
     [[nodiscard]] auto palette() const -> UIPalette;
     void setPalette(const UIPalette& palette);
     Grain::Events::Emitter<> paletteChanged;
+
+    // Root theme scope. App theme is the global default for windows/views.
+    [[nodiscard]] auto theme() const -> std::shared_ptr<const Theme>;
+    void setTheme(std::shared_ptr<const Theme> theme);
+    template <typename F>
+    void configure(F&& fn) {
+        auto next = *theme();
+        fn(next);
+        setTheme(makeSharedTheme(std::move(next)));
+    }
+    Grain::Events::Emitter<> themeChanged;
 
     // Global focus border line width for UI focus indicators.
     [[nodiscard]] auto focusBorderWidth() const -> double;

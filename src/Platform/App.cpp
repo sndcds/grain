@@ -18,7 +18,7 @@ public:
     Input input_;
     uint64_t next_window_id = 1;
     bool running_ = false;
-    UIPalette palette_ = defaultUIPalette();
+    std::shared_ptr<const Theme> theme_ = makeSharedTheme(defaultTheme());
     double focus_border_width_ = 2.0;
 
     Impl() : platform_app_(Platform::createApp()) {}
@@ -52,20 +52,35 @@ auto App::setIcon(const std::string& path) -> bool {
 }
 
 auto App::palette() const -> UIPalette {
-    return impl_ != nullptr ? impl_->palette_ : defaultUIPalette();
+    return impl_ != nullptr ? impl_->theme_->palette : defaultUIPalette();
 }
 
 void App::setPalette(const UIPalette& palette) {
-    if (impl_ == nullptr || impl_->palette_ == palette) {
+    if (impl_ == nullptr || impl_->theme_->palette == palette) {
         return;
     }
-    impl_->palette_ = palette;
+    Theme next = *impl_->theme_;
+    next.palette = palette;
+    setTheme(makeSharedTheme(std::move(next)));
+}
+
+auto App::theme() const -> std::shared_ptr<const Theme> {
+    return impl_ != nullptr ? impl_->theme_ : makeSharedTheme(defaultTheme());
+}
+
+void App::setTheme(std::shared_ptr<const Theme> theme) {
+    if (theme == nullptr || impl_ == nullptr || impl_->theme_ == theme) {
+        return;
+    }
+    impl_->theme_ = std::move(theme);
     for (auto& [tag, window] : impl_->windows_) {
         if (window != nullptr) {
             window->notifyPaletteChanged();
+            window->notifyThemeChanged();
         }
     }
     paletteChanged.emit();
+    themeChanged.emit();
 }
 
 auto App::focusBorderWidth() const -> double {

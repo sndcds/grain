@@ -166,6 +166,16 @@ void View::notifyPaletteChanged() {
     requestRedraw();
 }
 
+void View::notifyThemeChanged() {
+    UIElement::notifyThemeChanged();
+    for (auto& child : children_) {
+        if (child != nullptr) {
+            child->notifyThemeChanged();
+        }
+    }
+    requestRedraw();
+}
+
 void View::onPaletteChanged(const UIPalette& palette) {
     (void)palette;
     requestRedraw();

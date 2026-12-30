@@ -222,6 +222,30 @@ auto UIElement::effectivePalette() const -> UIPalette {
     return App::instance().palette();
 }
 
+auto UIElement::effectiveTheme() const -> std::shared_ptr<const Theme> {
+    if (effective_theme_ != nullptr) {
+        return effective_theme_;
+    }
+    const View* parent_view = parentView();
+    std::shared_ptr<const Theme> base =
+        parent_view != nullptr ? parent_view->effectiveTheme() : App::instance().theme();
+    if (theme_override_.has_value()) {
+        effective_theme_ = makeSharedTheme(mergeTheme(*base, *theme_override_));
+    } else {
+        effective_theme_ = base;
+    }
+    return effective_theme_;
+}
+
+void UIElement::setThemeOverride(std::optional<Theme> override_theme) {
+    theme_override_ = std::move(override_theme);
+    effective_theme_.reset();
+}
+
+void UIElement::notifyThemeChanged() {
+    effective_theme_.reset();
+}
+
 void UIElement::notifyAccessibilityHierarchyChanged() {
     auto* view = parentView();
     if (view == nullptr) {

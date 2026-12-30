@@ -382,6 +382,7 @@ target_sources(
         src/UI/RowLayout.cpp
         src/UI/ContainerView.cpp
         src/UI/FlexLayout.cpp
+        src/UI/Theme.cpp
         src/UI/Viewport.cpp
         src/UI/SignalView.cpp
         src/UI/SignalViewDrawing.cpp

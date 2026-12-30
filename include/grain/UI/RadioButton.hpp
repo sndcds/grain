@@ -11,6 +11,8 @@ namespace Grain {
 // are deferred until the current notification batch completes.
 class RadioButton : public ToggleComponent {
   public:
+    static constexpr const char* kStyleKey = "RadioButton";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
     explicit RadioButton(std::string title = {});
 
     void setChecked(bool checked_value) override;

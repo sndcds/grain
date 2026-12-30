@@ -101,6 +101,10 @@ class View : public UIElement {
 
         children_.push_back(std::move(child));
 
+        if (auto* component = result.asComponent()) {
+            component->applyThemeDefaults(*effectiveTheme());
+        }
+
         markAccessibilityHierarchyDirty();
         requestLayout();
 
@@ -167,6 +171,7 @@ class View : public UIElement {
     }
     void setPaletteOverride(std::optional<UIPalette> palette);
     void notifyPaletteChanged();
+    void notifyThemeChanged() override;
     void onPaletteChanged(const UIPalette& palette) override;
     Grain::Events::Emitter<> paletteChanged;
 

@@ -59,6 +59,8 @@ class TextField : public Component {
   public:
     explicit TextField();
     ~TextField() override;
+    static constexpr const char* kStyleKey = "TextField";
+    [[nodiscard]] auto styleKey() const -> std::string override { return kStyleKey; }
 
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
     void drawCursor(GraphicContext& gc, float x) const;

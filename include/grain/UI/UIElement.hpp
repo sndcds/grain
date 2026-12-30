@@ -4,12 +4,14 @@
 #include <grain/UI/Accessibility.hpp>
 #include <grain/UI/LayoutResult.hpp>
 #include <grain/UI/LayoutStyle.hpp>
+#include <grain/UI/Theme.hpp>
 #include <grain/UI/UIPalette.hpp>
 
 #include <sigslot/signal.hpp>
 
 #include <cstdint>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -179,6 +181,14 @@ public:
         return std::nullopt;
     }
     [[nodiscard]] auto effectivePalette() const -> UIPalette;
+
+    // Hierarchical theme cache. Resolved on change/layout passes, not in draw.
+    [[nodiscard]] auto effectiveTheme() const -> std::shared_ptr<const Theme>;
+    void setThemeOverride(std::optional<Theme> override_theme);
+    [[nodiscard]] auto themeOverride() const -> const std::optional<Theme>& {
+        return theme_override_;
+    }
+    virtual void notifyThemeChanged();
     // Called on every descendant when an ancestor palette changes.
     virtual void onPaletteChanged(const UIPalette& palette) {
         (void)palette;
@@ -228,6 +238,9 @@ public:
     // Zero keeps the default rectangular focus outline. Components with rounded
     // geometry can override this without changing the shared focus policy.
     [[nodiscard]] virtual auto focusIndicatorCornerRadius(const Rectd& bounds) const -> double;
+
+    mutable std::shared_ptr<const Theme> effective_theme_;
+    std::optional<Theme> theme_override_;
 
     virtual void onCanGetFocusChanged(bool can_get_focus);
     virtual void onFocusChanged(bool focused) {
