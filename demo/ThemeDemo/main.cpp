@@ -14,6 +14,10 @@
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/AngleDial.hpp>
 #include <grain/Geometry/BezierValueCurve.hpp>
+#include <grain/Math/Mat4.hpp>
+#include <grain/Raster/Camera.hpp>
+#include <grain/Raster/Mesh.hpp>
+#include <grain/Raster/Scene.hpp>
 #include <grain/Raster/SceneView.hpp>
 #include <grain/UI/BezierCurveControl.hpp>
 #include <grain/UI/Button.hpp>
@@ -36,6 +40,9 @@
 #include <grain/UI/View.hpp>
 
 #include <memory>
+#include <vector>
+#include <cstdint>
+#include <array>
 #include <optional>
 #include <utility>
 #include <string>
@@ -59,6 +66,51 @@ auto fixedHeight(double height) -> LayoutSizingAxis {
     axis.min_value = height;
     axis.max_value = height;
     return axis;
+}
+
+
+// A single colored cube rendered by the Metal-backed SceneView.
+auto makeCubeScene() -> Raster::Scene {
+    std::vector<Vec3f> positions;
+    std::vector<Vec3f> normals;
+    std::vector<std::uint32_t> indices;
+
+    const auto add_face = [&](const Vec3f& normal, const std::array<Vec3f, 4>& corners) {
+        const auto base = static_cast<std::uint32_t>(positions.size());
+        for (const Vec3f& corner : corners) {
+            positions.push_back(corner);
+            normals.push_back(normal);
+        }
+        indices.insert(indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+    };
+    add_face({0.0F, 0.0F, -1.0F}, {{{-0.5F, -0.5F, -0.5F}, {-0.5F, 0.5F, -0.5F}, {0.5F, 0.5F, -0.5F}, {0.5F, -0.5F, -0.5F}}});
+    add_face({0.0F, 0.0F, 1.0F}, {{{-0.5F, -0.5F, 0.5F}, {0.5F, -0.5F, 0.5F}, {0.5F, 0.5F, 0.5F}, {-0.5F, 0.5F, 0.5F}}});
+    add_face({-1.0F, 0.0F, 0.0F}, {{{-0.5F, -0.5F, -0.5F}, {-0.5F, -0.5F, 0.5F}, {-0.5F, 0.5F, 0.5F}, {-0.5F, 0.5F, -0.5F}}});
+    add_face({1.0F, 0.0F, 0.0F}, {{{0.5F, -0.5F, -0.5F}, {0.5F, 0.5F, -0.5F}, {0.5F, 0.5F, 0.5F}, {0.5F, -0.5F, 0.5F}}});
+    add_face({0.0F, -1.0F, 0.0F}, {{{-0.5F, -0.5F, -0.5F}, {0.5F, -0.5F, -0.5F}, {0.5F, -0.5F, 0.5F}, {-0.5F, -0.5F, 0.5F}}});
+    add_face({0.0F, 1.0F, 0.0F}, {{{-0.5F, 0.5F, -0.5F}, {-0.5F, 0.5F, 0.5F}, {0.5F, 0.5F, 0.5F}, {0.5F, 0.5F, -0.5F}}});
+
+    auto cube = std::make_shared<Raster::Mesh>(
+        std::move(positions), std::move(indices), std::move(normals));
+
+    Raster::Scene scene;
+    Raster::MeshInstance instance;
+    instance.mesh = cube;
+    instance.model = Mat4f::rotationYDegrees(25.0F) * Mat4f::rotationXDegrees(-10.0F);
+    instance.baseColor = {0.95F, 0.35F, 0.12F, 1.0F};
+    scene.add(instance);
+    return scene;
+}
+
+auto makeSceneCamera() -> Raster::Camera {
+    Raster::Camera camera;
+    camera.eye = {1.4F, 1.0F, -3.0F};
+    camera.target = {0.0F, 0.0F, 0.0F};
+    camera.up = {0.0F, 1.0F, 0.0F};
+    camera.verticalFov = 1.0472F;
+    camera.nearPlane = 0.01F;
+    camera.farPlane = 100.0F;
+    return camera;
 }
 
 // A section is a themed View whose content scrolls vertically inside a
@@ -180,10 +232,14 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     auto& level = section.addChild<LevelCurveControl>();
     fixedBox(level, 120.0);
 
-    // Metal-backed raster view, cleared with the theme accent color.
+    // Metal-backed raster view rendering a cube; focusable so Tab reaches
+    // it and the container scrolls it into view.
     auto& metal = section.addChild<Raster::SceneView>();
     fixedBox(metal, 160.0);
     metal.setClearColor(section.effectiveTheme()->palette.accentColor());
+    metal.setScene(makeCubeScene());
+    metal.setCamera(makeSceneCamera());
+    metal.setCanGetFocus(true);
 
     return section;
 }
