@@ -1,0 +1,29 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const TextPen = `
+<svg
+  class="lucide lucide-text-pen"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 12H3" />
+  <path d="M21 5H3" />
+  <path d="M21.377 14.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+  <path d="M8 19H3" />
+</svg>
+`;
+
+export { TextPen as default };
+//# sourceMappingURL=text-pen.mjs.map

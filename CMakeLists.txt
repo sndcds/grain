@@ -341,12 +341,18 @@ target_sources(
         src/Color/Color.cpp
         src/Color/HSVColor.cpp
         src/Color/ColorLUT.cpp
+        src/Color/NamedColor.cpp
         src/Graphics/GraphicContext.cpp
         src/Graphics/GraphicPathPoint.cpp
         src/Graphics/GraphicPath.cpp
         src/Graphics/GraphicCompoundPath.cpp
         src/Graphics/Gradient.cpp
         src/Graphics/Font.cpp
+
+        src/SVG/SVG.cpp
+        src/SVG/SVGElement.cpp
+        src/SVG/SVGGradient.cpp
+        src/SVG/SVGPathParser.cpp
 
         src/Raster/Mesh.cpp
         src/Raster/Scene.cpp
@@ -404,6 +410,8 @@ target_sources(
         src/UI/CheckBox.cpp
         src/UI/RadioButton.cpp
         src/UI/ImageView.cpp
+        src/UI/Icon.cpp
+        src/UI/IconRenderer.cpp
         src/UI/ProgressIndicator.cpp
         src/UI/ValueComponent.cpp
         src/UI/AngleDial.cpp
@@ -450,6 +458,7 @@ target_sources(
         src/Synth/LadderFilterNode.cpp
 
         external/mixbox/mixbox.cpp
+        external/tinyxml2.cpp
 
 
         PUBLIC
@@ -538,6 +547,11 @@ target_sources(
         include/grain/String/String.hpp
         include/grain/String/StringUtf8.hpp
         include/grain/String/Character.hpp
+
+        include/grain/SVG/SVG.hpp
+        include/grain/SVG/SVGElement.hpp
+        include/grain/SVG/SVGGradient.hpp
+        include/grain/SVG/SVGPathParser.hpp
 
         include/grain/Database/PSQL.hpp
 

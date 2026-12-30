@@ -1,0 +1,29 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const ClockArrowUp = `
+<svg
+  class="lucide lucide-clock-arrow-up"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 6v6l2.229 1.114" />
+  <path d="M18 15v6" />
+  <path d="m21 18-3-3-3 3" />
+  <path d="M21.92 13.265a10 10 0 1 0-8.073 8.565" />
+</svg>
+`;
+
+export { ClockArrowUp as default };
+//# sourceMappingURL=clock-arrow-up.mjs.map

@@ -1,0 +1,33 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const Transgender = `
+<svg
+  class="lucide lucide-transgender"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 16v6" />
+  <path d="M14 20h-4" />
+  <path d="M18 2h4v4" />
+  <path d="m2 2 7.17 7.17" />
+  <path d="M2 5.355V2h3.357" />
+  <path d="m22 2-7.17 7.17" />
+  <path d="M8 5 5 8" />
+  <circle cx="12" cy="12" r="4" />
+</svg>
+`;
+
+export { Transgender as default };
+//# sourceMappingURL=transgender.mjs.map

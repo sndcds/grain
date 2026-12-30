@@ -1,0 +1,29 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const UserRoundQuestionMark = `
+<svg
+  class="lucide lucide-user-round-question-mark"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M19.99 21H20" />
+  <path d="M20 17.5c.5-1 2-1 2-2.5a2 2 0 0 0-2-2 2.5 2.5 0 0 0-2 1" />
+  <path d="M3 21a8 8 0 0 1 11.021-7.408" />
+  <circle cx="11" cy="8" r="5" />
+</svg>
+`;
+
+export { UserRoundQuestionMark as default };
+//# sourceMappingURL=user-round-question-mark.mjs.map

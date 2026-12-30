@@ -32,6 +32,8 @@ add_executable(
         String/StringTests.cpp
         String/StringUtf8Tests.cpp
 
+        SVG/SVGTests.cpp
+
         Text/GlyphEncodingTests.cpp
         Text/GraphemeSegmenterTests.cpp
         Text/Utf16MapTests.cpp

@@ -1,0 +1,29 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const WarehouseWaves = `
+<svg
+  class="lucide lucide-warehouse-waves"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2 11V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8v3" />
+  <path d="M6 11v-1a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  <path d="M2 16q2.5 2 5 0t5 0 5 0 5 0" />
+  <path d="M2 21q2.5 2 5 0t5 0 5 0 5 0" />
+</svg>
+`;
+
+export { WarehouseWaves as default };
+//# sourceMappingURL=warehouse-waves.mjs.map

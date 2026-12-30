@@ -1,0 +1,28 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const SquareArrowDownExit = `
+<svg
+  class="lucide lucide-square-arrow-down-exit"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 11v10" />
+  <path d="M17.67 21H19a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h1.33" />
+  <path d="m8 17 4 4 4-4" />
+</svg>
+`;
+
+export { SquareArrowDownExit as default };
+//# sourceMappingURL=square-arrow-down-exit.mjs.map

@@ -582,6 +582,14 @@ void Viewport::updateScrollPosition() {
 
 void Viewport::updateContentBounds() {
 
+    // The content view's bounds must be set before layoutGrow() so that
+    // Grow-sized children see the final allocated size and are sized
+    // correctly already on the first layout pass.
+    const Rectd& bounds = this->bounds();
+    const Rectd content_bounds{bounds.x - scroll_position_.x, bounds.y - scroll_position_.y,
+                               content_size_.width, content_size_.height};
+    content_view_->setLayoutBounds(content_bounds);
+
     // Distribute available space to Grow-sized children.
     // This is only necessary when the available layout dimensions
     // or content dimensions have changed.

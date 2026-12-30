@@ -1,0 +1,30 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const GlobePlus = `
+<svg
+  class="lucide lucide-globe-plus"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M15.929 10.563A14.5 14.5 0 0 1 12 22a1 1 0 0 1 0-20 15 15 0 0 1 .68.768" />
+  <path d="M19 2v6" />
+  <path d="M21.92 10.734A10 10 0 0 1 12 22a14.5 14.5 0 0 1 0-20 10 10 0 0 1 1.266.08" />
+  <path d="M22 12H2" />
+  <path d="M22 5h-6" />
+</svg>
+`;
+
+export { GlobePlus as default };
+//# sourceMappingURL=globe-plus.mjs.map

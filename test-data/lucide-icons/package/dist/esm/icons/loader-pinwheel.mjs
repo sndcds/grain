@@ -1,0 +1,29 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const LoaderPinwheel = `
+<svg
+  class="lucide lucide-loader-pinwheel"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M17 3.34A5 5 0 1 1 12 12a5 5 0 1 0-5 8.66" />
+  <path d="M22 12a5 5 0 0 1-10 0 5 5 0 0 0-10 0" />
+  <path d="M7 3.34A5 5 0 1 1 12 12a5 5 0 1 0 5 8.66" />
+  <circle cx="12" cy="12" r="10" />
+</svg>
+`;
+
+export { LoaderPinwheel as default };
+//# sourceMappingURL=loader-pinwheel.mjs.map

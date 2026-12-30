@@ -1,0 +1,30 @@
+/**
+ * @license lucide-static v1.97.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+const PersonWheelchairMobility = `
+<svg
+  class="lucide lucide-person-wheelchair-mobility"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M13.76 17.5a5 5 0 0 0-6.88-6" />
+  <path d="M18 19v-5.78a1 1 0 0 0-1.196-.98L13 13" />
+  <path d="M4.24 14.5a5 5 0 0 0 6.88 6" />
+  <path d="m5 8 2.527-2.527a1 1 0 0 1 1.091-.215l4.802 2a.5.5 0 0 1 .215.753L11.14 11.5" />
+  <circle cx="16" cy="4" r="1" fill="currentColor" />
+</svg>
+`;
+
+export { PersonWheelchairMobility as default };
+//# sourceMappingURL=person-wheelchair-mobility.mjs.map

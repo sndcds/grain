@@ -16,14 +16,88 @@ namespace Grain {
 Button::Button(std::string title, bool selected) : title_(std::move(title)), selected_(selected) {
     style_.visual = defaultButtonVisualStyle();
 
-    // Default button dimensions: at least 24pt high, with horizontal padding.
+    // Default button dimensions: at least 24pt high, with symmetric padding.
     style_.element.sizing.height.min_value = 24.0;
     style_.element.padding.left = 12.0;
     style_.element.padding.right = 12.0;
+    style_.element.padding.top = 6.0;
+    style_.element.padding.bottom = 6.0;
+}
+
+auto Button::effectiveIconGap() const noexcept -> double {
+    if (icon_gap_ >= 0.0) return icon_gap_;
+    // Auto-derive: proportional to both the icon height and the font size.
+    // Using the font's line height as a proxy for text size, and a default
+    // icon size based on the preferred height.
+    const auto& font = this->font();
+    const double font_size = (font != nullptr && font->isValid()) ? font->lineHeight() : 15.0;
+    const double icon_height = icon_size_ > 0.0
+        ? icon_size_
+        : layout_result_.intrinsic_size.height * icon_scale_;
+    return std::max(icon_height, font_size) * 0.35;
+}
+
+// Computes the grouped layout: icon on the left, text on the right, the
+// whole group positioned within the content area per the text alignment.
+// Returns {icon_rect, title_rect}.
+auto Button::groupContentRects(const Rectd& bounds) const
+    -> std::pair<Rectd, Rectd> {
+    const double lp = style_.element.padding.left;
+    const double rp = style_.element.padding.right;
+    const double tp = style_.element.padding.top;
+    const double bp = style_.element.padding.bottom;
+    const Rectd content{bounds.x + lp, bounds.y + tp,
+                        std::max(0.0, bounds.width - lp - rp),
+                        std::max(0.0, bounds.height - tp - bp)};
+
+    // Text size.
+    const auto& font = this->font();
+    const Sized text_size = (font != nullptr && font->isValid())
+        ? font->textDimension(title_.c_str()) : Sized{};
+
+    if (!icon_.isValid()) {
+        return {{}, content};
+    }
+
+    const double icon_size = icon_size_ > 0.0
+        ? icon_size_
+        : std::min(content.height, content.width) * icon_scale_;
+    if (icon_size <= 0.0) return {{}, content};
+
+    const double gap = effectiveIconGap();
+    const double group_w = icon_size + gap + text_size.width;
+    const double group_h = std::max(icon_size, text_size.height);
+
+    // Position the group within the content area per alignment.
+    const Alignment a = style_.visual.text_alignment;
+    double gx, gy;
+    switch (a) {
+    case Alignment::TopLeft:     gx = content.x;                          gy = content.y;                            break;
+    case Alignment::Left:        gx = content.x;                          gy = content.y + (content.height - group_h) / 2.0; break;
+    case Alignment::BottomLeft:  gx = content.x;                          gy = content.y + content.height - group_h; break;
+    case Alignment::Top:         gx = content.x + (content.width - group_w) / 2.0;  gy = content.y;                   break;
+    case Alignment::Center:      gx = content.x + (content.width - group_w) / 2.0;  gy = content.y + (content.height - group_h) / 2.0; break;
+    case Alignment::Bottom:      gx = content.x + (content.width - group_w) / 2.0;  gy = content.y + content.height - group_h; break;
+    case Alignment::TopRight:    gx = content.x + content.width - group_w;  gy = content.y;                          break;
+    case Alignment::Right:       gx = content.x + content.width - group_w;  gy = content.y + (content.height - group_h) / 2.0; break;
+    case Alignment::BottomRight: gx = content.x + content.width - group_w;  gy = content.y + content.height - group_h; break;
+    default:                     gx = content.x + (content.width - group_w) / 2.0;  gy = content.y + (content.height - group_h) / 2.0; break;
+    }
+
+    // Icon always on the left of the group, vertically centered in the group.
+    const Rectd icon_rect{gx, gy + (group_h - icon_size) / 2.0, icon_size, icon_size};
+    // Text to the right of the icon.
+    const Rectd title_rect{gx + icon_size + gap, gy,
+                           text_size.width, group_h};
+    return {icon_rect, title_rect};
+}
+
+auto Button::iconContentRect(const Rectd& bounds) const -> Rectd {
+    return groupContentRects(bounds).first;
 }
 
 auto Button::titleContentRect(const Rectd& bounds) const -> Rectd {
-    return bounds;
+    return groupContentRects(bounds).second;
 }
 
 auto Button::currentColors() const -> const ControlStateStyle& {
@@ -120,6 +194,16 @@ void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         gc.strokePath();
     }
 
+    // Draw the icon to the left of the title, tinted with the button's
+    // foreground color so it follows hover/pressed/selected states.
+    if (icon_.isValid()) {
+        const Rectd icon_rect = iconContentRect(bounds);
+        if (icon_rect.width > 0.0 && icon_rect.height > 0.0) {
+            icon_.setTintColor(colors.foreground);
+            icon_.draw(gc, icon_rect);
+        }
+    }
+
     const auto palette = effectivePalette();
     const auto& default_font = defaultButtonVisualStyle().font;
     const FontStyle& font_style = style_.visual.font == default_font && palette.button_font.has_value()
@@ -127,10 +211,14 @@ void Button::draw(GraphicContext& gc, const Rectd& dirty_rect) {
         : style_.visual.font;
     const auto font = FontCache::shared().get(font_style);
     if (font != nullptr && font->isValid()) {
+        // When an icon is set, the title rect is already positioned by the
+        // group layout — draw text left-aligned within it. Otherwise use
+        // the full content rect with the configured alignment.
+        const Alignment text_align = icon_.isValid() ? Alignment::Left : style_.visual.text_alignment;
         gc.drawTextInRect(
             title_,
             titleContentRect(bounds),
-            style_.visual.text_alignment,
+            text_align,
             font.get(),
             colors.foreground
         );
@@ -232,6 +320,57 @@ void Button::deliverNotifications(bool title_changed, bool accessibility_changed
 
 auto Button::title() const noexcept -> const std::string& {
     return title_;
+}
+
+//------------------------------------------------------------------------------
+//  Icon
+//------------------------------------------------------------------------------
+
+auto Button::setIconFile(const std::filesystem::path& file_path) -> bool {
+    const bool ok = icon_.loadFile(file_path);
+    invalidateLayout();
+    invalidate();
+    iconChanged.emit();
+    return ok;
+}
+
+auto Button::setIconString(std::string_view xml_text) -> bool {
+    const bool ok = icon_.loadString(xml_text);
+    invalidateLayout();
+    invalidate();
+    iconChanged.emit();
+    return ok;
+}
+
+void Button::clearIcon() {
+    if (!icon_.isValid()) return;
+    // Reload an empty string to reset.
+    static_cast<void>(icon_.loadString("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"));
+    invalidateLayout();
+    invalidate();
+    iconChanged.emit();
+}
+
+void Button::setIconScale(double scale) noexcept {
+    if (!std::isfinite(scale) || scale <= 0.0 || scale > 1.0) return;
+    if (icon_scale_ == scale) return;
+    icon_scale_ = scale;
+    invalidateLayout();
+    invalidate();
+}
+
+void Button::setIconSize(double size) noexcept {
+    if (!std::isfinite(size) || size < 0.0 || icon_size_ == size) return;
+    icon_size_ = size;
+    invalidateLayout();
+    invalidate();
+}
+
+void Button::setIconGap(double gap) noexcept {
+    if (!std::isfinite(gap) || gap < -1.0 || icon_gap_ == gap) return;
+    icon_gap_ = gap;
+    invalidateLayout();
+    invalidate();
 }
 
 void Button::click() {
@@ -380,6 +519,17 @@ void Button::layoutSizing() {
     const auto& font = this->font();
     layout_result_.intrinsic_size
         = font != nullptr && font->isValid() ? font->textDimension(title_.c_str()) : Sized{};
+
+    // When an icon is set, add icon size + gap so the preferred width
+    // accounts for: padding + icon + gap + text + padding.
+    if (icon_.isValid()) {
+        const double icon_size = icon_size_ > 0.0
+            ? icon_size_
+            : layout_result_.intrinsic_size.height * icon_scale_;
+        layout_result_.intrinsic_size.width += icon_size + effectiveIconGap();
+        layout_result_.intrinsic_size.height = std::max(
+            layout_result_.intrinsic_size.height, icon_size + style_.element.padding.top + style_.element.padding.bottom);
+    }
 
     // Reserve extra surrounding focus area in the preferred width. Horizontal
     // padding is added on top of this by Component::layoutPreferredSizing().

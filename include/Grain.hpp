@@ -80,6 +80,11 @@
 
 #include "grain/String/String.hpp"
 
+#include "grain/SVG/SVG.hpp"
+#include "grain/SVG/SVGElement.hpp"
+#include "grain/SVG/SVGGradient.hpp"
+#include "grain/SVG/SVGPathParser.hpp"
+
 #include "grain/Text/GlyphDecoder.hpp"
 #include "grain/Text/GlyphDictionary.hpp"
 #include "grain/Text/GlyphEncoder.hpp"
