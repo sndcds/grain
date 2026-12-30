@@ -1,5 +1,3 @@
-#include "../../include/grain/Math/Random.hpp"
-
 #include <grain/Color/Color.hpp>
 #include <grain/Platform/App.hpp>
 #include <grain/UI/Button.hpp>
@@ -83,8 +81,6 @@ void addFieldCell(FlexLayout& flex, std::size_t row, double columns,
                   const std::string& label_text, const std::string& control_text) {
     auto& cell = addCell<View>(flex, row, columns);
 
-    Random r;
-
     LayoutViewStyle cell_style;
     cell_style.direction = LayoutDirection::TopToBottom;
     cell_style.element.child_gap = 6.0;
@@ -93,8 +89,7 @@ void addFieldCell(FlexLayout& flex, std::size_t row, double columns,
     cell_style.background = Color::transparent();
     cell.setStyle(cell_style);
 
-    auto& label = cell.addChild<Label>(label_text);
-    label.setStyle(cellLabelStyle());
+    auto& label = cell.addChild<Label>(label_text); // styled via theme Label default
     fullWidth(label);
 
     if constexpr (std::is_same_v<Control, TextField>) {
@@ -121,6 +116,13 @@ void addFieldCell(FlexLayout& flex, std::size_t row, double columns,
 
 int main() {
     auto& app = App::instance();
+
+    // Global theme configuration: the cell label style is the Label default
+    // for the whole app, applied automatically when a Label is added to a view.
+    app.configure([](Theme& theme) {
+        theme.defaults<Label>() = cellLabelStyle();
+    });
+
     auto* window = app.addWindow("flex_layout_demo", "Flex Layout Demo", {0, 0, 1000, 760});
     if (window == nullptr) {
         return 1;
