@@ -177,8 +177,14 @@ void Component::setNumberMode(bool number_mode) {
 void Component::applyThemeDefaults(const Theme& theme) {
     const auto it = theme.component_defaults.find(styleKey());
     if (it != theme.component_defaults.end()) {
+        // Explicit per-component default wins over palette roles.
         setStyle(it->second);
+        return;
     }
+    // Otherwise recolor from the palette roles of the effective theme.
+    auto themed = style_;
+    applyPaletteRoles(themed, styleKey(), theme.palette);
+    setStyle(themed);
 }
 
 void Component::setStyle(const LayoutComponentStyle& style) {

@@ -18,7 +18,9 @@
 #include <grain/UI/Theme.hpp>
 #include <grain/UI/View.hpp>
 
+#include <optional>
 #include <string>
+#include <utility>
 
 using namespace Grain;
 
@@ -41,10 +43,16 @@ auto fixedHeight(double height) -> LayoutSizingAxis {
 }
 
 // A section is a vertical stack filling the width: title label, a text
-// field and a button. Label colors come from the effective theme's Label
-// defaults, so each section shows its own theme scope.
-auto addSection(View& parent, const std::string& title, const std::string& text) -> View& {
+// field and a button. The theme override must be set before children are
+// added, because component defaults are applied from the effective theme
+// when a child is added. Label colors therefore show the section's own
+// theme scope.
+auto addSection(View& parent, const std::string& title, const std::string& text,
+                std::optional<Theme> override_theme = std::nullopt) -> View& {
     auto& section = parent.addChild<View>();
+    if (override_theme.has_value()) {
+        section.setThemeOverride(std::move(override_theme));
+    }
 
     LayoutViewStyle style;
     style.direction = LayoutDirection::TopToBottom;
@@ -59,6 +67,7 @@ auto addSection(View& parent, const std::string& title, const std::string& text)
     auto& label = section.addChild<Label>(title);
     auto label_style = label.style();
     label_style.element.sizing.width = grow();
+    label_style.visual.font.size = 13.0F;
     label.setStyle(label_style);
 
     auto& field = section.addChild<TextField>();
@@ -95,8 +104,6 @@ auto darkSectionTheme() -> Theme {
     theme.palette.surface = Color::fromHex("#1E1E2E");
     theme.palette.foreground = Color::fromHex("#E6E6F0");
     theme.palette.focus = Color::fromHex("#FF6B9D");
-    theme.defaults<Label>().visual.normal.foreground = Color::fromHex("#E6E6F0");
-    theme.defaults<Label>().visual.font.size = 13.0F;
     return theme;
 }
 
@@ -107,8 +114,6 @@ auto sepiaWindowTheme() -> Theme {
     theme.palette.surface = Color::fromHex("#FFF8EF");
     theme.palette.foreground = Color::fromHex("#4A3728");
     theme.palette.focus = Color::fromHex("#C2571B");
-    theme.defaults<Label>().visual.normal.foreground = Color::fromHex("#4A3728");
-    theme.defaults<Label>().visual.font.size = 14.0F;
     return theme;
 }
 
@@ -119,8 +124,6 @@ auto greenSectionTheme() -> Theme {
     theme.palette.surface = Color::fromHex("#E3F2E5");
     theme.palette.foreground = Color::fromHex("#1B5E20");
     theme.palette.focus = Color::fromHex("#2E7D32");
-    theme.defaults<Label>().visual.normal.foreground = Color::fromHex("#1B5E20");
-    theme.defaults<Label>().visual.font.size = 15.0F;
     return theme;
 }
 
@@ -128,11 +131,6 @@ auto greenSectionTheme() -> Theme {
 
 int main() {
     auto& app = App::instance();
-
-    // App-wide theme: slightly larger label font as the global default.
-    app.configure([](Theme& theme) {
-        theme.defaults<Label>().visual.font.size = 13.0F;
-    });
 
     // Window 1: default App theme, second section overrides to dark.
     auto* window1 = app.addWindow("theme-window-1", "Theme Demo - App theme", {0, 0, 420, 560});
@@ -143,8 +141,7 @@ int main() {
     {
         auto& root = window1->rootView();
         addSection(root, "Section A - App theme", "default scope");
-        auto& section_b = addSection(root, "Section B - dark view theme", "view override");
-        section_b.setThemeOverride(darkSectionTheme());
+        addSection(root, "Section B - dark view theme", "view override", darkSectionTheme());
     }
 
     // Window 2: whole window uses the sepia theme, second section overrides
@@ -161,8 +158,7 @@ int main() {
         root_style.background = window2->rootView().effectiveTheme()->palette.backgroundColor();
         root.setStyle(root_style);
         addSection(root, "Section A - window theme", "window override");
-        auto& section_b = addSection(root, "Section B - green view theme", "view on window");
-        section_b.setThemeOverride(greenSectionTheme());
+        addSection(root, "Section B - green view theme", "view on window", greenSectionTheme());
     }
 
     window1->updateLayout();

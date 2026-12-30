@@ -180,3 +180,35 @@ TEST_CASE("all control components expose a typed style key", "[Theme]") {
     auto& combo = root.addChild<ComboBox>(model);
     CHECK(combo.style().visual.font.size == 10.0F); // ComboBox key, not TextField key
 }
+
+TEST_CASE("palette roles recolor components without per-component defaults", "[Theme]") {
+    Theme dark;
+    dark.palette.surface = Color::fromHex("#1E1E2E");
+    dark.palette.foreground = Color::fromHex("#E6E6F0");
+    dark.palette.fill = Color::fromHex("#2A2A40");
+    dark.palette.focus = Color::fromHex("#FF6B9D");
+
+    View root;
+    root.setThemeOverride(dark);
+    auto& label = root.addChild<Label>("Title");
+    auto& button = root.addChild<Button>("OK");
+
+    // No component_defaults entries: colors come from palette roles.
+    CHECK(label.style().visual.normal.foreground == Color::fromHex("#E6E6F0"));
+    CHECK(button.style().visual.normal.background == Color::fromHex("#2A2A40"));
+    CHECK(button.style().visual.normal.foreground == Color::fromHex("#E6E6F0"));
+    CHECK(button.style().element.focus.color == Color::fromHex("#FF6B9D"));
+}
+
+TEST_CASE("explicit component defaults win over palette roles", "[Theme]") {
+    Theme theme;
+    theme.palette.foreground = Color::fromHex("#E6E6F0");
+    LayoutComponentStyle label_style;
+    label_style.visual.normal.foreground = Color::fromHex("#6B7280");
+    theme.component_defaults["Label"] = label_style;
+
+    View root;
+    root.setThemeOverride(theme);
+    auto& label = root.addChild<Label>("Name");
+    CHECK(label.style().visual.normal.foreground == Color::fromHex("#6B7280"));
+}

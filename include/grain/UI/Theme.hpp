@@ -34,4 +34,12 @@ struct Theme {
 // Returns base with every set palette field and component default overridden.
 [[nodiscard]] auto mergeTheme(const Theme& base, const Theme& override) -> Theme;
 
+// Palette role mapping: fills a component style's state colors from palette
+// roles (foreground, fill, surface, border, accent, focus, ...). Applied when
+// no explicit component_defaults entry exists for the style key, so a theme
+// only needs palette roles to recolor all mapped components. Palette fields
+// that are unset leave the component's own default color untouched.
+void applyPaletteRoles(LayoutComponentStyle& style, const std::string& style_key,
+                       const UIPalette& palette);
+
 } // namespace Grain
