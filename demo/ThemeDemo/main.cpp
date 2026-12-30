@@ -13,18 +13,22 @@
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/AngleDial.hpp>
+#include <grain/Raster/SceneView.hpp>
+#include <grain/UI/BezierCurveControl.hpp>
 #include <grain/UI/Button.hpp>
 #include <grain/UI/CheckBox.hpp>
 #include <grain/UI/ContainerView.hpp>
 #include <grain/UI/ComboBox.hpp>
 #include <grain/UI/Knob.hpp>
 #include <grain/UI/Label.hpp>
+#include <grain/UI/LevelCurveControl.hpp>
 #include <grain/UI/PopUpButton.hpp>
 #include <grain/UI/ProgressIndicator.hpp>
 #include <grain/UI/RadioButton.hpp>
 #include <grain/UI/SearchField.hpp>
 #include <grain/UI/SelectionModel.hpp>
 #include <grain/UI/Slider.hpp>
+#include <grain/UI/TextEditor.hpp>
 #include <grain/UI/TextField.hpp>
 #include <grain/UI/Theme.hpp>
 #include <grain/UI/Toggle.hpp>
@@ -153,6 +157,27 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
 
     auto& progress = section.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
     fullWidth(progress);
+
+    auto fixedBox = [](auto& element, double height) {
+        auto element_style = element.style();
+        element_style.element.sizing.width = grow();
+        element_style.element.sizing.height = fixedHeight(height);
+        element.setStyle(element_style);
+    };
+
+    auto& editor = section.addChild<TextEditor>();
+    fixedBox(editor, 120.0);
+
+    auto& bezier = section.addChild<BezierCurveControl>();
+    fixedBox(bezier, 120.0);
+
+    auto& level = section.addChild<LevelCurveControl>();
+    fixedBox(level, 120.0);
+
+    // Metal-backed raster view, cleared with the theme accent color.
+    auto& metal = section.addChild<Raster::SceneView>();
+    fixedBox(metal, 160.0);
+    metal.setClearColor(section.effectiveTheme()->palette.accentColor());
 
     return section;
 }
