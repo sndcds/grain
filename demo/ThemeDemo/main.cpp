@@ -222,6 +222,15 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     auto& editor = section.addChild<TextEditor>();
     fixedBox(editor, 120.0);
 
+    // Metal-backed raster view rendering a cube; focusable so Tab reaches
+    // it and the container scrolls it into view.
+    auto& metal = section.addChild<Raster::SceneView>();
+    fixedBox(metal, 160.0);
+    metal.setClearColor(section.effectiveTheme()->palette.accentColor());
+    metal.setScene(makeCubeScene());
+    metal.setCamera(makeSceneCamera());
+    metal.setCanGetFocus(true);
+
     auto bezier_curve = std::make_shared<BezierValueCurve>();
     static_cast<void>(bezier_curve->addLinearPoint(0.0, 0.0));
     static_cast<void>(bezier_curve->addLinearPoint(0.5, 0.5));
@@ -231,15 +240,6 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
 
     auto& level = section.addChild<LevelCurveControl>();
     fixedBox(level, 120.0);
-
-    // Metal-backed raster view rendering a cube; focusable so Tab reaches
-    // it and the container scrolls it into view.
-    auto& metal = section.addChild<Raster::SceneView>();
-    fixedBox(metal, 160.0);
-    metal.setClearColor(section.effectiveTheme()->palette.accentColor());
-    metal.setScene(makeCubeScene());
-    metal.setCamera(makeSceneCamera());
-    metal.setCanGetFocus(true);
 
     return section;
 }

@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <vector>
 
 using namespace Grain;
 
@@ -422,4 +423,81 @@ TEST_CASE("ContainerView focus scroll reaches the Metal SceneView at the bottom"
     const double scroll_y = container.scrollPosition().y;
     CHECK(scroll_y > 0.0);
     CHECK(metal_bottom_0 <= scroll_y + container.bounds().height + 1e-6);
+}
+
+TEST_CASE("ContainerView focus scroll is stable across two sections", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-two-sections", "Two Sections", {0, 0, 300, 200});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = growAxis();
+    content.setStyle(content_style);
+
+    auto add_section = [&](const char* name, Button*& last_button) -> View& {
+        auto& section = content.addChild<View>();
+        LayoutViewStyle ss;
+        ss.direction = LayoutDirection::TopToBottom;
+        ss.element.child_gap = 8.0;
+        ss.element.padding = {12.0, 12.0, 12.0, 12.0};
+        ss.element.sizing.width = growAxis();
+        section.setStyle(ss);
+        auto& b1 = section.addChild<Button>(name);
+        auto s1 = b1.style();
+        s1.element.sizing.width = growAxis();
+        s1.element.sizing.height = fixedAxis(30.0);
+        b1.setStyle(s1);
+        auto& spacer = section.addChild<View>();
+        LayoutViewStyle sp;
+        sp.element.sizing.width = growAxis();
+        sp.element.sizing.height = fixedAxis(400.0);
+        spacer.setStyle(sp);
+        auto& b2 = section.addChild<Button>(name);
+        auto s2 = b2.style();
+        s2.element.sizing.width = growAxis();
+        s2.element.sizing.height = fixedAxis(30.0);
+        b2.setStyle(s2);
+        last_button = &b2;
+        return section;
+    };
+    Button* sec1_b2 = nullptr;
+    Button* sec2_b2 = nullptr;
+    add_section("S1a", sec1_b2);
+    add_section("S2a", sec2_b2);
+
+    window->updateLayout();
+
+    Event tab;
+    tab.type_ = EventType::KeyDown;
+    tab.key_ = KeyCode::Tab;
+    std::vector<double> scrolls;
+    for (int i = 0; i < 4; ++i) {
+        root.handleKeyEvent(tab);
+        scrolls.push_back(container.scrollPosition().y);
+    }
+    INFO("scrolls: " + std::to_string(scrolls[0]) + "," + std::to_string(scrolls[1]) + ","
+        + std::to_string(scrolls[2]) + "," + std::to_string(scrolls[3]));
+    // Forward tabbing into lower content must not scroll back up.
+    CHECK(scrolls[3] >= scrolls[2]);
+    CHECK(scrolls[2] >= scrolls[1] - 1e-6);
+    CHECK(sec1_b2 != nullptr);
+    CHECK(sec2_b2 != nullptr);
+    CHECK(sec2_b2->focused());
 }
