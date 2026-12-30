@@ -3,6 +3,18 @@
 #include <grain/UI/LevelCurveControl.hpp>
 #include <grain/Geometry/BezierValueCurve.hpp>
 #include <memory>
+#include <grain/UI/AngleDial.hpp>
+#include <grain/UI/CheckBox.hpp>
+#include <grain/UI/ComboBox.hpp>
+#include <grain/UI/Knob.hpp>
+#include <grain/UI/Label.hpp>
+#include <grain/UI/PopUpButton.hpp>
+#include <grain/UI/ProgressIndicator.hpp>
+#include <grain/UI/RadioButton.hpp>
+#include <grain/UI/SearchField.hpp>
+#include <grain/UI/SelectionModel.hpp>
+#include <grain/UI/Slider.hpp>
+#include <grain/UI/Toggle.hpp>
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/Button.hpp>
@@ -565,4 +577,124 @@ TEST_CASE("ContainerView focus scroll sequence across two rich sections", "[Cont
     for (size_t i = 1; i < scrolls.size(); ++i) {
         CHECK(scrolls[i] >= scrolls[i - 1] - 1e-6);
     }
+}
+
+TEST_CASE("ContainerView focus scroll through every UI element type", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-all-types", "All Types", {0, 0, 320, 200});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = growAxis();
+    content.setStyle(content_style);
+
+    SelectionModel combo_model;
+    SelectionModel popup_model;
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(0.0, 0.0));
+    static_cast<void>(curve->addLinearPoint(1.0, 1.0));
+
+    std::vector<UIElement*> focusables;
+    auto add_section = [&](const char* name) -> void {
+        auto& section = content.addChild<View>();
+        LayoutViewStyle ss;
+        ss.direction = LayoutDirection::TopToBottom;
+        ss.element.child_gap = 8.0;
+        ss.element.padding = {12.0, 12.0, 12.0, 12.0};
+        ss.element.sizing.width = growAxis();
+        section.setStyle(ss);
+
+        auto add_ctrl = [&](auto& ctrl, double height) {
+            auto s = ctrl.style();
+            s.element.sizing.width = growAxis();
+            s.element.sizing.height = fixedAxis(height);
+            ctrl.setStyle(s);
+            if (ctrl.canGetFocus()) {
+                focusables.push_back(&ctrl);
+            }
+        };
+
+        auto& label = section.addChild<Label>(name);
+        auto ls = label.style();
+        ls.element.sizing.width = growAxis();
+        label.setStyle(ls);
+
+        auto& field = section.addChild<TextField>();
+        add_ctrl(field, 30.0);
+        auto& search = section.addChild<SearchField>();
+        add_ctrl(search, 30.0);
+        auto& button = section.addChild<Button>(name);
+        add_ctrl(button, 30.0);
+        auto& popup = section.addChild<PopUpButton>(popup_model, name);
+        add_ctrl(popup, 30.0);
+        auto& combo = section.addChild<ComboBox>(combo_model);
+        add_ctrl(combo, 30.0);
+        auto& check = section.addChild<CheckBox>(name);
+        add_ctrl(check, 24.0);
+        auto& radio = section.addChild<RadioButton>(name);
+        add_ctrl(radio, 24.0);
+        auto& toggle = section.addChild<Toggle>();
+        add_ctrl(toggle, 24.0);
+        auto& slider = section.addChild<Slider>();
+        add_ctrl(slider, 24.0);
+        auto& knob = section.addChild<Knob>();
+        add_ctrl(knob, 60.0);
+        auto& dial = section.addChild<AngleDial>();
+        add_ctrl(dial, 60.0);
+        auto& progress = section.addChild<ProgressIndicator>(0.0, 1.0, 0.5);
+        add_ctrl(progress, 12.0);
+        auto& editor = section.addChild<TextEditor>();
+        add_ctrl(editor, 80.0);
+        auto& bezier = section.addChild<BezierCurveControl>(curve);
+        add_ctrl(bezier, 100.0);
+        auto& level = section.addChild<LevelCurveControl>();
+        add_ctrl(level, 100.0);
+        auto& metal = section.addChild<Raster::SceneView>();
+        add_ctrl(metal, 140.0);
+        metal.setCanGetFocus(true);
+        focusables.push_back(&metal);
+    };
+    add_section("Section1");
+    add_section("Section2");
+
+    window->updateLayout();
+    REQUIRE(focusables.size() >= 30);
+
+    Event tab;
+    tab.type_ = EventType::KeyDown;
+    tab.key_ = KeyCode::Tab;
+    std::vector<double> scrolls;
+    for (size_t i = 0; i < focusables.size(); ++i) {
+        root.handleKeyEvent(tab);
+        scrolls.push_back(container.scrollPosition().y);
+    }
+    std::string seq;
+    for (double v : scrolls) {
+        seq += std::to_string(v) + " ";
+    }
+    INFO("scroll sequence (" + std::to_string(scrolls.size()) + "): " + seq);
+    for (size_t i = 1; i < scrolls.size(); ++i) {
+        CHECK(scrolls[i] >= scrolls[i - 1] - 1e-6);
+    }
+    // The last focusable element (Metal view of section 2) must be focused
+    // and scrolled into view.
+    CHECK(focusables.back()->focused());
+    CHECK(scrolls.back() > 0.0);
 }
