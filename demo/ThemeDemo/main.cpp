@@ -12,10 +12,21 @@
 
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
+#include <grain/UI/AngleDial.hpp>
 #include <grain/UI/Button.hpp>
+#include <grain/UI/CheckBox.hpp>
+#include <grain/UI/ComboBox.hpp>
+#include <grain/UI/Knob.hpp>
 #include <grain/UI/Label.hpp>
+#include <grain/UI/PopUpButton.hpp>
+#include <grain/UI/ProgressIndicator.hpp>
+#include <grain/UI/RadioButton.hpp>
+#include <grain/UI/SearchField.hpp>
+#include <grain/UI/SelectionModel.hpp>
+#include <grain/UI/Slider.hpp>
 #include <grain/UI/TextField.hpp>
 #include <grain/UI/Theme.hpp>
+#include <grain/UI/Toggle.hpp>
 #include <grain/UI/View.hpp>
 
 #include <optional>
@@ -77,10 +88,50 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     field_style.element.sizing.height = fixedHeight(30.0);
     field.setStyle(field_style);
 
+    // All remaining control types, so each theme scope shows every
+    // component recolored by the palette roles.
+    static SelectionModel combo_model;
+    static SelectionModel popup_model;
+
+    auto fullWidth = [](auto& element) {
+        auto element_style = element.style();
+        element_style.element.sizing.width = grow();
+        element.setStyle(element_style);
+    };
+
+    auto& search = section.addChild<SearchField>();
+    search.setText("Search...");
+    fullWidth(search);
+
     auto& button = section.addChild<Button>("Action");
-    auto button_style = button.style();
-    button_style.element.sizing.width = grow();
-    button.setStyle(button_style);
+    fullWidth(button);
+
+    auto& popup = section.addChild<PopUpButton>(popup_model, "Choose...");
+    fullWidth(popup);
+
+    auto& combo = section.addChild<ComboBox>(combo_model);
+    fullWidth(combo);
+
+    auto& check = section.addChild<CheckBox>("CheckBox");
+    fullWidth(check);
+
+    auto& radio = section.addChild<RadioButton>("RadioButton");
+    fullWidth(radio);
+
+    auto& toggle = section.addChild<Toggle>();
+    fullWidth(toggle);
+
+    auto& slider = section.addChild<Slider>();
+    fullWidth(slider);
+
+    auto& knob = section.addChild<Knob>();
+    fullWidth(knob);
+
+    auto& dial = section.addChild<AngleDial>();
+    fullWidth(dial);
+
+    auto& progress = section.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
+    fullWidth(progress);
 
     return section;
 }
@@ -109,7 +160,7 @@ int main() {
     auto& app = App::instance();
 
     // Window 1: default App theme, second section overrides to dark.
-    auto* window1 = app.addWindow("theme-window-1", "Theme Demo - App theme", {0, 0, 420, 560});
+    auto* window1 = app.addWindow("theme-window-1", "Theme Demo - App theme", {0, 0, 460, 980});
     if (window1 == nullptr) {
         return 1;
     }
@@ -122,7 +173,7 @@ int main() {
 
     // Window 2: whole window uses the sepia theme, second section overrides
     // again to green.
-    auto* window2 = app.addWindow("theme-window-2", "Theme Demo - window theme", {440, 0, 420, 560});
+    auto* window2 = app.addWindow("theme-window-2", "Theme Demo - window theme", {480, 0, 460, 980});
     if (window2 == nullptr) {
         return 1;
     }
