@@ -140,10 +140,23 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     fullWidth(toggle);
 
     auto& slider = stack.addChild<Slider>();
+    slider.setOrientation(Slider::Orientation::Horizontal);
     fullWidth(slider);
 
-    auto& knob = stack.addChild<Knob>();
-    fullWidth(knob);
+    // Three knobs in a horizontal row.
+    auto& knob_row = stack.addChild<View>();
+    LayoutViewStyle knob_row_style;
+    knob_row_style.direction = LayoutDirection::LeftToRight;
+    knob_row_style.element.child_gap = 8.0;
+    knob_row_style.element.sizing.width = grow();
+    knob_row_style.background = Color::transparent();
+    knob_row.setStyle(knob_row_style);
+    for (int i = 0; i < 3; ++i) {
+        auto& knob = knob_row.addChild<Knob>(FixValue(0), FixValue(100), FixValue(20 + i * 30));
+        auto knob_style = knob.style();
+        knob_style.element.sizing.width = grow();
+        knob.setStyle(knob_style);
+    }
 
     auto& dial = stack.addChild<AngleDial>();
     fullWidth(dial);
