@@ -52,7 +52,8 @@ TEST_CASE("App theme is shared and setTheme emits", "[Theme][App]") {
     CHECK(before->palette == defaultUIPalette());
 
     bool emitted = false;
-    auto connection = app.themeChanged.connect([&] { emitted = true; });
+    Events::Emitter<>::ScopedConnection connection =
+        app.themeChanged.connect([&] { emitted = true; });
 
     auto next = *before;
     next.palette.focus = Color{1.0F, 0.0F, 0.0F, 1.0F};

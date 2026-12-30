@@ -189,6 +189,8 @@ void CocoaFont::set(const String& name, float size) {
 
     const char* name_utf8 = name.utf8();
 
+    CFObject<CFStringRef> cf_name;
+
     if (name_utf8 == nullptr || *name_utf8 == '\0') {
         ct_font_.reset(
             CTFontCreateUIFontForLanguage(
@@ -199,7 +201,7 @@ void CocoaFont::set(const String& name, float size) {
         );
     }
     else {
-        CFObject<CFStringRef> cf_name(
+        cf_name.reset(
             CFStringCreateWithCString(
                 kCFAllocatorDefault,
                 name_utf8,
@@ -220,6 +222,31 @@ void CocoaFont::set(const String& name, float size) {
 
     if (!ct_font_) {
         return;
+    }
+
+    // CTFontCreateWithName silently substitutes a fallback font for unknown
+    // names. Treat the font as invalid unless one of its names matches the
+    // requested one.
+    if (name_utf8 != nullptr && *name_utf8 != '\0' && cf_name) {
+        static const CFStringRef kNameKeys[] = {
+            kCTFontPostScriptNameKey,
+            kCTFontFullNameKey,
+            kCTFontFamilyNameKey,
+        };
+        bool name_matches = false;
+        for (const CFStringRef key : kNameKeys) {
+            CFObject<CFStringRef> actual(CTFontCopyName(ct_font_.get(), key));
+            if (actual &&
+                CFStringCompare(actual.get(), cf_name.get(), kCFCompareCaseInsensitive) ==
+                    kCFCompareEqualTo) {
+                name_matches = true;
+                break;
+            }
+        }
+        if (!name_matches) {
+            ct_font_.reset();
+            return;
+        }
     }
 
     const CTFontSymbolicTraits trait_mask =

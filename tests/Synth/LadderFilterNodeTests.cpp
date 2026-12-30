@@ -36,10 +36,16 @@ TEST_CASE(
 
     REQUIRE(node.isValid());
 
-    REQUIRE(node.inputs().size() == 1);
+    REQUIRE(node.inputs().size() == 4);
     CHECK(node.inputs()[0].name() == "Audio");
     CHECK(node.inputs()[0].type() == ConnectorType::Audio);
     CHECK(node.inputs()[0].channelLayout() == ChannelLayout::Mono);
+    CHECK(node.inputs()[1].name() == "Frequency");
+    CHECK(node.inputs()[1].type() == ConnectorType::AudioOrControl);
+    CHECK(node.inputs()[2].name() == "Resonance");
+    CHECK(node.inputs()[2].type() == ConnectorType::AudioOrControl);
+    CHECK(node.inputs()[3].name() == "Drive");
+    CHECK(node.inputs()[3].type() == ConnectorType::AudioOrControl);
 
     REQUIRE(node.outputs().size() == 1);
     CHECK(node.outputs()[0].name() == "Audio");

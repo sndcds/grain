@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <numbers>
 #include <ostream>
 #include <type_traits>
@@ -356,20 +358,32 @@ public:
         if (csv == nullptr) {
             return false;
         }
-/*
-        CSVLineParser parser(csv);
-        parser.setDelimiter(delimiter);
-
-        T values[2]{};
-        const int32_t result = parser.values(2, values);
-
-        if (result == 2) {
-            x = values[0];
-            y = values[1];
-            return true;
+        const char* delim = std::strchr(csv, delimiter);
+        if (delim == nullptr) {
+            return false;
         }
-*/
-        return false;
+        auto parse_value = [](const char* begin, const char* end, T& out) -> bool {
+            if (begin >= end) {
+                return false;
+            }
+            char* parsed_end = nullptr;
+            if constexpr (std::is_floating_point_v<T>) {
+                const double value = std::strtod(begin, &parsed_end);
+                out = static_cast<T>(value);
+            } else {
+                const long long value = std::strtoll(begin, &parsed_end, 10);
+                out = static_cast<T>(value);
+            }
+            return parsed_end == end;
+        };
+        T values[2]{};
+        const char* const end = csv + std::strlen(csv);
+        if (!parse_value(csv, delim, values[0]) || !parse_value(delim + 1, end, values[1])) {
+            return false;
+        }
+        x = values[0];
+        y = values[1];
+        return true;
     }
 
     bool setByCSV(const String& csv, char delimiter = ',') {
