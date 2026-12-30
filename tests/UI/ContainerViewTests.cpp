@@ -1,6 +1,13 @@
+#include <grain/Raster/SceneView.hpp>
+#include <grain/UI/BezierCurveControl.hpp>
+#include <grain/UI/LevelCurveControl.hpp>
+#include <grain/Geometry/BezierValueCurve.hpp>
+#include <memory>
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/Button.hpp>
+#include <grain/UI/TextEditor.hpp>
+#include <grain/UI/TextField.hpp>
 #include <grain/UI/ContainerView.hpp>
 
 #include <catch2/catch_approx.hpp>
@@ -203,4 +210,216 @@ TEST_CASE("ContainerView scrolls to keep the focused element visible", "[Contain
     root.handleKeyEvent(tab);
     CHECK(button.focused());
     CHECK(container.scrollPosition().y > 0.0);
+}
+
+TEST_CASE("ContainerView focus scroll works through nested views", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-nested", "Focus Nested", {0, 0, 200, 100});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = growAxis();
+    content_style.element.sizing.height = fixedAxis(600.0);
+    content.setStyle(content_style);
+
+    // Section view with padding, like the demo sections.
+    auto& section = content.addChild<View>();
+    LayoutViewStyle section_style;
+    section_style.direction = LayoutDirection::TopToBottom;
+    section_style.element.child_gap = 8.0;
+    section_style.element.padding = {12.0, 12.0, 12.0, 12.0};
+    section_style.element.sizing.width = growAxis();
+    section_style.element.sizing.height = fixedAxis(560.0);
+    section.setStyle(section_style);
+
+    auto& field = section.addChild<TextField>();
+    auto field_style = field.style();
+    field_style.element.sizing.width = growAxis();
+    field_style.element.sizing.height = fixedAxis(30.0);
+    field.setStyle(field_style);
+
+    // Nested row view with a button at the very bottom.
+    auto& row = section.addChild<View>();
+    LayoutViewStyle row_style;
+    row_style.direction = LayoutDirection::TopToBottom;
+    row_style.element.sizing.width = growAxis();
+    row_style.element.sizing.height = fixedAxis(500.0);
+    row.setStyle(row_style);
+
+    auto& row_spacer = row.addChild<View>();
+    LayoutViewStyle row_spacer_style;
+    row_spacer_style.element.sizing.width = fixedAxis(20.0);
+    row_spacer_style.element.sizing.height = fixedAxis(480.0);
+    row_spacer.setStyle(row_spacer_style);
+
+    auto& button = row.addChild<Button>("Deep");
+    auto button_style = button.style();
+    button_style.element.sizing.width = fixedAxis(100.0);
+    button_style.element.sizing.height = fixedAxis(20.0);
+    button.setStyle(button_style);
+
+    window->updateLayout();
+    CHECK(container.scrollPosition().y == 0.0);
+    // At scroll 0, viewport coordinates equal content coordinates.
+    const double button_bottom_0 = button.bounds().bottom();
+
+    Event tab1;
+    tab1.type_ = EventType::KeyDown;
+    tab1.key_ = KeyCode::Tab;
+    root.handleKeyEvent(tab1);
+    CHECK(field.focused());
+
+    root.handleKeyEvent(tab1);
+    CHECK(button.focused());
+    const double scroll_y = container.scrollPosition().y;
+    CHECK(scroll_y > 0.0);
+    // The button's bottom edge (content coords) must be inside the visible
+    // area (container height minus the vertical scrollbar).
+    CHECK(button_bottom_0 <= scroll_y + container.bounds().height + 1e-6);
+}
+
+TEST_CASE("ContainerView focus scroll reaches a TextEditor (Viewport) at the bottom", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-editor", "Focus Editor", {0, 0, 200, 100});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.sizing.width = growAxis();
+    content_style.element.sizing.height = fixedAxis(600.0);
+    content.setStyle(content_style);
+
+    auto& spacer = content.addChild<View>();
+    LayoutViewStyle spacer_style;
+    spacer_style.element.sizing.width = growAxis();
+    spacer_style.element.sizing.height = fixedAxis(540.0);
+    spacer.setStyle(spacer_style);
+
+    auto& editor = content.addChild<TextEditor>();
+    auto editor_style = editor.style();
+    editor_style.element.sizing.width = growAxis();
+    editor_style.element.sizing.height = fixedAxis(40.0);
+    editor.setStyle(editor_style);
+
+    window->updateLayout();
+    CHECK(container.scrollPosition().y == 0.0);
+
+    Event tab;
+    tab.type_ = EventType::KeyDown;
+    tab.key_ = KeyCode::Tab;
+    root.handleKeyEvent(tab);
+    CHECK(editor.focused());
+    INFO("scroll=" + std::to_string(container.scrollPosition().y));
+    INFO("editor bounds=" + std::to_string(editor.bounds().x) + "," + std::to_string(editor.bounds().y)
+        + "," + std::to_string(editor.bounds().width) + "," + std::to_string(editor.bounds().height));
+    CHECK(container.scrollPosition().y > 0.0);
+}
+
+TEST_CASE("ContainerView focus scroll reaches the Metal SceneView at the bottom", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-metal", "Focus Metal", {0, 0, 300, 200});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = growAxis();
+    content.setStyle(content_style);
+
+    auto& section = content.addChild<View>();
+    LayoutViewStyle section_style;
+    section_style.direction = LayoutDirection::TopToBottom;
+    section_style.element.child_gap = 8.0;
+    section_style.element.padding = {12.0, 12.0, 12.0, 12.0};
+    section_style.element.sizing.width = growAxis();
+    section.setStyle(section_style);
+
+    auto& field = section.addChild<TextField>();
+    auto fs = field.style();
+    fs.element.sizing.width = growAxis();
+    fs.element.sizing.height = fixedAxis(30.0);
+    field.setStyle(fs);
+
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(0.0, 0.0));
+    static_cast<void>(curve->addLinearPoint(1.0, 1.0));
+    auto& bezier = section.addChild<BezierCurveControl>(curve);
+    auto bs = bezier.style();
+    bs.element.sizing.width = growAxis();
+    bs.element.sizing.height = fixedAxis(120.0);
+    bezier.setStyle(bs);
+
+    auto& level = section.addChild<LevelCurveControl>();
+    auto ls = level.style();
+    ls.element.sizing.width = growAxis();
+    ls.element.sizing.height = fixedAxis(120.0);
+    level.setStyle(ls);
+
+    auto& metal = section.addChild<Raster::SceneView>();
+    auto ms = metal.style();
+    ms.element.sizing.width = growAxis();
+    ms.element.sizing.height = fixedAxis(160.0);
+    metal.setStyle(ms);
+    metal.setCanGetFocus(true);
+
+    window->updateLayout();
+    const double metal_bottom_0 = metal.bounds().bottom();
+
+    // Tab through field, bezier, level until metal is focused.
+    Event tab;
+    tab.type_ = EventType::KeyDown;
+    tab.key_ = KeyCode::Tab;
+    for (int i = 0; i < 5 && !metal.focused(); ++i) {
+        root.handleKeyEvent(tab);
+    }
+    CHECK(metal.focused());
+    const double scroll_y = container.scrollPosition().y;
+    CHECK(scroll_y > 0.0);
+    CHECK(metal_bottom_0 <= scroll_y + container.bounds().height + 1e-6);
 }

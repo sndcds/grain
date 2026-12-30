@@ -48,14 +48,10 @@ void ContainerView::ensureVisible(UIElement& element) {
         return;
     }
 
-    // Element bounds in content coordinates: accumulate ancestor offsets up
-    // to the content view (content is drawn translated by -scroll_).
+    // Descendants of a scrolled container are laid out in this container's
+    // viewport coordinates (the scroll offset is already included), so the
+    // element's own bounds can be compared directly against the visible area.
     Rectd rect = element.bounds();
-    for (const View* view = element.parentView(); view != nullptr && view != content_;
-         view = view->parentView()) {
-        rect.x += view->bounds().x;
-        rect.y += view->bounds().y;
-    }
     if (!rect.isValid()) {
         return;
     }
@@ -63,17 +59,17 @@ void ContainerView::ensureVisible(UIElement& element) {
     const auto area = contentAreaFor(content_size_);
     Vec2d target = scroll_;
     if (mode_ != ContainerScrollMode::Vertical) {
-        if (rect.x < target.x) {
-            target.x = rect.x;
-        } else if (rect.right() > target.x + area.width) {
-            target.x = rect.right() - area.width;
+        if (rect.x < 0.0) {
+            target.x += rect.x;
+        } else if (rect.right() > area.width) {
+            target.x += rect.right() - area.width;
         }
     }
     if (mode_ != ContainerScrollMode::Horizontal) {
-        if (rect.y < target.y) {
-            target.y = rect.y;
-        } else if (rect.bottom() > target.y + area.height) {
-            target.y = rect.bottom() - area.height;
+        if (rect.y < 0.0) {
+            target.y += rect.y;
+        } else if (rect.bottom() > area.height) {
+            target.y += rect.bottom() - area.height;
         }
     }
     if (target != scroll_) {
