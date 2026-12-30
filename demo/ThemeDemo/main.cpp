@@ -15,6 +15,7 @@
 #include <grain/UI/AngleDial.hpp>
 #include <grain/UI/Button.hpp>
 #include <grain/UI/CheckBox.hpp>
+#include <grain/UI/ContainerView.hpp>
 #include <grain/UI/ComboBox.hpp>
 #include <grain/UI/Knob.hpp>
 #include <grain/UI/Label.hpp>
@@ -53,11 +54,11 @@ auto fixedHeight(double height) -> LayoutSizingAxis {
     return axis;
 }
 
-// A section is a vertical stack filling the width: title label, a text
-// field and a button. The theme override must be set before children are
-// added, because component defaults are applied from the effective theme
-// when a child is added. Label colors therefore show the section's own
-// theme scope.
+// A section is a themed View whose content scrolls vertically inside a
+// ContainerView: a title label, a text field and all remaining control
+// types. The theme override must be set before children are added, because
+// component defaults are applied from the effective theme when a child is
+// added. Controls therefore show the section's own theme scope.
 auto addSection(View& parent, const std::string& title, const std::string& text,
                 std::optional<Theme> override_theme = std::nullopt) -> View& {
     auto& section = parent.addChild<View>();
@@ -67,21 +68,38 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
 
     LayoutViewStyle style;
     style.direction = LayoutDirection::TopToBottom;
-    style.element.child_gap = 8.0;
-    style.element.padding = {12.0, 12.0, 12.0, 12.0};
     style.element.sizing.width = grow();
     style.element.sizing.height = grow();
     // Background follows the section's effective theme surface color.
     style.background = section.effectiveTheme()->palette.surfaceColor();
     section.setStyle(style);
 
-    auto& label = section.addChild<Label>(title);
+    auto& container = section.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = grow();
+    container_style.element.sizing.height = grow();
+    container_style.background = Color::transparent();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    // Scrollable content: vertical stack, width follows the viewport,
+    // height grows with the controls.
+    auto& stack = container.addContent<View>();
+    LayoutViewStyle stack_style;
+    stack_style.direction = LayoutDirection::TopToBottom;
+    stack_style.element.child_gap = 8.0;
+    stack_style.element.padding = {12.0, 12.0, 12.0, 12.0};
+    stack_style.element.sizing.width = grow();
+    stack_style.background = Color::transparent();
+    stack.setStyle(stack_style);
+
+    auto& label = stack.addChild<Label>(title);
     auto label_style = label.style();
     label_style.element.sizing.width = grow();
     label_style.visual.font.size = 13.0F;
     label.setStyle(label_style);
 
-    auto& field = section.addChild<TextField>();
+    auto& field = stack.addChild<TextField>();
     field.setText(text.c_str());
     auto field_style = field.style();
     field_style.element.sizing.width = grow();
@@ -99,38 +117,38 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
         element.setStyle(element_style);
     };
 
-    auto& search = section.addChild<SearchField>();
+    auto& search = stack.addChild<SearchField>();
     search.setText("Search...");
     fullWidth(search);
 
-    auto& button = section.addChild<Button>("Action");
+    auto& button = stack.addChild<Button>("Action");
     fullWidth(button);
 
-    auto& popup = section.addChild<PopUpButton>(popup_model, "Choose...");
+    auto& popup = stack.addChild<PopUpButton>(popup_model, "Choose...");
     fullWidth(popup);
 
-    auto& combo = section.addChild<ComboBox>(combo_model);
+    auto& combo = stack.addChild<ComboBox>(combo_model);
     fullWidth(combo);
 
-    auto& check = section.addChild<CheckBox>("CheckBox");
+    auto& check = stack.addChild<CheckBox>("CheckBox");
     fullWidth(check);
 
-    auto& radio = section.addChild<RadioButton>("RadioButton");
+    auto& radio = stack.addChild<RadioButton>("RadioButton");
     fullWidth(radio);
 
-    auto& toggle = section.addChild<Toggle>();
+    auto& toggle = stack.addChild<Toggle>();
     fullWidth(toggle);
 
-    auto& slider = section.addChild<Slider>();
+    auto& slider = stack.addChild<Slider>();
     fullWidth(slider);
 
-    auto& knob = section.addChild<Knob>();
+    auto& knob = stack.addChild<Knob>();
     fullWidth(knob);
 
-    auto& dial = section.addChild<AngleDial>();
+    auto& dial = stack.addChild<AngleDial>();
     fullWidth(dial);
 
-    auto& progress = section.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
+    auto& progress = stack.addChild<ProgressIndicator>(0.0, 1.0, 0.6);
     fullWidth(progress);
 
     return section;
