@@ -501,3 +501,68 @@ TEST_CASE("ContainerView focus scroll is stable across two sections", "[Containe
     CHECK(sec2_b2 != nullptr);
     CHECK(sec2_b2->focused());
 }
+
+TEST_CASE("ContainerView focus scroll sequence across two rich sections", "[ContainerView]") {
+    auto& app = App::instance();
+    Window* window = app.addWindow("container-focus-rich", "Rich Sections", {0, 0, 300, 200});
+    REQUIRE(window != nullptr);
+    auto& root = window->rootView();
+    LayoutViewStyle root_style;
+    root_style.direction = LayoutDirection::TopToBottom;
+    root_style.element.sizing.width = growAxis();
+    root_style.element.sizing.height = growAxis();
+    root.setStyle(root_style);
+
+    auto& container = root.addChild<ContainerView>();
+    LayoutViewStyle container_style;
+    container_style.element.sizing.width = growAxis();
+    container_style.element.sizing.height = growAxis();
+    container.setStyle(container_style);
+    container.setScrollMode(ContainerScrollMode::Vertical);
+
+    auto& content = container.addContent<View>();
+    LayoutViewStyle content_style;
+    content_style.direction = LayoutDirection::TopToBottom;
+    content_style.element.child_gap = 12.0;
+    content_style.element.padding = {16.0, 16.0, 16.0, 16.0};
+    content_style.element.sizing.width = growAxis();
+    content.setStyle(content_style);
+
+    auto add_section = [&](const char* name) -> void {
+        auto& section = content.addChild<View>();
+        LayoutViewStyle ss;
+        ss.direction = LayoutDirection::TopToBottom;
+        ss.element.child_gap = 8.0;
+        ss.element.padding = {12.0, 12.0, 12.0, 12.0};
+        ss.element.sizing.width = growAxis();
+        section.setStyle(ss);
+        for (int i = 0; i < 6; ++i) {
+            auto& b = section.addChild<Button>(name);
+            auto s = b.style();
+            s.element.sizing.width = growAxis();
+            s.element.sizing.height = fixedAxis(30.0);
+            b.setStyle(s);
+        }
+    };
+    add_section("S1");
+    add_section("S2");
+
+    window->updateLayout();
+
+    Event tab;
+    tab.type_ = EventType::KeyDown;
+    tab.key_ = KeyCode::Tab;
+    std::vector<double> scrolls;
+    for (int i = 0; i < 12; ++i) {
+        root.handleKeyEvent(tab);
+        scrolls.push_back(container.scrollPosition().y);
+    }
+    std::string seq;
+    for (double v : scrolls) {
+        seq += std::to_string(v) + " ";
+    }
+    INFO("scroll sequence: " + seq);
+    for (size_t i = 1; i < scrolls.size(); ++i) {
+        CHECK(scrolls[i] >= scrolls[i - 1] - 1e-6);
+    }
+}
