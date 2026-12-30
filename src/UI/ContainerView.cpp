@@ -33,6 +33,54 @@ void ContainerView::setScrollPosition(const Vec2d& position) {
     requestRedraw();
 }
 
+void ContainerView::onDescendantFocusChanged(UIElement* element) {
+    if (element != nullptr) {
+        ensureVisible(*element);
+    }
+}
+
+void ContainerView::ensureVisible(UIElement& element) {
+    if (content_ == nullptr || mode_ == ContainerScrollMode::None) {
+        return;
+    }
+    const auto bounds = this->bounds();
+    if (!bounds.isValid() || bounds.width <= 0.0 || bounds.height <= 0.0) {
+        return;
+    }
+
+    // Element bounds in content coordinates: accumulate ancestor offsets up
+    // to the content view (content is drawn translated by -scroll_).
+    Rectd rect = element.bounds();
+    for (const View* view = element.parentView(); view != nullptr && view != content_;
+         view = view->parentView()) {
+        rect.x += view->bounds().x;
+        rect.y += view->bounds().y;
+    }
+    if (!rect.isValid()) {
+        return;
+    }
+
+    const auto area = contentAreaFor(content_size_);
+    Vec2d target = scroll_;
+    if (mode_ != ContainerScrollMode::Vertical) {
+        if (rect.x < target.x) {
+            target.x = rect.x;
+        } else if (rect.right() > target.x + area.width) {
+            target.x = rect.right() - area.width;
+        }
+    }
+    if (mode_ != ContainerScrollMode::Horizontal) {
+        if (rect.y < target.y) {
+            target.y = rect.y;
+        } else if (rect.bottom() > target.y + area.height) {
+            target.y = rect.bottom() - area.height;
+        }
+    }
+    if (target != scroll_) {
+        setScrollPosition(target);
+    }
+}
+
 void ContainerView::layoutSizing() {
     layout_result_.intrinsic_size = {0.0, 0.0};
 }

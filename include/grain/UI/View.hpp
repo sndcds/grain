@@ -69,6 +69,12 @@ class View : public UIElement {
         (void)focused;
     }
 
+    // Called on every ancestor view when the root's focused element changes,
+    // so containers can e.g. scroll the focused element into view.
+    virtual void onDescendantFocusChanged(UIElement* element) {
+        (void)element;
+    }
+
     //--------------------------------------------------------------------------
 
     [[nodiscard]] auto bounds() const -> const Rectd& override {

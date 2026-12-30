@@ -390,6 +390,10 @@ void View::updateFocusedElement(UIElement* element) {
 
     if (focused_element_ != nullptr) {
         focused_element_->setFocused(true);
+        for (View* ancestor = focused_element_->parentView(); ancestor != nullptr;
+             ancestor = ancestor->parentView()) {
+            ancestor->onDescendantFocusChanged(focused_element_);
+        }
     }
 }
 

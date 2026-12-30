@@ -48,6 +48,8 @@ class ContainerView final : public View {
     auto layoutPositioning(const Rectd& bounds) -> LayoutResult& override;
     auto onMouseEvent(const Event& event) -> bool override;
     auto hitTest(const Vec2d& pos) -> UIElement* override;
+    // Scrolls the container so a newly focused descendant stays visible.
+    void onDescendantFocusChanged(UIElement* element) override;
     void onInteractionCancelled() override;
     void draw(GraphicContext& gc, const Rectd& dirty_rect) override;
 
@@ -62,6 +64,9 @@ class ContainerView final : public View {
     void updateContentSize();
     [[nodiscard]] auto baseContentArea() const -> Sized;
     [[nodiscard]] auto contentAreaFor(const Sized& size) const -> Sized;
+    // Minimal scroll adjustment that brings element's bounds into the
+    // visible content area, clamped to the scrollable range.
+    void ensureVisible(UIElement& element);
     [[nodiscard]] auto maxScroll() const -> Vec2d;
     void drawScrollBars(GraphicContext& gc, const Rectd& dirty_rect);
     [[nodiscard]] auto verticalScrollBarVisible() const -> bool;
