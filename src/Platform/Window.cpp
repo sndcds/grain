@@ -19,6 +19,7 @@ class Window::Impl {
     std::unique_ptr<Platform::Window> platform_window_;
     std::unique_ptr<View> root_view_;
     std::optional<UIPalette> palette_override_;
+    std::optional<Theme> theme_override_;
 
     explicit Impl(uint64_t id, std::unique_ptr<Platform::Window> platform_window)
         : id_(id), platform_window_(std::move(platform_window)) {}
@@ -97,6 +98,21 @@ void Window::notifyThemeChanged() {
     requestRedraw();
 }
 
+auto Window::themeOverride() const -> std::optional<Theme> {
+    return impl_ != nullptr ? impl_->theme_override_ : std::nullopt;
+}
+
+void Window::setThemeOverride(std::optional<Theme> theme) {
+    if (impl_ == nullptr || impl_->theme_override_ == theme) {
+        return;
+    }
+    impl_->theme_override_ = std::move(theme);
+    if (impl_->root_view_ != nullptr) {
+        impl_->root_view_->setThemeOverride(impl_->theme_override_);
+    }
+    notifyThemeChanged();
+}
+
 void Window::show() {
     if (impl_ == nullptr || impl_->platform_window_ == nullptr) {
         return;
@@ -152,6 +168,9 @@ void Window::setRootView(std::unique_ptr<View> view) {
     }
 
     impl_->root_view_->attach();
+    if (impl_->theme_override_.has_value()) {
+        impl_->root_view_->setThemeOverride(impl_->theme_override_);
+    }
 
     impl_->platform_window_->setRootView(impl_->root_view_->platformView());
 }

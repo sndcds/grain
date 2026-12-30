@@ -3,6 +3,7 @@
 #include <grain/Events/Emitter.hpp>
 #include <grain/Geometry/Rect.hpp>
 #include <grain/Input/Event.hpp>
+#include <grain/UI/Theme.hpp>
 #include <grain/UI/UIPalette.hpp>
 
 #include <optional>
@@ -54,6 +55,11 @@ class Window : public sigslot::observer_st {
     [[nodiscard]] auto effectivePalette() const -> UIPalette;
     void notifyPaletteChanged();
     void notifyThemeChanged();
+
+    // Window-level theme scope: merged over the App theme and applied to the
+    // root view and its whole subtree. Other windows keep the App theme.
+    [[nodiscard]] auto themeOverride() const -> std::optional<Theme>;
+    void setThemeOverride(std::optional<Theme> theme);
 
     void show();
     void requestRedraw();
