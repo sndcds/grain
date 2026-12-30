@@ -15,6 +15,7 @@
 #include <grain/UI/SelectionModel.hpp>
 #include <grain/UI/Slider.hpp>
 #include <grain/UI/Toggle.hpp>
+#include <grain/UI/Theme.hpp>
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/Button.hpp>
@@ -673,6 +674,28 @@ TEST_CASE("ContainerView focus scroll through every UI element type", "[Containe
     };
     add_section("Section1");
     add_section("Section2");
+
+    // Mirror the demo: second section has a theme override and a nested row.
+    auto& section2 = static_cast<View&>(*focusables.back()->parentView());
+    Theme dark;
+    dark.palette.surface = Color::fromHex("#1E1E2E");
+    dark.palette.foreground = Color::fromHex("#E6E6F0");
+    section2.setThemeOverride(dark);
+    auto& knob_row = section2.addChild<View>();
+    LayoutViewStyle kr;
+    kr.direction = LayoutDirection::LeftToRight;
+    kr.element.child_gap = 8.0;
+    kr.element.sizing.width = growAxis();
+    kr.element.sizing.height = fixedAxis(60.0);
+    knob_row.setStyle(kr);
+    for (int i = 0; i < 3; ++i) {
+        auto& k = knob_row.addChild<Knob>();
+        auto ks = k.style();
+        ks.element.sizing.width = growAxis();
+        ks.element.sizing.height = fixedAxis(60.0);
+        k.setStyle(ks);
+        focusables.push_back(&k);
+    }
 
     window->updateLayout();
     REQUIRE(focusables.size() >= 30);
