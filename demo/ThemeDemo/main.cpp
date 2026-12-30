@@ -13,6 +13,7 @@
 #include <grain/Platform/App.hpp>
 #include <grain/Platform/Window.hpp>
 #include <grain/UI/AngleDial.hpp>
+#include <grain/Geometry/BezierValueCurve.hpp>
 #include <grain/Raster/SceneView.hpp>
 #include <grain/UI/BezierCurveControl.hpp>
 #include <grain/UI/Button.hpp>
@@ -34,6 +35,7 @@
 #include <grain/UI/Toggle.hpp>
 #include <grain/UI/View.hpp>
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <string>
@@ -168,7 +170,11 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     auto& editor = section.addChild<TextEditor>();
     fixedBox(editor, 120.0);
 
-    auto& bezier = section.addChild<BezierCurveControl>();
+    auto bezier_curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(bezier_curve->addLinearPoint(0.0, 0.0));
+    static_cast<void>(bezier_curve->addLinearPoint(0.5, 0.5));
+    static_cast<void>(bezier_curve->addLinearPoint(1.0, 1.0));
+    auto& bezier = section.addChild<BezierCurveControl>(bezier_curve);
     fixedBox(bezier, 120.0);
 
     auto& level = section.addChild<LevelCurveControl>();

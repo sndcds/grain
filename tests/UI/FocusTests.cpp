@@ -1,3 +1,8 @@
+#include <grain/UI/BezierCurveControl.hpp>
+#include <grain/UI/LevelCurveControl.hpp>
+#include <grain/UI/TextField.hpp>
+#include <grain/Geometry/BezierValueCurve.hpp>
+#include <memory>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -444,3 +449,28 @@ TEST_CASE("Focused custom Components draw an inset outline in the parent graphic
     CHECK(center_blue < 80);
 }
 #endif
+
+TEST_CASE("Tab focus moves through BezierCurveControl and LevelCurveControl", "[Focus][Keyboard]") {
+    View root;
+    auto& field = root.addChild<TextField>();
+    auto curve = std::make_shared<BezierValueCurve>();
+    static_cast<void>(curve->addLinearPoint(0.0, 0.0));
+    static_cast<void>(curve->addLinearPoint(1.0, 1.0));
+    auto& bezier = root.addChild<BezierCurveControl>(curve);
+    auto& level = root.addChild<LevelCurveControl>();
+    auto& button = root.addChild<Button>("After");
+
+    root.setLayoutBounds(Rectd{0.0, 0.0, 500.0, 600.0});
+    root.updateLayoutIfNeeded();
+
+    pressTab(root);
+    CHECK(field.focused());
+    pressTab(root);
+    CHECK(bezier.focused());
+    pressTab(root);
+    CHECK(level.focused());
+    pressTab(root);
+    CHECK(button.focused());
+    pressTab(root);
+    CHECK(field.focused()); // wraps around, nothing gets stuck
+}
