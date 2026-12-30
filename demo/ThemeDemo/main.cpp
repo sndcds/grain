@@ -98,34 +98,10 @@ auto makeRootView() -> std::unique_ptr<View> {
     return root;
 }
 
-// Dark scope used for the second section of the first window.
-auto darkSectionTheme() -> Theme {
-    Theme theme;
-    theme.palette.surface = Color::fromHex("#1E1E2E");
-    theme.palette.foreground = Color::fromHex("#E6E6F0");
-    theme.palette.focus = Color::fromHex("#FF6B9D");
-    return theme;
-}
-
-// Sepia scope applied to the whole second window.
-auto sepiaWindowTheme() -> Theme {
-    Theme theme;
-    theme.palette.background = Color::fromHex("#F5EBDD");
-    theme.palette.surface = Color::fromHex("#FFF8EF");
-    theme.palette.foreground = Color::fromHex("#4A3728");
-    theme.palette.focus = Color::fromHex("#C2571B");
-    return theme;
-}
-
-// Green scope for the second section of the second window, merged on top
-// of the window theme.
-auto greenSectionTheme() -> Theme {
-    Theme theme;
-    theme.palette.surface = Color::fromHex("#E3F2E5");
-    theme.palette.foreground = Color::fromHex("#1B5E20");
-    theme.palette.focus = Color::fromHex("#2E7D32");
-    return theme;
-}
+// The section/window scopes use the built-in full palette presets.
+auto darkSectionTheme() -> Theme { return darkTheme(); }
+auto sepiaWindowTheme() -> Theme { return sepiaTheme(); }
+auto greenSectionTheme() -> Theme { return forestTheme(); }
 
 } // namespace
 

@@ -80,6 +80,10 @@ struct UIPalette {
 };
 
 [[nodiscard]] auto defaultUIPalette() -> UIPalette;
+// Full built-in palette presets: every color role is set, fonts included.
+[[nodiscard]] auto darkUIPalette() -> UIPalette;
+[[nodiscard]] auto sepiaUIPalette() -> UIPalette;
+[[nodiscard]] auto forestUIPalette() -> UIPalette;
 // Returns base with every set field in override applied on top.
 [[nodiscard]] auto mergeUIPalette(const UIPalette& base, const UIPalette& override)
     -> UIPalette;

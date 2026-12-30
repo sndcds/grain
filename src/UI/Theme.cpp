@@ -10,6 +10,24 @@ auto defaultTheme() -> Theme {
     return theme;
 }
 
+auto darkTheme() -> Theme {
+    Theme theme;
+    theme.palette = darkUIPalette();
+    return theme;
+}
+
+auto sepiaTheme() -> Theme {
+    Theme theme;
+    theme.palette = sepiaUIPalette();
+    return theme;
+}
+
+auto forestTheme() -> Theme {
+    Theme theme;
+    theme.palette = forestUIPalette();
+    return theme;
+}
+
 auto makeSharedTheme(Theme theme) -> std::shared_ptr<const Theme> {
     return std::make_shared<const Theme>(std::move(theme));
 }

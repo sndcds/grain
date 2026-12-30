@@ -30,6 +30,10 @@ struct Theme {
 };
 
 [[nodiscard]] auto defaultTheme() -> Theme;
+// Full built-in theme presets (complete palettes, no component defaults).
+[[nodiscard]] auto darkTheme() -> Theme;
+[[nodiscard]] auto sepiaTheme() -> Theme;
+[[nodiscard]] auto forestTheme() -> Theme;
 [[nodiscard]] auto makeSharedTheme(Theme theme) -> std::shared_ptr<const Theme>;
 // Returns base with every set palette field and component default overridden.
 [[nodiscard]] auto mergeTheme(const Theme& base, const Theme& override) -> Theme;

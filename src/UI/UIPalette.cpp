@@ -123,6 +123,81 @@ auto defaultUIPalette() -> UIPalette {
     return palette;
 }
 
+namespace {
+
+// Fills every color role of a preset palette derived from the default.
+auto presetPalette(std::initializer_list<std::pair<std::optional<Color> UIPalette::*, Color>> roles,
+                   float label_size = 15.0F) -> UIPalette {
+    UIPalette palette = defaultUIPalette();
+    for (const auto& [field, color] : roles) {
+        palette.*field = color;
+    }
+    palette.label_font = FontStyle{.size = label_size, .bold = false};
+    return palette;
+}
+
+} // namespace
+
+auto darkUIPalette() -> UIPalette {
+    return presetPalette({
+        {&UIPalette::background, Color::fromHex("#141419")},
+        {&UIPalette::surface, Color::fromHex("#1E1E2E")},
+        {&UIPalette::foreground, Color::fromHex("#E6E6F0")},
+        {&UIPalette::foreground_selected, Color::fromHex("#141419")},
+        {&UIPalette::muted, Color::fromHex("#6B6B80")},
+        {&UIPalette::border, Color::fromHex("#3A3A52")},
+        {&UIPalette::focus, Color::fromHex("#FF6B9D")},
+        {&UIPalette::accent, Color::fromHex("#7C6CFF")},
+        {&UIPalette::track, Color::fromHex("#2A2A40")},
+        {&UIPalette::fill, Color::fromHex("#2A2A40")},
+        {&UIPalette::fill_hover, Color::fromHex("#3A3A58")},
+        {&UIPalette::fill_pressed, Color::fromHex("#4A4A6E")},
+        {&UIPalette::fill_selected, Color::fromHex("#E6E6F0")},
+        {&UIPalette::fill_disabled, Color::fromHex("#232330")},
+        {&UIPalette::danger, Color::fromHex("#FF7A7A")},
+    });
+}
+
+auto sepiaUIPalette() -> UIPalette {
+    return presetPalette({
+        {&UIPalette::background, Color::fromHex("#F5EBDD")},
+        {&UIPalette::surface, Color::fromHex("#FFF8EF")},
+        {&UIPalette::foreground, Color::fromHex("#4A3728")},
+        {&UIPalette::foreground_selected, Color::fromHex("#FFF8EF")},
+        {&UIPalette::muted, Color::fromHex("#C9B8A3")},
+        {&UIPalette::border, Color::fromHex("#D9C6AE")},
+        {&UIPalette::focus, Color::fromHex("#C2571B")},
+        {&UIPalette::accent, Color::fromHex("#8C6D1F")},
+        {&UIPalette::track, Color::fromHex("#EFE3D3")},
+        {&UIPalette::fill, Color::fromHex("#F0E6D8")},
+        {&UIPalette::fill_hover, Color::fromHex("#E8DAC6")},
+        {&UIPalette::fill_pressed, Color::fromHex("#DECBAF")},
+        {&UIPalette::fill_selected, Color::fromHex("#4A3728")},
+        {&UIPalette::fill_disabled, Color::fromHex("#F0E9DF")},
+        {&UIPalette::danger, Color::fromHex("#B0402A")},
+    }, 16.0F);
+}
+
+auto forestUIPalette() -> UIPalette {
+    return presetPalette({
+        {&UIPalette::background, Color::fromHex("#F0F7F1")},
+        {&UIPalette::surface, Color::fromHex("#E3F2E5")},
+        {&UIPalette::foreground, Color::fromHex("#1B5E20")},
+        {&UIPalette::foreground_selected, Color::fromHex("#F0F7F1")},
+        {&UIPalette::muted, Color::fromHex("#9CC3A1")},
+        {&UIPalette::border, Color::fromHex("#B9DCC0")},
+        {&UIPalette::focus, Color::fromHex("#2E7D32")},
+        {&UIPalette::accent, Color::fromHex("#66BB6A")},
+        {&UIPalette::track, Color::fromHex("#DCEFE0")},
+        {&UIPalette::fill, Color::fromHex("#D8EDDC")},
+        {&UIPalette::fill_hover, Color::fromHex("#C8E4CD")},
+        {&UIPalette::fill_pressed, Color::fromHex("#B4D9BB")},
+        {&UIPalette::fill_selected, Color::fromHex("#1B5E20")},
+        {&UIPalette::fill_disabled, Color::fromHex("#E6F1E7")},
+        {&UIPalette::danger, Color::fromHex("#C62828")},
+    }, 16.0F);
+}
+
 auto mergeUIPalette(const UIPalette& base, const UIPalette& override) -> UIPalette {
     UIPalette result = base;
     if (override.background.has_value()) result.background = override.background;

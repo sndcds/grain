@@ -212,3 +212,30 @@ TEST_CASE("explicit component defaults win over palette roles", "[Theme]") {
     auto& label = root.addChild<Label>("Name");
     CHECK(label.style().visual.normal.foreground == Color::fromHex("#6B7280"));
 }
+
+TEST_CASE("built-in theme presets define full palettes", "[Theme]") {
+    const Theme dark = darkTheme();
+    const Theme sepia = sepiaTheme();
+    const Theme forest = forestTheme();
+    for (const Theme* t : {&dark, &sepia, &forest}) {
+        CHECK(t->palette.background.has_value());
+        CHECK(t->palette.surface.has_value());
+        CHECK(t->palette.foreground.has_value());
+        CHECK(t->palette.foreground_selected.has_value());
+        CHECK(t->palette.muted.has_value());
+        CHECK(t->palette.border.has_value());
+        CHECK(t->palette.focus.has_value());
+        CHECK(t->palette.accent.has_value());
+        CHECK(t->palette.track.has_value());
+        CHECK(t->palette.fill.has_value());
+        CHECK(t->palette.fill_hover.has_value());
+        CHECK(t->palette.fill_pressed.has_value());
+        CHECK(t->palette.fill_selected.has_value());
+        CHECK(t->palette.fill_disabled.has_value());
+        CHECK(t->palette.danger.has_value());
+        CHECK(t->palette.label_font.has_value());
+        CHECK(t->component_defaults.empty());
+    }
+    CHECK(dark.palette.surface != sepia.palette.surface);
+    CHECK(sepia.palette.surface != forest.palette.surface);
+}
