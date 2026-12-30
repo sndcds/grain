@@ -259,15 +259,19 @@ void Component::layoutPreferredSizing() {
     const auto& element = style_.element;
     const auto& sizing = element.sizing;
 
-    const double width = layout_result_.intrinsic_size.width
-        + Detail::layoutNonNegativeFinite(element.padding.left)
+    // Fixed sizes are total sizes including padding; other sizing types clamp
+    // the intrinsic content size and add padding on top.
+    const double pad_x = Detail::layoutNonNegativeFinite(element.padding.left)
         + Detail::layoutNonNegativeFinite(element.padding.right);
-    const double height = layout_result_.intrinsic_size.height
-        + Detail::layoutNonNegativeFinite(element.padding.top)
+    const double pad_y = Detail::layoutNonNegativeFinite(element.padding.top)
         + Detail::layoutNonNegativeFinite(element.padding.bottom);
 
-    layout_result_.preferred_size.width = Detail::layoutPreferredAxisSize(sizing.width, width);
-    layout_result_.preferred_size.height = Detail::layoutPreferredAxisSize(sizing.height, height);
+    layout_result_.preferred_size.width = sizing.width.type == LayoutSizingType::Fixed
+        ? Detail::layoutPreferredAxisSize(sizing.width, sizing.width.value)
+        : Detail::layoutPreferredAxisSize(sizing.width, layout_result_.intrinsic_size.width) + pad_x;
+    layout_result_.preferred_size.height = sizing.height.type == LayoutSizingType::Fixed
+        ? Detail::layoutPreferredAxisSize(sizing.height, sizing.height.value)
+        : Detail::layoutPreferredAxisSize(sizing.height, layout_result_.intrinsic_size.height) + pad_y;
     flushDeferredAccessibilityHierarchyChange();
 }
 

@@ -14,6 +14,9 @@ namespace Grain {
 
 ToggleComponent::ToggleComponent(std::string title) : Button(std::move(title)) {
     style_.visual = defaultToggleVisualStyle();
+    // Checkboxes/toggles size their own indicator; the button's horizontal
+    // padding must not shrink the content area.
+    style_.element.padding = {};
 }
 
 void ToggleComponent::draw(GraphicContext& gc, const Rectd& dirty_rect) {

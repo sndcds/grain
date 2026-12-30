@@ -170,7 +170,7 @@ void Toggle::drawIndicator(GraphicContext& gc, const Rectd& rect, const ControlS
     gc.setFillColor(colors.background);
     gc.fillPath();
 
-    const double border_width = style_.visual.border_width;
+    const double border_width = colors.border_width.value_or(style_.visual.border_width);
     if (std::isfinite(border_width) && border_width > 0.0) {
         const double inset = border_width * 0.5;
         const Rectd border_rect{

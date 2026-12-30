@@ -319,7 +319,6 @@ TextField::TextField() : grapheme_segmenter_(""), edit_history_(std::make_unique
     style_.visual = defaultTextFieldVisualStyle();
     style_.element.padding = {kDefaultHorizontalPadding, kDefaultHorizontalPadding,
                               kDefaultVerticalPadding, kDefaultVerticalPadding};
-    style_.element.sizing.height.min_value = 32.0;
 
     text_alignment_ = Alignment::Left;
     editable_ = true;

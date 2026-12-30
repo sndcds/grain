@@ -17,9 +17,9 @@ Button::Button(std::string title, bool selected) : title_(std::move(title)), sel
     style_.visual = defaultButtonVisualStyle();
 
     // Default button dimensions: at least 24pt high, with horizontal padding.
-    style_.element.sizing.height.min_value = 32.0;
-    style_.element.padding.left = 8.0;
-    style_.element.padding.right = 8.0;
+    style_.element.sizing.height.min_value = 24.0;
+    style_.element.padding.left = 12.0;
+    style_.element.padding.right = 12.0;
 }
 
 auto Button::titleContentRect(const Rectd& bounds) const -> Rectd {
