@@ -139,9 +139,12 @@ auto addSection(View& parent, const std::string& title, const std::string& text,
     auto& toggle = stack.addChild<Toggle>();
     fullWidth(toggle);
 
-    auto& slider = stack.addChild<Slider>();
-    slider.setOrientation(Slider::Orientation::Horizontal);
-    fullWidth(slider);
+    // Five horizontal sliders stacked vertically.
+    for (int i = 0; i < 5; ++i) {
+        auto& slider = stack.addChild<Slider>(FixValue(0), FixValue(100), FixValue(10 + i * 20));
+        slider.setOrientation(Slider::Orientation::Horizontal);
+        fullWidth(slider);
+    }
 
     // Three knobs in a horizontal row.
     auto& knob_row = stack.addChild<View>();
