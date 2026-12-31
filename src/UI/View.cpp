@@ -1308,11 +1308,14 @@ void View::handleKeyEvent(const Event& event) {
     auto* element = focused_element_;
 
     if (element == nullptr) {
+        // No focused element: let the root handle the key as a global fallback.
+        onKeyEvent(event);
         return;
     }
 
     if (!element->canGetFocus()) {
         updateFocusedElement(nullptr);
+        onKeyEvent(event);
         return;
     }
 
