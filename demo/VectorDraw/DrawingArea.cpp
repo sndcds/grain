@@ -1,5 +1,6 @@
 #include "DrawingArea.hpp"
 #include "VectorDrawApp.hpp"
+#include "VectorDrawTheme.hpp"
 
 #include <grain/Graphics/GraphicContext.hpp>
 #include <grain/Input/Event.hpp>
@@ -104,13 +105,21 @@ DrawingArea::DrawingArea(App& app, const std::filesystem::path& svgFile) {
     setContentSize({content.contentWidth(), content.contentHeight()});
     setMinZoom(0.05);
     setMaxZoom(8.0);
+
+    setResizeMode(Grain::ViewportResizeMode::KeepVisibleCenter);
+    setIntegerScrollPositionEnabled(false);
 }
 
-void DrawingArea::drawContent(GraphicContext& gc, const Rectd& dirty_rect) {
-    (void)dirty_rect;
+void DrawingArea::drawContent(
+    Grain::GraphicContext& gc,
+    const Grain::Rectd& dirty_rect
+) {
     const auto& b = bounds();
+
     gc.setFillColor(Theme::instance().drawingBackground());
-    gc.fillRect({0, 0, b.width, b.height});
+    gc.fillRect({0.0, 0.0, b.width, b.height});
+
+    Viewport::drawContent(gc, dirty_rect);
 }
 
 auto DrawingArea::onMouseEvent(const Event& event) -> bool {
